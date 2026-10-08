@@ -1,6 +1,6 @@
 import { clusterApiUrl, PublicKey, type Cluster } from '@solana/web3.js'
 
-export const cluster = (import.meta.env.VITE_SOLANA_CLUSTER ?? 'devnet') as Cluster
+export const cluster = (import.meta.env.VITE_SOLANA_CLUSTER || 'mainnet-beta') as Cluster
 export const endpoint: string = import.meta.env.VITE_SOLANA_RPC || clusterApiUrl(cluster)
 
 // Circle's official USDC mints
