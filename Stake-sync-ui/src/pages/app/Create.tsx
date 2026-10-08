@@ -1,0 +1,767 @@
+import { Check, Copy, Lock, Snowflake, Users } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { AddMoneySheet } from '../../components/AddMoneySheet'
+import { Strikes } from '../../components/DayGrid'
+import { Avatar, Button, Field, ProviderMark, Tag, Toggle } from '../../components/ui'
+import { categories, people } from '../../data/mock'
+import type { Category, Privacy, Provider } from '../../data/types'
+import { cx, usd } from '../../lib/format'
+import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
+import { inputClass } from '../../lib/styles'
+import { canManage, useMyOrgs, type MyOrg } from '../../lib/useMyOrgs'
+import { useLedger } from '../../state/ledger-context'
+import { useSearchParams } from 'react-router'
+import { useToast } from '../../toast/context'
+
+const steps = ['Basics', 'Requirement', 'Stake', 'Strikes', 'Rewards', 'Review'] as const
+type Step = (typeof steps)[number]
+
+const templates: Record<Provider, { days: string; count: string; unit: string; ideas: string }> = {
+  GitHub: { days: 'qualifying commits or pull requests', count: 'merged pull requests', unit: 'pull requests', ideas: 'Daily coding, shipping a side project, open source' },
+  Solana: { days: 'on-chain activity from your linked wallet', count: 'program deployments', unit: 'deployments', ideas: 'Deploy programs, ship a dApp, build on devnet' },
+  LeetCode: { days: 'a new accepted submission', count: 'new problems solved', unit: 'problems', ideas: 'Interview prep, DSA practice, contest training' },
+  Strava: { days: 'a GPS-tracked workout', count: 'kilometres run', unit: 'km', ideas: 'Running, cycling, building a fitness habit' },
+  Camera: { days: '100 camera-counted push-ups', count: 'camera-counted push-ups', unit: 'push-ups', ideas: 'Push-ups, sit-ups or squats, counted by the phone camera' },
+  Health: { days: '10,000 steps from Apple Health or Health Connect', count: 'kilometres walked', unit: 'km', ideas: 'Steps and walking distance from the phone, via the mobile app' },
+  Photo: { days: 'an approved photo of your progress', count: 'approved progress photos', unit: 'photos', ideas: 'Anything without an integration. Photos are reviewed before they count' },
+}
+
+// Approved structures only. Creators can't invent their own financial rules.
+const presets = {
+  gentle: { name: 'Gentle', free: 3, penalties: [5, 10, 15], note: 'Best for first-timers and long challenges' },
+  standard: { name: 'Standard', free: 2, penalties: [10, 15, 20], note: 'A balance of forgiveness and pressure' },
+  strict: { name: 'Strict', free: 1, penalties: [15, 25, 35], note: 'For short, high-commitment sprints' },
+} as const
+type Preset = keyof typeof presets
+
+interface Draft {
+  /** 'me' or the slug of an organization you manage */
+  host: string
+  title: string
+  description: string
+  category: Category
+  privacy: Privacy
+  limit: string
+  provider: Provider
+  mode: 'days' | 'count'
+  duration: number
+  required: number
+  target: number
+  start: string
+  stakeMode: 'none' | 'fixed' | 'range'
+  stake: number
+  range: [number, number]
+  preset: Preset
+  freeze: boolean
+  freezeDays: number
+  pool: number
+  split: 'equal' | 'weighted'
+  forfeits: boolean
+}
+
+const initial: Draft = {
+  host: 'me',
+  title: '',
+  description: '',
+  category: 'Coding',
+  privacy: 'public',
+  limit: '',
+  provider: 'GitHub',
+  mode: 'days',
+  duration: 30,
+  required: 25,
+  target: 20,
+  start: '2026-10-19',
+  stakeMode: 'fixed',
+  stake: 10,
+  range: [5, 50],
+  preset: 'gentle',
+  freeze: true,
+  freezeDays: 2,
+  pool: 0,
+  split: 'equal',
+  forfeits: true,
+}
+
+const DRAFT_KEY = 'stakesync.createDraft'
+
+function loadDraft(): Draft | null {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY)
+    return raw ? { ...initial, ...(JSON.parse(raw) as Partial<Draft>) } : null
+  } catch {
+    return null
+  }
+}
+
+function saveDraft(d: Draft) {
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(d))
+  } catch {
+    // storage blocked: the draft lasts for this visit only
+  }
+}
+
+function clearDraft() {
+  try {
+    localStorage.removeItem(DRAFT_KEY)
+  } catch {
+    // nothing to clear
+  }
+}
+
+function requirementText(d: Draft) {
+  const t = templates[d.provider]
+  return d.mode === 'days' ? `${t.days[0].toUpperCase()}${t.days.slice(1)} on at least ${d.required} of ${d.duration} days` : `${d.target} ${t.count} in ${d.duration} days`
+}
+
+function verificationLevel(d: Draft) {
+  const top = d.stakeMode === 'none' ? 0 : d.stakeMode === 'range' ? d.range[1] : d.stake
+  if (top === 0 && d.pool === 0) return 'Basic'
+  if (top > 50 || d.pool >= 5000) return 'Enhanced'
+  return 'Verified user'
+}
+
+export function Create() {
+  const ledger = useLedger()
+  const [params] = useSearchParams()
+  const toast = useToast()
+  const hosts = useMyOrgs().filter((o) => canManage(o.role))
+  // Decide the starting draft once: an organization preset, a saved draft, or a blank one.
+  const [boot] = useState(() => {
+    const host = params.get('host')
+    if (host && hosts.some((h) => h.slug === host)) return { draft: { ...initial, host, privacy: 'org' as const }, restored: false }
+    const saved = loadDraft()
+    return saved ? { draft: saved, restored: true } : { draft: initial, restored: false }
+  })
+  const [restored, setRestored] = useState(boot.restored)
+  const [d, setD] = useState<Draft>(boot.draft)
+  const [topUp, setTopUp] = useState(false)
+
+  // Autosave, so “you can save and come back” is actually true.
+  useEffect(() => {
+    if (d !== initial) saveDraft(d)
+  }, [d])
+  const [step, setStep] = useState<Step>('Basics')
+  const [published, setPublished] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const dir = useRef(1)
+  const i = steps.indexOf(step)
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }))
+
+  useGSAP(
+    () => {
+      if (!prefersMotion()) return
+      gsap.from('[data-create-step] > *', { x: 24 * dir.current, autoAlpha: 0, duration: 0.4, stagger: 0.04, ease: 'power3.out', clearProps: 'all' })
+    },
+    { scope: root, dependencies: [step, published] },
+  )
+
+  const valid: Record<Step, boolean> = {
+    Basics: d.title.trim().length >= 4 && d.description.trim().length >= 20,
+    Requirement: d.mode === 'days' ? d.required <= d.duration : d.target > 0,
+    Stake: d.stakeMode !== 'range' || d.range[0] < d.range[1],
+    Strikes: true,
+    Rewards: d.pool <= ledger.available,
+    Review: d.pool <= ledger.available,
+  }
+
+  function go(n: number) {
+    dir.current = n > i ? 1 : -1
+    setStep(steps[n])
+    window.scrollTo({ top: 0, behavior: prefersMotion() ? 'smooth' : 'auto' })
+  }
+
+  function publish() {
+    if (d.pool > 0) ledger.fund(d.pool)
+    clearDraft()
+    setPublished(true)
+    toast({ title: 'Challenge published', body: d.pool > 0 ? `${usd(d.pool)} moved into the sponsor pool.` : undefined })
+  }
+
+  if (published) return <Published d={d} root={root} />
+
+  return (
+    <div ref={root} className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
+      <h1 className="text-4xl font-bold sm:text-5xl">Create a challenge</h1>
+      <p className="mt-2 text-lg text-slate">Set the goal, how it’s checked and what’s at stake. Your draft saves as you go.</p>
+      {restored && (
+        <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-cobalt-soft px-4 py-3 text-[15px]">
+          <span>We restored the draft you started earlier.</span>
+          <button
+            type="button"
+            className="font-semibold text-cobalt-deep hover:underline"
+            onClick={() => {
+              clearDraft()
+              setD(initial)
+              setStep('Basics')
+              setRestored(false)
+            }}
+          >
+            Start over
+          </button>
+        </div>
+      )}
+
+      <ol className="mt-8 flex gap-1 overflow-x-auto" aria-label="Steps">
+        {steps.map((s, n) => (
+          <li key={s} className="min-w-24 flex-1">
+            <button
+              type="button"
+              onClick={() => n < i && go(n)}
+              disabled={n > i}
+              aria-current={n === i ? 'step' : undefined}
+              className="w-full text-left disabled:cursor-default"
+            >
+              <span className={cx('block h-1 rounded-full', n <= i ? 'bg-cobalt' : 'bg-tile')} />
+              <span className={cx('mt-2 block text-sm font-semibold', n === i ? 'text-ink' : n < i ? 'text-cobalt' : 'text-slate')}>
+                <span className="tabular">{n + 1}.</span> {s}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+
+      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-8">
+          <div data-create-step key={step}>
+            {step === 'Basics' && <Basics d={d} set={set} hosts={hosts} />}
+            {step === 'Requirement' && <Requirement d={d} set={set} />}
+            {step === 'Stake' && <StakeStep d={d} set={set} />}
+            {step === 'Strikes' && <StrikesStep d={d} set={set} />}
+            {step === 'Rewards' && <Rewards d={d} set={set} available={ledger.available} onAddMoney={() => setTopUp(true)} />}
+            {step === 'Review' && <Review d={d} available={ledger.available} />}
+          </div>
+          <div className="sticky bottom-16 z-10 -mx-5 mt-10 flex items-center justify-between gap-3 rounded-b-3xl border-t border-line bg-surface/95 px-5 py-4 backdrop-blur-sm sm:-mx-8 sm:px-8 md:bottom-0">
+            <Button variant="ghost" onClick={() => go(i - 1)} disabled={i === 0}>
+              Back
+            </Button>
+            {step === 'Review' ? (
+              <Button onClick={publish} disabled={!valid.Review}>
+                {d.pool > 0 ? `Fund ${usd(d.pool)} and publish` : 'Publish challenge'}
+              </Button>
+            ) : (
+              <Button onClick={() => go(i + 1)} disabled={!valid[step]}>
+                Continue
+              </Button>
+            )}
+          </div>
+        </div>
+        <Preview d={d} hosts={hosts} />
+      </div>
+      {topUp && <AddMoneySheet need={Math.max(0, d.pool - ledger.available)} onClose={() => setTopUp(false)} />}
+    </div>
+  )
+}
+
+type SetFn = <K extends keyof Draft>(k: K, v: Draft[K]) => void
+
+function StepHead({ title, intro }: { title: string; intro: string }) {
+  return (
+    <>
+      <h2 className="text-2xl font-bold">{title}</h2>
+      <p className="mt-1 text-slate">{intro}</p>
+    </>
+  )
+}
+
+function Choice({ on, onClick, children, className }: { on: boolean; onClick: () => void; children: ReactNode; className?: string }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={cx(
+        'rounded-2xl p-4 text-left ring-1 ring-inset transition-[background-color,box-shadow]',
+        on ? 'bg-cobalt-soft ring-2 ring-cobalt' : 'bg-surface ring-line hover:ring-slate/40',
+        className,
+      )}
+    >
+      {children}
+    </button>
+  )
+}
+
+function Basics({ d, set, hosts }: { d: Draft; set: SetFn; hosts: MyOrg[] }) {
+  const hostOrg = hosts.find((h) => h.slug === d.host)
+  return (
+    <div className="space-y-6">
+      <StepHead title="The basics" intro="A clear name and a description of what people are signing up for." />
+      <fieldset>
+        <legend className="text-sm font-semibold">Host as</legend>
+        <span className="mt-0.5 block text-sm text-slate">Organization challenges appear on its dashboard and can be limited to its members.</span>
+        <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+          <Choice
+            on={d.host === 'me'}
+            onClick={() => {
+              set('host', 'me')
+              if (d.privacy === 'org') set('privacy', 'public')
+            }}
+            className="flex items-center gap-3"
+          >
+            <Avatar person={people.you} size={32} />
+            <span>
+              <span className="block font-semibold">Just me</span>
+              <span className="text-sm text-slate">A personal challenge</span>
+            </span>
+          </Choice>
+          {hosts.map((h) => (
+            <Choice key={h.slug} on={d.host === h.slug} onClick={() => set('host', h.slug)} className="flex items-center gap-3">
+              <Avatar person={h.person} size={32} />
+              <span className="min-w-0">
+                <span className="block truncate font-semibold">{h.name}</span>
+                <span className="text-sm text-slate">
+                  {h.role}, {h.members.toLocaleString('en-US')} members
+                </span>
+              </span>
+            </Choice>
+          ))}
+        </div>
+      </fieldset>
+      <Field label="Challenge name">
+        <input value={d.title} onChange={(e) => set('title', e.target.value)} maxLength={60} placeholder="e.g. 30 Days of Rust" className={inputClass} />
+      </Field>
+      <Field label="Description" hint="What counts, what doesn’t, and who it’s for. At least 20 characters.">
+        <textarea
+          value={d.description}
+          onChange={(e) => set('description', e.target.value)}
+          rows={4}
+          placeholder="Ship real Rust code every day for a month. Any public repository counts…"
+          className={cx(inputClass, 'resize-y')}
+        />
+      </Field>
+      <fieldset>
+        <legend className="text-sm font-semibold">Category</legend>
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          {categories.map((c) => (
+            <button
+              key={c}
+              type="button"
+              aria-pressed={d.category === c}
+              onClick={() => set('category', c)}
+              className={cx(
+                'h-9 rounded-full px-4 text-sm font-semibold ring-1 ring-inset transition-colors',
+                d.category === c ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate/40',
+              )}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend className="text-sm font-semibold">Who can join</legend>
+        <div className="mt-2.5 grid gap-2 sm:grid-cols-3">
+          {(
+            [
+              ['public', 'Anyone', 'Listed in Explore'],
+              ['private', 'Invite only', 'Link or code'],
+              ['org', 'Members only', hostOrg ? `${hostOrg.name} members` : 'Host as an organization first'],
+            ] as const
+          ).map(([v, t, s]) => (
+            <Choice
+              key={v}
+              on={d.privacy === v}
+              onClick={() => v !== 'org' || hostOrg ? set('privacy', v) : undefined}
+              className={cx(v === 'org' && !hostOrg && 'cursor-not-allowed opacity-50')}
+            >
+              <span className="block font-semibold">{t}</span>
+              <span className="text-sm text-slate">{s}</span>
+            </Choice>
+          ))}
+        </div>
+      </fieldset>
+      <Field label="Participant limit" hint="Optional. Leave empty for no limit.">
+        <input
+          inputMode="numeric"
+          value={d.limit}
+          onChange={(e) => set('limit', e.target.value.replace(/\D/g, ''))}
+          placeholder="No limit"
+          className={cx(inputClass, 'max-w-48')}
+        />
+      </Field>
+    </div>
+  )
+}
+
+function Requirement({ d, set }: { d: Draft; set: SetFn }) {
+  const t = templates[d.provider]
+  return (
+    <div className="space-y-6">
+      <StepHead title="What counts, and how it’s checked" intro="Pick the tool that proves progress. Requirements come from templates so they measure real work." />
+      <fieldset>
+        <legend className="text-sm font-semibold">Verified by</legend>
+        <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+          {(Object.keys(templates) as Provider[]).map((p) => (
+            <Choice key={p} on={d.provider === p} onClick={() => set('provider', p)} className="flex items-start gap-3">
+              <ProviderMark provider={p} size={22} />
+              <span>
+                <span className="block font-semibold">{p}</span>
+                <span className="text-sm text-slate">{templates[p].ideas}</span>
+              </span>
+            </Choice>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend className="text-sm font-semibold">Measure</legend>
+        <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+          <Choice on={d.mode === 'days'} onClick={() => set('mode', 'days')}>
+            <span className="block font-semibold">Active days</span>
+            <span className="text-sm text-slate">{t.days} on enough days</span>
+          </Choice>
+          <Choice on={d.mode === 'count'} onClick={() => set('mode', 'count')}>
+            <span className="block font-semibold">A total</span>
+            <span className="text-sm text-slate">A number of {t.unit} by the end</span>
+          </Choice>
+        </div>
+      </fieldset>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field label="Length">
+          <select
+            value={d.duration}
+            onChange={(e) => {
+              const v = Number(e.target.value)
+              set('duration', v)
+              if (d.required > v) set('required', Math.round(v * 0.85))
+            }}
+            className={inputClass}
+          >
+            {[7, 14, 21, 30, 56].map((n) => (
+              <option key={n} value={n}>
+                {n} days
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Starts">
+          <input type="date" value={d.start} min="2026-10-09" onChange={(e) => set('start', e.target.value)} className={inputClass} />
+        </Field>
+      </div>
+      {d.mode === 'days' ? (
+        <Field label={`Days needed: ${d.required} of ${d.duration}`}>
+          <input
+            type="range"
+            min={Math.ceil(d.duration / 2)}
+            max={d.duration}
+            value={d.required}
+            onChange={(e) => set('required', Number(e.target.value))}
+            className="w-full accent-[var(--color-cobalt)]"
+          />
+        </Field>
+      ) : (
+        <Field label={`Target (${t.unit})`}>
+          <input
+            inputMode="numeric"
+            value={d.target}
+            onChange={(e) => set('target', Number(e.target.value.replace(/\D/g, '')) || 0)}
+            className={cx(inputClass, 'max-w-48')}
+          />
+        </Field>
+      )}
+      <div className="rounded-2xl bg-ground p-4 text-[15px]">
+        <span className="text-slate">Requirement: </span>
+        <span className="font-semibold">{requirementText(d)}</span>
+      </div>
+    </div>
+  )
+}
+
+function StakeStep({ d, set }: { d: Draft; set: SetFn }) {
+  return (
+    <div className="space-y-6">
+      <StepHead title="What’s at stake" intro="Stakes are returned to everyone who finishes. They sit in escrow, never with you or us." />
+      <div className="grid gap-2 sm:grid-cols-3">
+        {(
+          [
+            ['none', 'No stake', 'Free to join'],
+            ['fixed', 'Fixed', 'Same for everyone'],
+            ['range', 'Choose your own', 'Within your limits'],
+          ] as const
+        ).map(([v, t, s]) => (
+          <Choice key={v} on={d.stakeMode === v} onClick={() => set('stakeMode', v)}>
+            <span className="block font-semibold">{t}</span>
+            <span className="text-sm text-slate">{s}</span>
+          </Choice>
+        ))}
+      </div>
+      {d.stakeMode === 'fixed' && (
+        <fieldset>
+          <legend className="text-sm font-semibold">Stake amount</legend>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            {[5, 10, 20, 50].map((n) => (
+              <button
+                key={n}
+                type="button"
+                aria-pressed={d.stake === n}
+                onClick={() => set('stake', n)}
+                className={cx(
+                  'h-12 min-w-20 rounded-xl px-4 font-display text-lg font-semibold tabular ring-1 ring-inset',
+                  d.stake === n ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate/40',
+                )}
+              >
+                {usd(n)}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {d.stakeMode === 'range' && (
+        <div className="grid max-w-md grid-cols-2 gap-4">
+          <Field label="Minimum">
+            <input inputMode="numeric" value={d.range[0]} onChange={(e) => set('range', [Number(e.target.value.replace(/\D/g, '')) || 0, d.range[1]])} className={inputClass} />
+          </Field>
+          <Field label="Maximum">
+            <input inputMode="numeric" value={d.range[1]} onChange={(e) => set('range', [d.range[0], Number(e.target.value.replace(/\D/g, '')) || 0])} className={inputClass} />
+          </Field>
+          {d.range[0] >= d.range[1] && <p className="col-span-2 text-sm text-miss">The maximum has to be more than the minimum.</p>}
+        </div>
+      )}
+      <div className="rounded-2xl bg-ground p-4 text-[15px]">
+        Participants will need <span className="font-semibold">{verificationLevel(d)}</span> verification. Higher stakes and pools need
+        stronger checks to keep things fair.
+      </div>
+    </div>
+  )
+}
+
+function StrikesStep({ d, set }: { d: Draft; set: SetFn }) {
+  return (
+    <div className="space-y-6">
+      <StepHead title="Strikes and freezes" intro="Pick one of the approved structures. Free strikes always come before any penalty." />
+      <div className="grid gap-2">
+        {(Object.keys(presets) as Preset[]).map((k) => {
+          const p = presets[k]
+          return (
+            <Choice key={k} on={d.preset === k} onClick={() => set('preset', k)} className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center">
+              <span>
+                <span className="block font-semibold">{p.name}</span>
+                <span className="text-sm text-slate">
+                  {p.free} free {p.free === 1 ? 'strike' : 'strikes'}, then {p.penalties.join('%, ')}% of the stake. {p.note}.
+                </span>
+              </span>
+              <Strikes total={p.free} used={0} size={18} />
+            </Choice>
+          )
+        })}
+      </div>
+      {d.stakeMode === 'none' && <p className="text-sm text-slate">With no stake, penalties don’t apply. Strikes still decide who completes.</p>}
+      <div className="flex items-start justify-between gap-6 rounded-2xl bg-ground p-4">
+        <div>
+          <div className="flex items-center gap-2 font-semibold">
+            <Snowflake size={17} className="text-cobalt" /> Allow an emergency freeze
+          </div>
+          <p className="mt-1 text-sm text-slate">One per person. Can’t be used after a day is already missed.</p>
+          {d.freeze && (
+            <label className="mt-3 flex items-center gap-3 text-sm">
+              Up to
+              <select value={d.freezeDays} onChange={(e) => set('freezeDays', Number(e.target.value))} className="h-9 rounded-lg bg-surface px-2 font-semibold ring-1 ring-line">
+                {[1, 2, 3, 5, 7].map((n) => (
+                  <option key={n} value={n}>
+                    {n} {n === 1 ? 'day' : 'days'}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+        <Toggle checked={d.freeze} onChange={(v) => set('freeze', v)} label="Allow an emergency freeze" />
+      </div>
+    </div>
+  )
+}
+
+function Rewards({ d, set, available, onAddMoney }: { d: Draft; set: SetFn; available: number; onAddMoney: () => void }) {
+  const over = d.pool > available
+  return (
+    <div className="space-y-6">
+      <StepHead title="Rewards" intro="Finishers always get their stake back. Add a sponsor pool to give them something extra." />
+      <Field label="Sponsor pool" hint={`Funded from your balance when you publish. You have ${usd(available, { cents: true })}.`}>
+        <div className="relative max-w-64">
+          <span className="absolute top-1/2 left-4 -translate-y-1/2 font-display text-lg font-semibold text-slate">$</span>
+          <input
+            inputMode="numeric"
+            value={d.pool || ''}
+            onChange={(e) => set('pool', Number(e.target.value.replace(/\D/g, '')) || 0)}
+            placeholder="0"
+            aria-invalid={over}
+            className={cx(inputClass, 'pl-8 font-display text-lg font-semibold tabular', over && 'ring-miss')}
+          />
+        </div>
+      </Field>
+      {over && (
+        <p className="-mt-3 text-sm text-miss">
+          That’s more than your balance.{' '}
+          <button type="button" onClick={onAddMoney} className="font-semibold underline">
+            Add money
+          </button>{' '}
+          or lower the pool.
+        </p>
+      )}
+      <fieldset>
+        <legend className="text-sm font-semibold">How the pool is split</legend>
+        <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+          <Choice on={d.split === 'equal'} onClick={() => set('split', 'equal')}>
+            <span className="block font-semibold">Equal shares</span>
+            <span className="text-sm text-slate">Everyone who finishes gets the same</span>
+          </Choice>
+          <Choice on={d.split === 'weighted'} onClick={() => set('split', 'weighted')}>
+            <span className="block font-semibold">By verified progress</span>
+            <span className="text-sm text-slate">More consistent finishers earn more, capped</span>
+          </Choice>
+        </div>
+      </fieldset>
+      {d.stakeMode !== 'none' && (
+        <div className="flex items-start justify-between gap-6 rounded-2xl bg-ground p-4">
+          <div>
+            <div className="font-semibold">Share forfeited stakes with finishers</div>
+            <p className="mt-1 text-sm text-slate">Only where local rules allow. Otherwise forfeits are returned.</p>
+          </div>
+          <Toggle checked={d.forfeits} onChange={(v) => set('forfeits', v)} label="Share forfeited stakes with finishers" />
+        </div>
+      )}
+    </div>
+  )
+}
+
+function rulesList(d: Draft): [string, string][] {
+  const p = presets[d.preset]
+  return [
+    ['Requirement', requirementText(d)],
+    ['Starts', new Date(d.start).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })],
+    ['Stake', d.stakeMode === 'none' ? 'No stake' : d.stakeMode === 'fixed' ? usd(d.stake) : `${usd(d.range[0])}–${usd(d.range[1])}`],
+    ['Strikes', `${p.name}: ${p.free} free, then ${p.penalties.join('%, ')}%`],
+    ['Freeze', d.freeze ? `Up to ${d.freezeDays} days, once` : 'Not allowed'],
+    ['Sponsor pool', d.pool ? `${usd(d.pool)}, ${d.split === 'equal' ? 'equal shares' : 'by progress'}` : 'None'],
+    ['Verification', `${d.provider}, ${verificationLevel(d)} level`],
+    ['Who can join', d.privacy === 'public' ? 'Anyone' : d.privacy === 'private' ? 'Invite only' : 'Organization members only'],
+  ]
+}
+
+function Review({ d, available }: { d: Draft; available: number }) {
+  return (
+    <div className="space-y-6">
+      <StepHead title="Review and publish" intro="Once people join, these rules are locked for everyone, you included." />
+      <dl className="divide-y divide-line border-y border-line">
+        {rulesList(d).map(([k, v]) => (
+          <div key={k} className="grid gap-1 py-3 sm:grid-cols-[10rem_1fr]">
+            <dt className="text-[15px] text-slate">{k}</dt>
+            <dd className="text-[15px] font-medium">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {d.pool > 0 && (
+        <div className="rounded-2xl bg-ground p-4 text-[15px]">
+          Publishing moves <span className="font-semibold">{usd(d.pool)}</span> from your balance into this challenge’s escrow.
+          Balance after: <span className="font-semibold tabular">{usd(available - d.pool, { cents: true })}</span>.
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Preview({ d, hosts }: { d: Draft; hosts: MyOrg[] }) {
+  const host = hosts.find((h) => h.slug === d.host)
+  return (
+    <aside className="lg:sticky lg:top-24 lg:self-start">
+      <div className="text-sm font-semibold text-slate">Preview</div>
+      <div className="mt-3 rounded-3xl bg-surface p-5 ring-1 ring-line/70">
+        <div className="flex items-center justify-between gap-2 text-sm text-slate">
+          <span className="inline-flex items-center gap-1.5">
+            <ProviderMark provider={d.provider} size={14} /> {d.category}
+          </span>
+          {d.privacy !== 'public' && (
+            <Tag>
+              <Lock size={12} /> {d.privacy === 'org' ? 'Members' : 'Invite only'}
+            </Tag>
+          )}
+        </div>
+        <h3 className={cx('mt-2 text-xl font-semibold', !d.title && 'text-slate/50')}>{d.title || 'Your challenge name'}</h3>
+        <p className="mt-1 flex items-center gap-1.5 text-sm text-slate">
+          <Avatar person={host?.person ?? people.you} size={18} /> by {host?.name ?? 'you'}
+        </p>
+        <p className="mt-1 line-clamp-2 text-[15px] text-slate">{requirementText(d)}</p>
+        <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-4 text-sm">
+          <div>
+            <dt className="text-slate">Stake</dt>
+            <dd className="font-display text-base font-semibold tabular">
+              {d.stakeMode === 'none' ? 'None' : d.stakeMode === 'fixed' ? usd(d.stake) : `${usd(d.range[0])}+`}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-slate">Pool</dt>
+            <dd className="font-display text-base font-semibold text-gold-ink tabular">{d.pool ? usd(d.pool) : '–'}</dd>
+          </div>
+          <div>
+            <dt className="text-slate">Length</dt>
+            <dd className="font-display text-base font-semibold tabular">{d.duration}d</dd>
+          </div>
+        </dl>
+        <div className="mt-4 flex items-center justify-between border-t border-line pt-4">
+          <span className="text-sm text-slate">Free strikes</span>
+          <Strikes total={presets[d.preset].free} used={0} size={16} />
+        </div>
+      </div>
+      <p className="mt-3 text-sm text-slate">This is how it appears in Explore and on invites.</p>
+    </aside>
+  )
+}
+
+function Published({ d, root }: { d: Draft; root: RefObject<HTMLDivElement | null> }) {
+  const [copied, setCopied] = useState(false)
+  const code = (d.title.replace(/[^a-z]/gi, '').slice(0, 4) || 'JOIN').toUpperCase() + '-' + String(d.duration).padStart(2, '0')
+  const link = `https://stakesync.app/c/${d.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'new-challenge'}`
+
+  useGSAP(
+    () => {
+      if (!prefersMotion()) return
+      gsap.from('[data-pub-mark]', { scale: 0, rotate: -40, duration: 0.6, ease: 'back.out(2.4)' })
+      gsap.from('[data-pub] > *', { y: 14, autoAlpha: 0, stagger: 0.08, duration: 0.45, delay: 0.2, ease: 'power3.out' })
+    },
+    { scope: root },
+  )
+
+  return (
+    <div ref={root} className="mx-auto max-w-xl px-4 py-16 text-center sm:px-6">
+      <span data-pub-mark className="mx-auto grid size-16 place-items-center rounded-full bg-calm text-white">
+        <Check size={30} strokeWidth={3} />
+      </span>
+      <div data-pub>
+        <h1 className="mt-6 text-4xl font-bold">{d.title} is live</h1>
+        <p className="mt-3 text-lg text-slate">
+          {d.privacy === 'public' ? 'It’s listed in Explore now.' : 'Share the link or code with the people you want in.'}
+          {d.pool > 0 && ` ${usd(d.pool)} is in escrow for the sponsor pool.`}
+        </p>
+        <div className="mt-8 space-y-2 text-left">
+          <div className="flex items-center gap-2 rounded-2xl bg-surface p-2 pl-4 ring-1 ring-line">
+            <span className="min-w-0 flex-1 truncate text-[15px]">{link}</span>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                void navigator.clipboard?.writeText(link)
+                setCopied(true)
+              }}
+            >
+              <Copy size={15} /> {copied ? 'Copied' : 'Copy link'}
+            </Button>
+          </div>
+          {d.privacy !== 'public' && (
+            <div className="flex items-center justify-between rounded-2xl bg-surface p-4 ring-1 ring-line">
+              <span className="text-[15px] text-slate">Invite code</span>
+              <span className="font-display text-xl font-bold tracking-wider">{code}</span>
+            </div>
+          )}
+        </div>
+        <div className="mt-8 flex justify-center gap-2">
+          <Button to="/overview" variant="secondary">
+            Back to overview
+          </Button>
+          <Button to="/explore">
+            <Users size={17} /> See it in Explore
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+}

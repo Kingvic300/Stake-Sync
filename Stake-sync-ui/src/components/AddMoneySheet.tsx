@@ -1,0 +1,54 @@
+import { useState } from 'react'
+import { useAuth, type WalletPath } from '../auth/context'
+import { cx } from '../lib/format'
+import { useLedger } from '../state/ledger-context'
+import { AddMoney } from './AddMoney'
+import { Sheet } from './Sheet'
+import { useToast } from '../toast/context'
+
+/**
+ * Add money from anywhere: local currency or a Solana wallet. Opens over the current flow
+ * so nobody loses their place, and reports the amount added.
+ */
+export function AddMoneySheet({ onClose, onAdded, need }: { onClose: () => void; onAdded?: (usdc: number) => void; need?: number }) {
+  const ledger = useLedger()
+  const toast = useToast()
+  const { session } = useAuth()
+  const [path, setPath] = useState<WalletPath>(session?.walletPath ?? 'local')
+  return (
+    <Sheet title={need ? `Add at least $${need.toFixed(2)}` : 'Add money'} onClose={onClose}>
+      <div className={cx('grid grid-cols-2 gap-1 rounded-xl bg-ground p-1')} role="tablist" aria-label="How to add money">
+        {(
+          [
+            ['local', 'Local currency'],
+            ['connect', 'Solana wallet'],
+          ] as const
+        ).map(([k, l]) => (
+          <button
+            key={k}
+            role="tab"
+            type="button"
+            aria-selected={path === k}
+            onClick={() => setPath(k)}
+            className={cx('h-10 rounded-lg text-sm font-semibold transition-colors', path === k ? 'bg-surface shadow-sm' : 'text-slate hover:text-ink')}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
+      <div className="mt-5">
+        <AddMoney
+          key={path}
+          path={path}
+          compact
+          onDone={(usdc) => {
+            if (path === 'local') ledger.add(usdc)
+            toast({ title: 'Money added', body: path === 'local' ? `${usdc.toFixed(2)} USDC is in your balance.` : 'Your wallet is connected and ready.' })
+            onAdded?.(usdc)
+            onClose()
+          }}
+        />
+      </div>
+    </Sheet>
+  )
+}
