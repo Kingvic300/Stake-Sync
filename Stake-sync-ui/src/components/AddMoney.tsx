@@ -3,10 +3,11 @@ import { lazy, Suspense, useRef, useState } from 'react'
 import { useAuth, type WalletPath } from '../auth/context'
 import { cx } from '../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../lib/gsap'
-import { inputBase, inputClass } from '../lib/styles'
+import { inputBase } from '../lib/styles'
 import { WalletSkeleton } from './Skeleton'
 import { BankTransferStep, CardStep, OtpStep } from './PaymentSteps'
 import { Button } from './ui'
+import { Select } from './Select'
 
 // Placeholder quotes until the on-ramp partner API is connected.
 const currencies = [
@@ -147,17 +148,13 @@ function FromLocal({ onDone, onSuccess, compact }: { onDone?: (usdc: number) => 
       <div className="mt-5 grid grid-cols-[7.5rem_1fr] gap-2">
         <label>
           <span className="sr-only">Currency</span>
-          <select
+          <Select
+            label="Currency"
             value={code}
-            onChange={(e) => setCode(e.target.value as typeof code)}
-            className={cx(inputClass, 'h-full appearance-none font-semibold')}
-          >
-            {currencies.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.code}
-              </option>
-            ))}
-          </select>
+            onChange={setCode}
+            className="font-semibold"
+            options={currencies.map((c) => ({ value: c.code, label: c.code, hint: c.name }))}
+          />
         </label>
         <label>
           <span className="sr-only">Amount in {cur.name}</span>

@@ -12,6 +12,7 @@ import { canManage, useMyOrgs, type MyOrg } from '../../lib/useMyOrgs'
 import { useLedger } from '../../state/ledger-context'
 import { useSearchParams } from 'react-router'
 import { useToast } from '../../toast/context'
+import { Select } from '../../components/Select'
 
 const steps = ['Basics', 'Requirement', 'Stake', 'Strikes', 'Rewards', 'Review'] as const
 type Step = (typeof steps)[number]
@@ -418,21 +419,16 @@ function Requirement({ d, set }: { d: Draft; set: SetFn }) {
       </fieldset>
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label="Length">
-          <select
-            value={d.duration}
-            onChange={(e) => {
-              const v = Number(e.target.value)
-              set('duration', v)
-              if (d.required > v) set('required', Math.round(v * 0.85))
+          <Select
+            label="Length"
+            value={String(d.duration)}
+            onChange={(v) => {
+              const n = Number(v)
+              set('duration', n)
+              if (d.required > n) set('required', Math.round(n * 0.85))
             }}
-            className={inputClass}
-          >
-            {[7, 14, 21, 30, 56].map((n) => (
-              <option key={n} value={n}>
-                {n} days
-              </option>
-            ))}
-          </select>
+            options={[7, 14, 21, 30, 56].map((n) => ({ value: String(n), label: `${n} days` }))}
+          />
         </Field>
         <Field label="Starts">
           <input type="date" value={d.start} min="2026-10-09" onChange={(e) => set('start', e.target.value)} className={inputClass} />
@@ -555,13 +551,13 @@ function StrikesStep({ d, set }: { d: Draft; set: SetFn }) {
           {d.freeze && (
             <label className="mt-3 flex items-center gap-3 text-sm">
               Up to
-              <select value={d.freezeDays} onChange={(e) => set('freezeDays', Number(e.target.value))} className="h-9 rounded-lg bg-surface px-2 font-semibold ring-1 ring-line">
-                {[1, 2, 3, 5, 7].map((n) => (
-                  <option key={n} value={n}>
-                    {n} {n === 1 ? 'day' : 'days'}
-                  </option>
-                ))}
-              </select>
+              <Select
+                look="compact"
+                label="Freeze length"
+                value={String(d.freezeDays)}
+                onChange={(v) => set('freezeDays', Number(v))}
+                options={[1, 2, 3, 5, 7].map((n) => ({ value: String(n), label: `${n} ${n === 1 ? 'day' : 'days'}` }))}
+              />
             </label>
           )}
         </div>

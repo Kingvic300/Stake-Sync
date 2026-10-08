@@ -4,6 +4,7 @@ import { cx } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import { banks, savePayout, type Payout } from '../lib/payout'
 import { Button, Field } from './ui'
+import { Select } from './Select'
 
 /**
  * Bank account for withdrawals. The account number is resolved to the holder's name
@@ -39,20 +40,17 @@ export function PayoutAccountForm({ holder, onSaved, onCancel }: { holder: strin
   return (
     <form onSubmit={save} className="space-y-4" noValidate>
       <Field label="Bank">
-        <select
+        <Select
+          label="Bank"
+          placeholder="Choose your bank"
           value={bank}
-          onChange={(e) => {
-            setBank(e.target.value)
+          onChange={(v) => {
+            setBank(v)
             setError('')
-            lookup(number, e.target.value)
+            lookup(number, v)
           }}
-          className={inputClass}
-        >
-          <option value="">Choose your bank</option>
-          {banks.map((b) => (
-            <option key={b}>{b}</option>
-          ))}
-        </select>
+          options={banks.map((b) => ({ value: b, label: b }))}
+        />
       </Field>
       <Field label="Account number">
         <input

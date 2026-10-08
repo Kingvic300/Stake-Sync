@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { cx } from '../lib/format'
 import { ScrollTrigger, useGSAP } from '../lib/gsap'
+import { Select } from './Select'
 
 export interface LegalSection {
   id: string
@@ -60,17 +61,13 @@ export function LegalPage({
         <nav aria-label="Contents" className="lg:sticky lg:top-24 lg:self-start">
           <label className="lg:hidden">
             <span className="text-sm font-semibold">Jump to section</span>
-            <select
+            <Select
+              label="Jump to section"
               value={active}
-              onChange={(e) => jump(e.target.value)}
-              className="mt-2 h-12 w-full rounded-xl bg-surface px-4 text-[15px] ring-1 ring-line focus:ring-2 focus:ring-cobalt focus:outline-none"
-            >
-              {sections.map((s, i) => (
-                <option key={s.id} value={s.id}>
-                  {i + 1}. {s.title}
-                </option>
-              ))}
-            </select>
+              onChange={jump}
+              className="mt-2"
+              options={sections.map((s, i) => ({ value: s.id, label: `${i + 1}. ${s.title}` }))}
+            />
           </label>
           <ol className="hidden border-l border-line lg:block">
             {sections.map((s, i) => (

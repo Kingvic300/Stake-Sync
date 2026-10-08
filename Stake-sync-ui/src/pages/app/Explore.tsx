@@ -9,6 +9,7 @@ import type { Category, Challenge, Difficulty, Privacy, Provider } from '../../d
 import { cx } from '../../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
 import { inputBase } from '../../lib/styles'
+import { Select } from '../../components/Select'
 
 interface Filters {
   stake: 'any' | 'none' | 'under10' | '10to25' | 'over25'
@@ -159,17 +160,13 @@ export function Explore() {
               )}
               <label className="flex items-center gap-2 text-sm">
                 <span className="text-slate">Sort</span>
-                <select
+                <Select
+                  look="compact"
+                  label="Sort"
                   value={sort}
-                  onChange={(e) => setSort(e.target.value as Sort)}
-                  className="h-9 rounded-lg bg-surface px-3 font-semibold ring-1 ring-line focus:ring-2 focus:ring-cobalt focus:outline-none"
-                >
-                  {Object.entries(sorts).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSort}
+                  options={(Object.entries(sorts) as [Sort, string][]).map(([k, v]) => ({ value: k, label: v }))}
+                />
               </label>
             </div>
           </div>

@@ -10,6 +10,7 @@ import { cx, usd } from '../../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
 import { inputClass } from '../../lib/styles'
 import { useToast } from '../../toast/context'
+import { Select } from '../../components/Select'
 
 type Status = Dispute['status']
 interface Case extends Dispute {
@@ -383,20 +384,15 @@ function OpenSheet({ onClose, onSubmit }: { onClose: () => void; onSubmit: (d: C
           {step === 'result' && (
             <>
               <Field label="Challenge">
-                <select
+                <Select
+                  label="Challenge"
                   value={challengeId}
-                  onChange={(e) => {
-                    setChallengeId(e.target.value)
+                  onChange={(v) => {
+                    setChallengeId(v)
                     setEvent(null)
                   }}
-                  className={inputClass}
-                >
-                  {participations.map((x) => (
-                    <option key={x.challengeId} value={x.challengeId}>
-                      {getChallenge(x.challengeId)?.title}
-                    </option>
-                  ))}
-                </select>
+                  options={participations.map((x) => ({ value: x.challengeId, label: getChallenge(x.challengeId)?.title ?? x.challengeId }))}
+                />
               </Field>
               <fieldset className="mt-5">
                 <legend className="text-sm font-semibold">Which result?</legend>

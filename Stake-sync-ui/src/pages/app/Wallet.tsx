@@ -95,13 +95,13 @@ export function Wallet() {
       <section className="mt-10">
         <h2 className="text-2xl font-bold">Stakes by challenge</h2>
         <div className="mt-4 overflow-x-auto rounded-3xl bg-surface ring-1 ring-line/70">
-          <table className="w-full min-w-[36rem] text-[15px]">
+          <table className="w-full text-[15px]">
             <thead>
               <tr className="border-b border-line text-left text-sm text-slate">
                 <th className="px-5 py-3 font-normal sm:px-6">Challenge</th>
                 <th className="py-3 text-right font-normal">Stake</th>
-                <th className="py-3 font-normal pl-8">Status</th>
-                <th className="px-5 py-3 text-right font-normal sm:px-6">Unlocks</th>
+                <th className="py-3 pl-4 font-normal sm:pl-8">Status</th>
+                <th className="hidden px-5 py-3 text-right font-normal sm:table-cell sm:px-6">Unlocks</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -117,13 +117,13 @@ export function Wallet() {
                       </Link>
                     </td>
                     <td className="py-4 text-right font-display font-semibold tabular">{usd(p.stake)}</td>
-                    <td className="py-4 pl-8">
+                    <td className="py-4 pl-4 sm:pl-8">
                       <span className="inline-flex items-center gap-1.5 text-sm">
                         <Lock size={14} className="text-slate" /> In escrow
                         {p.days.some((d) => d.state === 'disputed') && <span className="text-gold-ink">, dispute open</span>}
                       </span>
                     </td>
-                    <td className="px-5 py-4 text-right text-slate sm:px-6">{end.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</td>
+                    <td className="hidden px-5 py-4 text-right text-slate sm:table-cell sm:px-6">{end.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</td>
                   </tr>
                 )
               })}
@@ -132,10 +132,10 @@ export function Wallet() {
                   <span className="font-semibold">Solana Ship Month</span>
                 </td>
                 <td className="py-4 text-right font-display font-semibold tabular">$12</td>
-                <td className="py-4 pl-8 text-sm">
+                <td className="py-4 pl-4 text-sm sm:pl-8">
                   {ledger.claimable > 0 ? <span className="font-semibold text-gold-ink">Completed, $26.20 ready</span> : <span className="text-calm">Claimed</span>}
                 </td>
-                <td className="px-5 py-4 text-right text-slate sm:px-6">Now</td>
+                <td className="hidden px-5 py-4 text-right text-slate sm:table-cell sm:px-6">Now</td>
               </tr>
             </tbody>
           </table>

@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, ChevronDown, Copy, Download, Mail, Megaphone, Pin, Plus, Search, ShieldAlert, UserPlus } from 'lucide-react'
+import { AlertTriangle, Check, Copy, Download, Mail, Megaphone, Pin, Plus, Search, ShieldAlert, UserPlus } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Strikes } from '../../components/DayGrid'
@@ -11,6 +11,7 @@ import { cx, usd } from '../../lib/format'
 import { gsap, prefersMotion, useMotion } from '../../lib/gsap'
 import { inputClass } from '../../lib/styles'
 import { useToast } from '../../toast/context'
+import { Select } from '../../components/Select'
 
 type Tab = 'overview' | 'challenges' | 'members' | 'announcements' | 'moderation'
 
@@ -39,9 +40,11 @@ export function OrgDashboard() {
   return (
     <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
       <div className="flex flex-col gap-5 pb-8 lg:flex-row lg:items-end lg:justify-between">
-        <div className="flex items-center gap-4">
-          <Avatar person={o.person} size={64} />
-          <div>
+        <div className="flex min-w-0 items-center gap-4">
+          <span className="shrink-0">
+            <Avatar person={o.person} size={56} />
+          </span>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <OrgSwitcher current={o} managed={managed} />
               <Tag tone="cobalt">{membership.role}</Tag>
@@ -52,15 +55,15 @@ export function OrgDashboard() {
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex">
+          <Button to={`/create?host=${o.slug}`} className="col-span-2 sm:order-3">
+            <Plus size={18} /> New challenge
+          </Button>
           <Button variant="secondary" onClick={() => setSheet('export')}>
-            <Download size={17} /> Export results
+            <Download size={17} /> Export
           </Button>
           <Button variant="secondary" onClick={() => setSheet('invite')}>
             <UserPlus size={17} /> Invite
-          </Button>
-          <Button to={`/create?host=${o.slug}`}>
-            <Plus size={18} /> New challenge
           </Button>
         </div>
       </div>
@@ -232,38 +235,79 @@ function OrgOverview({ o, onModeration, reports }: { o: OrgInfo; onModeration: (
 /* ------------------------------------------------------------ Challenges */
 
 function Challenges({ o }: { o: OrgInfo }) {
+  const rows = o.challenges.map((id) => {
+    const c = getChallenge(id)!
+    const live = c.status === 'live'
+    return { c, live, completion: live ? '84%' : '71%' }
+  })
   return (
-    <div className="overflow-x-auto rounded-3xl bg-surface ring-1 ring-line/70">
-      <table className="w-full min-w-[44rem] text-[15px]">
-        <thead>
-          <tr className="border-b border-line text-left text-sm text-slate">
-            <th className="px-6 py-3 font-normal">Challenge</th>
-            <th className="py-3 font-normal">Status</th>
-            <th className="py-3 text-right font-normal">People</th>
-            <th className="py-3 text-right font-normal">Completion</th>
-            <th className="py-3 text-right font-normal">Pool</th>
-            <th className="px-6 py-3 text-right font-normal">
-              <span className="sr-only">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-line">
-          {o.challenges.map((id) => {
-            const c = getChallenge(id)!
-            const live = c.status === 'live'
-            return (
-              <tr key={id}>
+    <>
+      {/* Phones: one card per challenge so nothing is cut off */}
+      <ul className="space-y-3 md:hidden">
+        {rows.map(({ c, live, completion }) => (
+          <li key={c.id} className="rounded-3xl bg-surface p-5 ring-1 ring-line/70">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <Link to={`/c/${c.id}`} className="font-semibold hover:text-cobalt">
+                  {c.title}
+                </Link>
+                <div className="text-sm text-slate">
+                  {c.durationDays} days, {c.providers.join(' + ')}
+                </div>
+              </div>
+              <Tag tone={live ? 'cobalt' : 'plain'}>{live ? 'Live' : 'Ended'}</Tag>
+            </div>
+            <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-4 text-sm">
+              <div>
+                <dt className="text-slate">People</dt>
+                <dd className="font-display text-lg font-semibold tabular">{c.participants}</dd>
+              </div>
+              <div>
+                <dt className="text-slate">Completion</dt>
+                <dd className="font-display text-lg font-semibold tabular">{completion}</dd>
+              </div>
+              <div>
+                <dt className="text-slate">Pool</dt>
+                <dd className="font-display text-lg font-semibold text-gold-ink tabular">{usd(c.sponsorPool)}</dd>
+              </div>
+            </dl>
+            <Button size="sm" variant="secondary" to={`/c/${c.id}`} className="mt-4 w-full">
+              {live ? 'Manage' : 'See results'}
+            </Button>
+          </li>
+        ))}
+      </ul>
+
+      <div className="hidden overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70 md:block">
+        <table className="w-full text-[15px]">
+          <thead>
+            <tr className="border-b border-line text-left text-sm text-slate">
+              <th className="px-6 py-3 font-normal">Challenge</th>
+              <th className="py-3 font-normal">Status</th>
+              <th className="py-3 text-right font-normal">People</th>
+              <th className="py-3 text-right font-normal">Completion</th>
+              <th className="py-3 text-right font-normal">Pool</th>
+              <th className="px-6 py-3 text-right font-normal">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {rows.map(({ c, live, completion }) => (
+              <tr key={c.id}>
                 <td className="px-6 py-4">
                   <Link to={`/c/${c.id}`} className="font-semibold hover:text-cobalt">
                     {c.title}
                   </Link>
-                  <div className="text-sm text-slate">{c.durationDays} days, {c.providers.join(' + ')}</div>
+                  <div className="text-sm text-slate">
+                    {c.durationDays} days, {c.providers.join(' + ')}
+                  </div>
                 </td>
                 <td className="py-4">
                   <Tag tone={live ? 'cobalt' : 'plain'}>{live ? 'Live' : 'Ended'}</Tag>
                 </td>
                 <td className="py-4 text-right tabular">{c.participants}</td>
-                <td className="py-4 text-right tabular">{live ? '84%' : '71%'}</td>
+                <td className="py-4 text-right tabular">{completion}</td>
                 <td className="py-4 text-right font-display font-semibold text-gold-ink tabular">{usd(c.sponsorPool)}</td>
                 <td className="px-6 py-4 text-right">
                   <Button size="sm" variant="ghost" to={`/c/${c.id}`}>
@@ -271,11 +315,11 @@ function Challenges({ o }: { o: OrgInfo }) {
                   </Button>
                 </td>
               </tr>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   )
 }
 
@@ -300,20 +344,20 @@ function Members({ o, onInvite }: { o: OrgInfo; onInvite: () => void }) {
         </Button>
       </div>
       <div className="mt-4 overflow-x-auto rounded-3xl bg-surface ring-1 ring-line/70">
-        <table className="w-full min-w-[40rem] text-[15px]">
+        <table className="w-full text-[15px]">
           <thead>
             <tr className="border-b border-line text-left text-sm text-slate">
               <th className="px-6 py-3 font-normal">Member</th>
               <th className="py-3 font-normal">Role</th>
-              <th className="py-3 text-right font-normal">Challenges</th>
-              <th className="py-3 text-right font-normal">Completion</th>
-              <th className="px-6 py-3 text-right font-normal">Joined</th>
+              <th className="hidden py-3 text-right font-normal md:table-cell">Challenges</th>
+              <th className="hidden py-3 text-right font-normal sm:table-cell">Completion</th>
+              <th className="hidden px-6 py-3 text-right font-normal lg:table-cell">Joined</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
             {list.map((m) => (
               <tr key={m.person.handle}>
-                <td className="px-6 py-3.5">
+                <td className="px-4 py-3.5 sm:px-6">
                   <span className="flex items-center gap-3">
                     <Avatar person={m.person} size={34} />
                     <span>
@@ -326,24 +370,21 @@ function Members({ o, onInvite }: { o: OrgInfo; onInvite: () => void }) {
                   {m.role === 'Owner' ? (
                     <Tag tone="ink">Owner</Tag>
                   ) : (
-                    <select
-                      aria-label={`Role for ${m.person.name}`}
+                    <Select
+                      look="compact"
+                      label={`Role for ${m.person.name}`}
                       value={roles[m.person.handle]}
-                      onChange={(e) => {
-                        setRoles({ ...roles, [m.person.handle]: e.target.value as OrgRole })
-                        toast({ title: 'Role updated', body: `${m.person.name} is now ${e.target.value === 'Admin' ? 'an' : 'a'} ${e.target.value.toLowerCase()}.` })
+                      onChange={(v) => {
+                        setRoles({ ...roles, [m.person.handle]: v })
+                        toast({ title: 'Role updated', body: `${m.person.name} is now ${v === 'Admin' ? 'an' : 'a'} ${v.toLowerCase()}.` })
                       }}
-                      className="h-9 rounded-lg bg-ground px-2.5 text-sm font-semibold ring-1 ring-line focus:ring-2 focus:ring-cobalt focus:outline-none"
-                    >
-                      {(['Admin', 'Moderator', 'Member'] as const).map((r) => (
-                        <option key={r}>{r}</option>
-                      ))}
-                    </select>
+                      options={(['Admin', 'Moderator', 'Member'] as const).map((r) => ({ value: r, label: r }))}
+                    />
                   )}
                 </td>
-                <td className="py-3.5 text-right tabular">{m.challenges}</td>
-                <td className="py-3.5 text-right tabular">{m.completion}%</td>
-                <td className="px-6 py-3.5 text-right text-slate">{new Date(m.joined).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</td>
+                <td className="hidden py-3.5 text-right tabular md:table-cell">{m.challenges}</td>
+                <td className="hidden py-3.5 text-right tabular sm:table-cell">{m.completion}%</td>
+                <td className="hidden px-6 py-3.5 text-right text-slate lg:table-cell">{new Date(m.joined).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</td>
               </tr>
             ))}
           </tbody>
@@ -385,13 +426,12 @@ function Announcements({ o }: { o: OrgInfo }) {
         <p className="mt-1 text-sm text-slate">Posts to the challenge chat and notifies every participant.</p>
         <div className="mt-5 space-y-4">
           <Field label="Challenge">
-            <select value={target} onChange={(e) => setTarget(e.target.value)} className={inputClass}>
-              {o.challenges.map((id) => (
-                <option key={id} value={id}>
-                  {getChallenge(id)?.title}
-                </option>
-              ))}
-            </select>
+            <Select
+              label="Challenge"
+              value={target}
+              onChange={setTarget}
+              options={o.challenges.map((id) => ({ value: id, label: getChallenge(id)?.title ?? id }))}
+            />
           </Field>
           <Field label="Message">
             <textarea rows={4} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Share an update, a deadline or some encouragement" className={cx(inputClass, 'resize-y')} />
@@ -597,13 +637,12 @@ function ExportSheet({ o, onClose }: { o: OrgInfo; onClose: () => void }) {
     >
       <div className="space-y-5">
         <Field label="Challenge">
-          <select value={target} onChange={(e) => setTarget(e.target.value)} className={inputClass}>
-            {o.challenges.map((id) => (
-              <option key={id} value={id}>
-                {getChallenge(id)?.title}
-              </option>
-            ))}
-          </select>
+          <Select
+            label="Challenge"
+            value={target}
+            onChange={setTarget}
+            options={o.challenges.map((id) => ({ value: id, label: getChallenge(id)?.title ?? id }))}
+          />
         </Field>
         <fieldset>
           <legend className="text-sm font-semibold">Include</legend>
@@ -634,23 +673,15 @@ function ExportSheet({ o, onClose }: { o: OrgInfo; onClose: () => void }) {
 /** Switch between organizations you manage. */
 function OrgSwitcher({ current, managed }: { current: OrgInfo; managed: OrgInfo[] }) {
   const navigate = useNavigate()
-  if (managed.length < 2) return <h1 className="text-3xl font-bold sm:text-4xl">{current.name}</h1>
+  if (managed.length < 2) return <h1 className="text-2xl font-bold sm:text-4xl">{current.name}</h1>
   return (
-    <label className="relative min-w-0 max-w-full">
-      <span className="sr-only">Organization</span>
-      <select
-        value={current.slug}
-        onChange={(e) => navigate(`/org/${e.target.value}`)}
-        className="max-w-full cursor-pointer appearance-none truncate rounded-xl bg-transparent py-1 pr-10 pl-1 font-display text-2xl font-bold tracking-tight hover:bg-ink/5 focus:ring-2 focus:ring-cobalt focus:outline-none sm:text-4xl"
-      >
-        {managed.map((m) => (
-          <option key={m.slug} value={m.slug} className="text-base">
-            {m.name}
-          </option>
-        ))}
-      </select>
-      <ChevronDown size={22} className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-slate" />
-    </label>
+    <Select
+      look="title"
+      label="Organization"
+      value={current.slug}
+      onChange={(slug) => navigate(`/org/${slug}`)}
+      options={managed.map((m) => ({ value: m.slug, label: m.name, hint: `${m.members.toLocaleString('en-US')} members` }))}
+    />
   )
 }
 

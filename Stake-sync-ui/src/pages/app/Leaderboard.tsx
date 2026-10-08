@@ -7,6 +7,7 @@ import { categories, orgBoard, peopleBoard, type OrgRank, type PersonRank } from
 import type { Category } from '../../data/types'
 import { cx, usd } from '../../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
+import { Select } from '../../components/Select'
 
 type Tab = 'people' | 'orgs'
 type Period = 'month' | 'all'
@@ -88,16 +89,14 @@ export function Leaderboard() {
         {tab === 'people' && (
           <label className="flex items-center gap-2 text-sm">
             <span className="text-slate">Category</span>
-            <select
+            <Select
+              look="compact"
+              label="Category"
               value={cat}
-              onChange={(e) => setCat(e.target.value as Category | 'all')}
-              className="h-10 rounded-xl bg-surface px-3 font-semibold ring-1 ring-line focus:ring-2 focus:ring-cobalt focus:outline-none"
-            >
-              <option value="all">All categories</option>
-              {categories.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
+              onChange={setCat}
+              className="h-10 min-w-44"
+              options={[{ value: 'all' as const, label: 'All categories' }, ...categories.map((c) => ({ value: c, label: c }))]}
+            />
           </label>
         )}
       </div>
@@ -174,15 +173,15 @@ function People({ rows }: { rows: PersonRank[] }) {
       </ol>
 
       <div className="mt-6 overflow-x-auto rounded-3xl bg-surface ring-1 ring-line/70">
-        <table className="w-full min-w-[44rem] text-[15px]">
+        <table className="w-full text-[15px]">
           <thead>
             <tr className="border-b border-line text-left text-sm text-slate">
-              <th className="w-20 px-5 py-3 font-normal">Rank</th>
+              <th className="w-16 px-4 py-3 font-normal sm:w-20 sm:px-5">Rank</th>
               <th className="py-3 font-normal">Person</th>
-              <th className="py-3 font-normal">Best at</th>
-              <th className="py-3 text-right font-normal">Finished</th>
-              <th className="py-3 text-right font-normal">Completion</th>
-              <th className="py-3 text-right font-normal">Streak</th>
+              <th className="hidden py-3 font-normal lg:table-cell">Best at</th>
+              <th className="hidden py-3 text-right font-normal md:table-cell">Finished</th>
+              <th className="hidden py-3 text-right font-normal sm:table-cell">Completion</th>
+              <th className="hidden py-3 text-right font-normal md:table-cell">Streak</th>
               <th className="px-5 py-3 text-right font-normal">Score</th>
             </tr>
           </thead>
@@ -193,7 +192,7 @@ function People({ rows }: { rows: PersonRank[] }) {
           </tbody>
         </table>
         {youIndex >= 10 && (
-          <table className="w-full min-w-[44rem] border-t-2 border-line text-[15px]">
+          <table className="w-full border-t-2 border-line text-[15px]">
             <tbody>
               <PersonRow r={rows[youIndex]} rank={youIndex + 1} />
             </tbody>
@@ -208,7 +207,7 @@ function PersonRow({ r, rank }: { r: PersonRank; rank: number }) {
   const you = r.person.handle === 'ladipo'
   return (
     <tr className={cx(you && 'bg-cobalt-soft')}>
-      <td className="px-5 py-3.5">
+      <td className="px-4 py-3.5 sm:px-5">
         <span className="flex items-center gap-2">
           <span className={cx('w-6 font-display font-semibold tabular', rank <= 3 && 'text-gold-ink')}>{rank}</span>
           <Change n={r.change} />
@@ -223,10 +222,10 @@ function PersonRow({ r, rank }: { r: PersonRank; rank: number }) {
           </span>
         </Link>
       </td>
-      <td className="py-3.5 text-slate">{r.top}</td>
-      <td className="py-3.5 text-right tabular">{r.completed}</td>
-      <td className="py-3.5 text-right tabular">{r.rate}%</td>
-      <td className="py-3.5 text-right tabular">{r.streak}d</td>
+      <td className="hidden py-3.5 text-slate lg:table-cell">{r.top}</td>
+      <td className="hidden py-3.5 text-right tabular md:table-cell">{r.completed}</td>
+      <td className="hidden py-3.5 text-right tabular sm:table-cell">{r.rate}%</td>
+      <td className="hidden py-3.5 text-right tabular md:table-cell">{r.streak}d</td>
       <td className="px-5 py-3.5 text-right font-display text-lg font-semibold tabular">{r.score}</td>
     </tr>
   )
@@ -235,15 +234,15 @@ function PersonRow({ r, rank }: { r: PersonRank; rank: number }) {
 function Orgs({ rows }: { rows: OrgRank[] }) {
   return (
     <div className="mt-6 overflow-x-auto rounded-3xl bg-surface ring-1 ring-line/70">
-      <table className="w-full min-w-[44rem] text-[15px]">
+      <table className="w-full text-[15px]">
         <thead>
           <tr className="border-b border-line text-left text-sm text-slate">
             <th className="w-20 px-5 py-3 font-normal">Rank</th>
             <th className="py-3 font-normal">Organization</th>
-            <th className="w-56 py-3 font-normal">Member completion</th>
-            <th className="py-3 text-right font-normal">Active</th>
-            <th className="py-3 text-right font-normal">Challenges</th>
-            <th className="px-5 py-3 text-right font-normal">Sponsored</th>
+            <th className="w-32 py-3 font-normal sm:w-56">Completion</th>
+            <th className="hidden py-3 text-right font-normal sm:table-cell">Active</th>
+            <th className="hidden py-3 text-right font-normal md:table-cell">Challenges</th>
+            <th className="hidden px-5 py-3 text-right font-normal md:table-cell">Sponsored</th>
           </tr>
         </thead>
         <tbody data-rows className="divide-y divide-line">
@@ -266,7 +265,7 @@ function Orgs({ rows }: { rows: OrgRank[] }) {
                     </span>
                   </span>
                 </td>
-                <td className="py-3.5 pr-6">
+                <td className="py-3.5 pr-4 sm:pr-6">
                   <span className="flex items-center gap-3">
                     <span className="h-2 flex-1 rounded-full bg-tile">
                       <span className="block h-full rounded-full bg-cobalt" style={{ width: `${o.rate}%` }} />
@@ -274,9 +273,9 @@ function Orgs({ rows }: { rows: OrgRank[] }) {
                     <span className="w-10 text-right font-semibold tabular">{o.rate}%</span>
                   </span>
                 </td>
-                <td className="py-3.5 text-right tabular">{o.active.toLocaleString('en-US')}</td>
-                <td className="py-3.5 text-right tabular">{o.challenges}</td>
-                <td className="px-5 py-3.5 text-right tabular">{o.sponsored ? usd(o.sponsored) : '–'}</td>
+                <td className="hidden py-3.5 text-right tabular sm:table-cell">{o.active.toLocaleString('en-US')}</td>
+                <td className="hidden py-3.5 text-right tabular md:table-cell">{o.challenges}</td>
+                <td className="hidden px-5 py-3.5 text-right tabular md:table-cell">{o.sponsored ? usd(o.sponsored) : '–'}</td>
               </tr>
             )
           })}

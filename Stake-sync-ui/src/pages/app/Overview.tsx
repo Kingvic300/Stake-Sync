@@ -305,10 +305,10 @@ function ThisWeek() {
         <span className="text-sm text-slate tabular">{verified} days verified</span>
       </div>
       <div data-week className="mt-6 overflow-x-auto">
-        <table className="w-full min-w-[30rem] border-separate border-spacing-y-2">
+        <table className="w-full border-separate border-spacing-y-2">
           <thead>
             <tr>
-              <th className="w-40 text-left text-sm font-normal text-slate">
+              <th className="w-24 text-left text-sm font-normal text-slate sm:w-40">
                 <span className="sr-only">Challenge</span>
               </th>
               {DAYS.map((d, i) => (
@@ -321,14 +321,14 @@ function ThisWeek() {
           <tbody>
             {rows.map(({ c, p, week }) => (
               <tr key={c.id}>
-                <th scope="row" className="pr-3 text-left text-[15px] font-medium">
+                <th scope="row" className="pr-2 text-left text-sm font-medium sm:pr-3 sm:text-[15px]">
                   <span className="line-clamp-1">{c.title}</span>
                   <Strikes total={c.freeStrikes} used={p.strikesUsed} size={12} className="mt-0.5" />
                 </th>
                 {week.map((d, i) => (
-                  <td key={i} className="px-1">
+                  <td key={i} className="px-0.5 sm:px-1">
                     <span
-                      className={cx('day-tile mx-auto block size-8 rounded-md sm:size-9', tileClass[d.state], i === 6 && 'outline-2 outline-offset-2 outline-ink/80')}
+                      className={cx('day-tile mx-auto block size-6 rounded-[5px] sm:size-9 sm:rounded-md', tileClass[d.state], i === 6 && 'outline-2 outline-offset-2 outline-ink/80')}
                       title={d.day > 0 ? `Day ${d.day}` : 'Before the challenge'}
                     />
                   </td>

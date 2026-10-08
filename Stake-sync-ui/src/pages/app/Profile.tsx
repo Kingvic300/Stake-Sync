@@ -90,9 +90,11 @@ export function Profile() {
     <div ref={root} className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
       <section className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
         <div className="rounded-3xl bg-surface p-6 ring-1 ring-line/70 sm:p-8">
-          <div className="flex flex-wrap items-start gap-5">
-            <Avatar person={person} size={80} src={own ? session?.avatar : undefined} />
-            <div className="min-w-0 flex-1">
+          <div className="grid grid-cols-[1fr_auto] items-start gap-x-5 gap-y-4 sm:grid-cols-[auto_1fr_auto]">
+            <div className="order-1">
+              <Avatar person={person} size={80} src={own ? session?.avatar : undefined} />
+            </div>
+            <div className="order-3 col-span-2 min-w-0 sm:order-2 sm:col-span-1">
               <h1 className="text-3xl font-bold sm:text-4xl">{person.name}</h1>
               <p className="text-slate">
                 @{own ? (session?.username ?? handle) : handle}, member since {profile.joined}
@@ -111,13 +113,14 @@ export function Profile() {
               </div>
             </div>
             {own ? (
-              <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
+              <Button variant="secondary" size="sm" className="order-2 sm:order-3" onClick={() => setEditing(true)}>
                 Edit profile
               </Button>
             ) : (
               <Button
                 variant="secondary"
                 size="sm"
+                className="order-2 sm:order-3"
                 onClick={() => {
                   void navigator.clipboard?.writeText(window.location.href)
                   toast({ title: 'Profile link copied', inbox: false })
