@@ -81,6 +81,8 @@ pub fn create_challenge(ctx: Context<CreateChallenge>, id: u64, args: ChallengeA
     c.max_participants = args.max_participants;
     c.forfeits_to_finishers = args.forfeits_to_finishers;
     c.fee_bps = ctx.accounts.config.fee_bps;
+    c.join_fee_bps = ctx.accounts.config.join_fee_bps;
+    c.reward_fee_bps = ctx.accounts.config.reward_fee_bps;
     c.status = ChallengeStatus::Open;
     c.bump = ctx.bumps.challenge;
     c.vault_bump = ctx.bumps.vault;

@@ -15,8 +15,12 @@ pub struct Config {
     /// Wallet that receives the platform fee and undistributed forfeits.
     pub treasury: Pubkey,
     pub usdc_mint: Pubkey,
-    /// Fee on forfeited stakes only, never on returned stakes or sponsor rewards.
+    /// Fee on forfeited stakes (losers), taken before forfeits are shared out.
     pub fee_bps: u16,
+    /// Fee charged on top of each stake when joining, paid straight to the treasury.
+    pub join_fee_bps: u16,
+    /// Fee on each finisher's reward share (never on the stake they get back).
+    pub reward_fee_bps: u16,
     /// Stops new challenges and new joins. Running challenges, claims and refunds keep working.
     pub paused: bool,
     pub bump: u8,
@@ -80,10 +84,14 @@ pub struct Challenge {
     pub forfeits_to_finishers: bool,
     /// Copied from Config at creation, so later fee changes never touch running challenges.
     pub fee_bps: u16,
+    pub join_fee_bps: u16,
+    pub reward_fee_bps: u16,
 
     pub status: ChallengeStatus,
     pub participant_count: u32,
     pub total_staked: u64,
+    /// Joining fees held in the vault; paid to the treasury at finalize, refunded on cancel.
+    pub join_fees: u64,
     pub sponsor_pool: u64,
     pub open_disputes: u32,
 
@@ -119,6 +127,8 @@ pub struct Participant {
     pub challenge: Pubkey,
     pub user: Pubkey,
     pub stake: u64,
+    /// Joining fee paid on top of the stake.
+    pub join_fee: u64,
     pub joined_at: i64,
     pub verified: [u8; BITMAP_BYTES],
     pub missed: [u8; BITMAP_BYTES],

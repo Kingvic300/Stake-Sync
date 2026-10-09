@@ -72,14 +72,15 @@ pub fn finalize(ctx: Context<Finalize>) -> Result<()> {
     require!(c.open_disputes == 0, StakeSyncError::DisputesOpen);
     require!(c.settled_count == c.participant_count, StakeSyncError::NotAllSettled);
 
-    let d = math::distribute(c.sponsor_pool, c.forfeited_total, c.finisher_count, c.fee_bps, c.forfeits_to_finishers);
-    pay_out(&ctx.accounts.token_program, c, &ctx.accounts.vault, &ctx.accounts.mint, &ctx.accounts.treasury_token, d.treasury)?;
+    let d = math::distribute(c.sponsor_pool, c.forfeited_total, c.finisher_count, c.fee_bps, c.reward_fee_bps, c.forfeits_to_finishers);
+    let to_treasury = d.treasury.checked_add(c.join_fees).ok_or(StakeSyncError::Overflow)?;
+    pay_out(&ctx.accounts.token_program, c, &ctx.accounts.vault, &ctx.accounts.mint, &ctx.accounts.treasury_token, to_treasury)?;
 
     let c = &mut ctx.accounts.challenge;
     c.reward_per_finisher = d.reward_per_finisher;
-    c.treasury_amount = d.treasury;
+    c.treasury_amount = to_treasury;
     c.status = ChallengeStatus::Settled;
-    emit!(ChallengeFinalized { challenge: c.key(), finishers: c.finisher_count, reward_per_finisher: d.reward_per_finisher, treasury: d.treasury });
+    emit!(ChallengeFinalized { challenge: c.key(), finishers: c.finisher_count, reward_per_finisher: d.reward_per_finisher, treasury: to_treasury });
     Ok(())
 }
 
@@ -120,13 +121,13 @@ pub fn claim(ctx: Context<Withdraw>) -> Result<()> {
     Ok(())
 }
 
-/// Full refund when a challenge was cancelled before it started.
+/// Full refund, joining fee included, when a challenge was cancelled before it started.
 pub fn refund_cancelled(ctx: Context<Withdraw>) -> Result<()> {
     let c = &ctx.accounts.challenge;
     let p = &ctx.accounts.participant;
     require!(c.status == ChallengeStatus::Cancelled, StakeSyncError::NotCancelled);
     require!(!p.claimed, StakeSyncError::AlreadyClaimed);
-    let amount = p.stake;
+    let amount = p.stake.checked_add(p.join_fee).ok_or(StakeSyncError::Overflow)?;
 
     pay_out(&ctx.accounts.token_program, c, &ctx.accounts.vault, &ctx.accounts.mint, &ctx.accounts.user_token, amount)?;
     ctx.accounts.participant.claimed = true;

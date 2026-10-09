@@ -3,6 +3,7 @@ use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 
 use crate::errors::StakeSyncError;
 use crate::events::{DisputeOpened, FreezeUsed, Joined};
+use crate::math;
 use crate::state::{bit, set_bit, Challenge, ChallengeStatus, Config, Participant};
 use crate::transfer::deposit;
 
@@ -43,19 +44,25 @@ pub fn join(ctx: Context<Join>, stake: u64, accepted_rules_hash: [u8; 32]) -> Re
     require!(stake >= c.stake_min && stake <= c.stake_max, StakeSyncError::StakeOutOfRange);
     require!(accepted_rules_hash == c.rules_hash, StakeSyncError::RulesMismatch);
 
-    deposit(&ctx.accounts.token_program, &ctx.accounts.user_token, &ctx.accounts.mint, &ctx.accounts.vault, &ctx.accounts.user, stake)?;
+    // Stake and joining fee both go into escrow. The fee reaches the treasury only when the
+    // challenge settles, so a cancelled challenge refunds it in full.
+    let fee = math::join_fee(stake, c.join_fee_bps);
+    let total = stake.checked_add(fee).ok_or(StakeSyncError::Overflow)?;
+    deposit(&ctx.accounts.token_program, &ctx.accounts.user_token, &ctx.accounts.mint, &ctx.accounts.vault, &ctx.accounts.user, total)?;
 
     let p = &mut ctx.accounts.participant;
     p.challenge = ctx.accounts.challenge.key();
     p.user = ctx.accounts.user.key();
     p.stake = stake;
+    p.join_fee = fee;
     p.joined_at = Clock::get()?.unix_timestamp;
     p.bump = ctx.bumps.participant;
 
     let c = &mut ctx.accounts.challenge;
     c.participant_count = c.participant_count.checked_add(1).ok_or(StakeSyncError::Overflow)?;
     c.total_staked = c.total_staked.checked_add(stake).ok_or(StakeSyncError::Overflow)?;
-    emit!(Joined { challenge: c.key(), user: p.user, stake });
+    c.join_fees = c.join_fees.checked_add(fee).ok_or(StakeSyncError::Overflow)?;
+    emit!(Joined { challenge: c.key(), user: p.user, stake, fee });
     Ok(())
 }
 

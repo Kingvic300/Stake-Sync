@@ -24,6 +24,8 @@ pub struct Joined {
     pub challenge: Pubkey,
     pub user: Pubkey,
     pub stake: u64,
+    /// Joining fee paid to the treasury on top of the stake.
+    pub fee: u64,
 }
 
 #[event]

@@ -21,8 +21,8 @@ pub mod stake_sync {
     use super::*;
 
     // Governance
-    pub fn initialize_config(ctx: Context<InitializeConfig>, verifier: Pubkey, treasury: Pubkey, fee_bps: u16) -> Result<()> {
-        instructions::admin::initialize_config(ctx, verifier, treasury, fee_bps)
+    pub fn initialize_config(ctx: Context<InitializeConfig>, verifier: Pubkey, treasury: Pubkey, fees: Fees) -> Result<()> {
+        instructions::admin::initialize_config(ctx, verifier, treasury, fees)
     }
 
     pub fn update_config(ctx: Context<UpdateConfig>, update: ConfigUpdate) -> Result<()> {

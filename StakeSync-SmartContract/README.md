@@ -24,8 +24,12 @@ These come from the PRD and are enforced by the program, not by convention:
   verifier submits the moderator's decision. (PRD §21)
 - **Deterministic settlement.** Settlement is a permissionless crank, and all payout math lives in
   `math.rs` as pure functions. The test suite checks that every token deposited is paid out exactly once.
-- **Transparent fees.** The fee applies only to forfeited stakes, is capped at 10%, and is fixed per
-  challenge at creation. (PRD §33)
+- **Transparent fees, fixed per challenge at creation.** (PRD §33)
+  - **Joining:** a fee on top of the stake (2% by default, capped at 5%). It's held in escrow and
+    reaches the treasury only at settlement, so a cancelled challenge refunds it in full.
+  - **Losers:** a fee on forfeited stakes (10% by default, capped at 10%) before they're shared out.
+  - **Winners:** a fee on each finisher's reward share (10% by default, capped at 10%). A finisher's
+    own stake, minus any penalty, always comes back untouched.
 
 ## Accounts
 
@@ -43,12 +47,12 @@ Periods are days, weeks or checkpoints (`period_secs`), up to 128 per challenge.
 
 | Instruction | Who | What |
 | --- | --- | --- |
-| `initialize_config` | program upgrade authority | one-time setup; can't be front-run |
-| `update_config` | admin | verifier, treasury, fee (future challenges only), pause, admin handover |
+| `initialize_config` | program upgrade authority | one-time setup with the verifier, treasury and fees (join, forfeit, reward); can't be front-run |
+| `update_config` | admin | verifier, treasury, fees (future challenges only), pause, admin handover |
 | `create_challenge` | anyone | creates the challenge and its vault with validated rules |
 | `sponsor` | anyone | adds USDC to the reward pool until the challenge ends |
 | `cancel_challenge` | creator or admin | before start only; unlocks full refunds |
-| `join` | participant | deposits the stake with the accepted rules hash |
+| `join` | participant | deposits the stake plus the joining fee, with the accepted rules hash |
 | `use_freeze` | participant | once, future periods only, never over a missed period |
 | `open_dispute` | participant | contests a missed period; holds settlement |
 | `record_period` | verifier | `Verified`, `Missed` or `Excused` for a period that has ended |
@@ -56,15 +60,18 @@ Periods are days, weeks or checkpoints (`period_secs`), up to 128 per challenge.
 | `settle_participant` | anyone | after the end plus the dispute window, with no open disputes |
 | `finalize` | anyone | after everyone settles; fixes rewards, pays the treasury share |
 | `claim` | finisher | stake minus penalty, plus reward share |
-| `refund_cancelled` | participant | full stake back from a cancelled challenge |
+| `refund_cancelled` | participant | full stake and joining fee back from a cancelled challenge |
 | `reclaim_sponsorship` | sponsor | if cancelled, or nobody finished |
 
 ### Payout rules
 
 - Completed when `missed ≤ period_count − required_periods`.
+- Joining costs `stake + stake × join_fee`.
 - Finisher receives `stake − penalty + reward_per_finisher`.
 - Non-finishers forfeit their stake.
-- `reward_per_finisher = (sponsor_pool + forfeits_after_fee if forfeits_to_finishers) / finishers`; rounding dust goes to the treasury.
+- `pool = sponsor_pool + (forfeits − forfeit_fee if forfeits_to_finishers)`;
+  `reward_per_finisher = pool / finishers − reward_fee`. Joining fees, forfeit fee, reward fees
+  and rounding dust go to the treasury at finalize.
 - If nobody finishes, sponsors reclaim their contributions and forfeits go to the treasury.
 
 ## Build and test

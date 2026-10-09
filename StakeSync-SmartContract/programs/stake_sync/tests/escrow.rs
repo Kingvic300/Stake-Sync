@@ -10,6 +10,7 @@ use solana_keypair::Keypair;
 use solana_signer::Signer;
 use solana_transaction::Transaction;
 use stake_sync::errors::StakeSyncError as E;
+use stake_sync::instructions::Fees;
 use stake_sync::state::{ChallengeArgs, Outcome};
 
 /// Asserts a transaction failed with this program's specific error, not some unrelated failure.
@@ -24,6 +25,10 @@ const USDC: u64 = 1_000_000; // 6 decimals
 const DAY: u32 = 86_400;
 const START: i64 = 1_800_000_000;
 const RULES: [u8; 32] = [7u8; 32];
+/// Platform fees: 2% on top of each stake, 10% of forfeits (losers), 10% of rewards (winners).
+const JOIN_FEE: u16 = 200;
+const FORFEIT_FEE: u16 = 1_000;
+const REWARD_FEE: u16 = 1_000;
 
 fn pid() -> Address {
     Address::new_from_array(stake_sync::ID.to_bytes())
@@ -42,6 +47,7 @@ struct Env {
     treasury: Keypair,
     mint: Address,
     config: Address,
+    treasury_ata: Address,
 }
 
 impl Env {
@@ -64,7 +70,8 @@ impl Env {
 
         let mint = CreateMint::new(&mut svm, &admin).decimals(6).send().unwrap();
         let config = pda(&[b"config"]);
-        let mut env = Env { svm, admin, verifier, treasury, mint, config };
+        let treasury_ata = CreateAssociatedTokenAccount::new(&mut svm, &treasury, &mint).owner(&treasury.pubkey()).send().unwrap();
+        let mut env = Env { svm, admin, verifier, treasury, mint, config, treasury_ata };
         env.set_time(START - 10 * DAY as i64);
 
         let ix = anchor_lang::solana_program::instruction::Instruction {
@@ -78,13 +85,18 @@ impl Env {
                 system_program: anchor_lang::system_program::ID,
             }
             .to_account_metas(None),
-            data: stake_sync::instruction::InitializeConfig { verifier: a(&env.verifier.pubkey()), treasury: a(&env.treasury.pubkey()), fee_bps: 500 }.data(),
+            data: stake_sync::instruction::InitializeConfig {
+                verifier: a(&env.verifier.pubkey()),
+                treasury: a(&env.treasury.pubkey()),
+                fees: Fees { forfeit_bps: FORFEIT_FEE, join_bps: JOIN_FEE, reward_bps: REWARD_FEE },
+            }
+            .data(),
         };
         let admin = env.admin.insecure_clone();
         env.send(ix, &[&admin]).unwrap();
         env
     }
-
+    
     fn set_time(&mut self, t: i64) {
         let mut c: Clock = self.svm.get_sysvar();
         c.unix_timestamp = t;
@@ -294,13 +306,13 @@ fn full_lifecycle_pays_exactly_by_the_rules() {
     let (sponsor_kp, sponsor_ata) = env.user(1_000 * USDC);
     sponsor(&mut env, &ch, &sponsor_kp, &sponsor_ata, 900 * USDC);
 
-    let (alice, alice_ata) = env.user(20 * USDC); // perfect run
-    let (bob, bob_ata) = env.user(20 * USDC); // 3 misses: 1 free, then 5% + 10%
-    let (carol, carol_ata) = env.user(20 * USDC); // 4 misses: fails (needs 7 of 10)
+    let (alice, alice_ata) = env.user(21 * USDC); // perfect run
+    let (bob, bob_ata) = env.user(21 * USDC); // 3 misses: 1 free, then 5% + 10%
+    let (carol, carol_ata) = env.user(21 * USDC); // 4 misses: fails (needs 7 of 10)
     for (k, t) in [(&alice, &alice_ata), (&bob, &bob_ata), (&carol, &carol_ata)] {
         join(&mut env, &ch, k, t, 20 * USDC, RULES).unwrap();
     }
-    assert_eq!(env.balance(&ch.vault), 960 * USDC);
+    assert_eq!(env.balance(&ch.vault), 900 * USDC + 3 * 20_400_000);
 
     env.set_time(START + 10 * DAY as i64 + 1);
     for p in 0..10u16 {
@@ -321,20 +333,25 @@ fn full_lifecycle_pays_exactly_by_the_rules() {
     for k in [&alice, &bob, &carol] {
         settle(&mut env, &ch, &k.pubkey()).unwrap();
     }
-    let treasury_owner = env.treasury.insecure_clone();
-    let treasury_ata = CreateAssociatedTokenAccount::new(&mut env.svm, &treasury_owner, &env.mint).owner(&treasury_owner.pubkey()).send().unwrap();
+    let treasury_ata = env.treasury_ata;
+    // Joining fees (2% of 20 USDC from each of 3 people = 1.2 USDC) wait in the vault until settlement.
+    assert_eq!(env.balance(&treasury_ata), 0);
     finalize(&mut env, &ch, &treasury_ata).unwrap();
 
-    // Forfeits: Bob 5% of 20 = 1 USDC, Carol all 20 = 21 USDC. Fee 5% of forfeits = 1.05.
-    // Pool = 900 + 19.95 = 919.95, split by 2 finishers = 459.975 each.
-    let fee = 1_050_000;
-    let reward = (900 * USDC + 21 * USDC - fee) / 2;
-    assert_eq!(env.balance(&treasury_ata), fee + (900 * USDC + 21 * USDC - fee - reward * 2));
+    // Forfeits: Bob 5% of 20 = 1 USDC, Carol all 20 = 21 USDC. 10% forfeit fee = 2.1.
+    // Pool = 900 + 18.9 = 918.9, split by 2 finishers = 459.45 each, less 10% reward fee = 413.505.
+    let forfeit_fee = 2_100_000;
+    let gross = (900 * USDC + 21 * USDC - forfeit_fee) / 2;
+    let reward_fee = gross / 10;
+    let reward = gross - reward_fee;
+    assert_eq!(reward, 413_505_000);
+    assert_eq!(env.balance(&treasury_ata), 3 * 400_000 + forfeit_fee + 2 * reward_fee);
 
     withdraw(&mut env, &ch, &alice, &alice_ata, stake_sync::instruction::Claim {}.data()).unwrap();
     withdraw(&mut env, &ch, &bob, &bob_ata, stake_sync::instruction::Claim {}.data()).unwrap();
-    assert_eq!(env.balance(&alice_ata), 20 * USDC + reward);
-    assert_eq!(env.balance(&bob_ata), 19 * USDC + reward);
+    // Each started with 21 USDC, paid 20 + 0.4 to join.
+    assert_eq!(env.balance(&alice_ata), 600_000 + 20 * USDC + reward);
+    assert_eq!(env.balance(&bob_ata), 600_000 + 19 * USDC + reward);
     fails_with(withdraw(&mut env, &ch, &carol, &carol_ata, stake_sync::instruction::Claim {}.data()), E::NothingToClaim);
     fails_with(withdraw(&mut env, &ch, &alice, &alice_ata, stake_sync::instruction::Claim {}.data()), E::AlreadyClaimed);
     assert_eq!(env.balance(&ch.vault), 0, "vault fully paid out");
@@ -344,7 +361,7 @@ fn full_lifecycle_pays_exactly_by_the_rules() {
 fn only_the_verifier_records_and_outages_never_become_misses() {
     let mut env = Env::new();
     let ch = create(&mut env, 2, args());
-    let (alice, alice_ata) = env.user(20 * USDC);
+    let (alice, alice_ata) = env.user(21 * USDC);
     join(&mut env, &ch, &alice, &alice_ata, 20 * USDC, RULES).unwrap();
 
     env.set_time(START + 1);
@@ -371,7 +388,7 @@ fn joining_requires_the_exact_rules_and_window() {
     join(&mut env, &ch, &alice, &alice_ata, 20 * USDC, RULES).unwrap();
     assert!(join(&mut env, &ch, &alice, &alice_ata, 20 * USDC, RULES).is_err(), "one entry per person");
 
-    let (bob, bob_ata) = env.user(20 * USDC);
+    let (bob, bob_ata) = env.user(21 * USDC);
     env.set_time(START + 1);
     fails_with(join(&mut env, &ch, &bob, &bob_ata, 20 * USDC, RULES), E::JoinClosed);
 }
@@ -380,7 +397,7 @@ fn joining_requires_the_exact_rules_and_window() {
 fn freeze_protects_periods() {
     let mut env = Env::new();
     let ch = create(&mut env, 4, args());
-    let (alice, alice_ata) = env.user(20 * USDC);
+    let (alice, alice_ata) = env.user(21 * USDC);
     join(&mut env, &ch, &alice, &alice_ata, 20 * USDC, RULES).unwrap();
     let ix = participant_ix(&env, &ch, &alice, stake_sync::instruction::UseFreeze { first_period: 3 }.data());
     env.send(ix, &[&alice]).unwrap();
@@ -396,7 +413,7 @@ fn freeze_protects_periods() {
 fn cancelled_challenge_refunds_everyone_and_admin_cannot_take_funds() {
     let mut env = Env::new();
     let ch = create(&mut env, 5, args());
-    let (alice, alice_ata) = env.user(20 * USDC);
+    let (alice, alice_ata) = env.user(21 * USDC);
     join(&mut env, &ch, &alice, &alice_ata, 20 * USDC, RULES).unwrap();
 
     // The admin's only lever is cancel-before-start, which can only refund depositors.
@@ -413,7 +430,8 @@ fn cancelled_challenge_refunds_everyone_and_admin_cannot_take_funds() {
     assert!(withdraw(&mut env, &ch, &admin, &admin_ata, stake_sync::instruction::RefundCancelled {}.data()).is_err());
 
     withdraw(&mut env, &ch, &alice, &alice_ata, stake_sync::instruction::RefundCancelled {}.data()).unwrap();
-    assert_eq!(env.balance(&alice_ata), 20 * USDC);
+    // Everything back, joining fee included.
+    assert_eq!(env.balance(&alice_ata), 21 * USDC);
     assert_eq!(env.balance(&ch.vault), 0);
     let _ = (ch.creator, spl_token::ID);
 }
