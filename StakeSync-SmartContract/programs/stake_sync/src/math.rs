@@ -39,30 +39,27 @@ pub fn join_fee(stake: u64, join_fee_bps: u16) -> u64 {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Distribution {
-    /// Each finisher's reward after the reward fee.
     pub reward_per_finisher: u64,
-    /// Forfeit fee, reward fees, undistributed forfeits and rounding dust.
+    /// Platform share of forfeits, undistributed forfeits and rounding dust.
     pub treasury: u64,
     /// True when nobody finished and sponsors can take their money back.
     pub sponsors_reclaim: bool,
 }
 
-/// Splits the reward pool once every participant has settled. The forfeit fee comes off forfeited
-/// stakes first; each finisher's equal share then has the reward fee taken off. A finisher's own
+/// Splits the pot once every participant has settled. The platform keeps `fee_bps` of forfeited
+/// stakes and penalties; finishers split the rest plus all sponsor money equally. A finisher's own
 /// stake (minus penalties) is never charged.
-pub fn distribute(sponsor_pool: u64, forfeited: u64, finishers: u32, fee_bps: u16, reward_fee_bps: u16, forfeits_to_finishers: bool) -> Distribution {
+pub fn distribute(sponsor_pool: u64, forfeited: u64, finishers: u32, fee_bps: u16, forfeits_to_finishers: bool) -> Distribution {
     let fee = ((forfeited as u128 * fee_bps as u128) / BPS as u128) as u64;
     let forfeit_net = forfeited - fee;
     if finishers == 0 {
         return Distribution { reward_per_finisher: 0, treasury: forfeited, sponsors_reclaim: true };
     }
     let pool = sponsor_pool + if forfeits_to_finishers { forfeit_net } else { 0 };
-    let gross = pool / finishers as u64;
-    let dust = pool - gross * finishers as u64;
-    let reward_fee = ((gross as u128 * reward_fee_bps as u128) / BPS as u128) as u64;
-    let reward_per_finisher = gross - reward_fee;
+    let reward_per_finisher = pool / finishers as u64;
+    let dust = pool - reward_per_finisher * finishers as u64;
     let undistributed = if forfeits_to_finishers { 0 } else { forfeit_net };
-    Distribution { reward_per_finisher, treasury: fee + undistributed + dust + reward_fee * finishers as u64, sponsors_reclaim: false }
+    Distribution { reward_per_finisher, treasury: fee + undistributed + dust, sponsors_reclaim: false }
 }
 
 #[cfg(test)]
@@ -87,13 +84,13 @@ mod tests {
     }
 
     #[test]
-    fn fees_take_two_percent_on_join_and_ten_percent_of_rewards_and_forfeits() {
+    fn platform_keeps_sixty_percent_of_forfeits_and_finishers_share_forty() {
         assert_eq!(join_fee(20_000_000, 200), 400_000); // 20 USDC stake pays 0.40 to join
         // 100 USDC sponsored, one loser forfeits 20, two finishers.
-        let d = distribute(100_000_000, 20_000_000, 2, 1_000, 1_000, true);
-        // Forfeit fee 2; pool 100 + 18 = 118; 59 each gross; 5.9 reward fee each.
-        assert_eq!(d.reward_per_finisher, 53_100_000);
-        assert_eq!(d.treasury, 2_000_000 + 2 * 5_900_000);
+        let d = distribute(100_000_000, 20_000_000, 2, 6_000, true);
+        // Platform 12 (60% of 20); finishers get 8 + all 100 sponsored = 54 each.
+        assert_eq!(d.treasury, 12_000_000);
+        assert_eq!(d.reward_per_finisher, 54_000_000);
     }
 
     #[test]
@@ -107,7 +104,7 @@ mod tests {
     #[test]
     fn distribution_conserves_funds() {
         let stakes = [20_000_000u64, 20_000_000, 15_000_000, 7_000_000];
-        for (fee, reward_fee) in [(0u16, 0u16), (250, 500), (1_000, 1_000)] {
+        for fee in [0u16, 1_000, 6_000] {
             for to_finishers in [true, false] {
                 for mask in 0u8..16 {
                     let sponsor = 5_000_000_003u64;
@@ -124,7 +121,7 @@ mod tests {
                             returned += s - f;
                         }
                     }
-                    let d = distribute(sponsor, forfeited, finishers, fee, reward_fee, to_finishers);
+                    let d = distribute(sponsor, forfeited, finishers, fee, to_finishers);
                     let rewards = d.reward_per_finisher * finishers as u64;
                     let sponsor_back = if d.sponsors_reclaim { sponsor } else { 0 };
                     let total_in: u64 = stakes.iter().sum::<u64>() + sponsor;

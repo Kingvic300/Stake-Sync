@@ -72,7 +72,7 @@ pub fn finalize(ctx: Context<Finalize>) -> Result<()> {
     require!(c.open_disputes == 0, StakeSyncError::DisputesOpen);
     require!(c.settled_count == c.participant_count, StakeSyncError::NotAllSettled);
 
-    let d = math::distribute(c.sponsor_pool, c.forfeited_total, c.finisher_count, c.fee_bps, c.reward_fee_bps, c.forfeits_to_finishers);
+    let d = math::distribute(c.sponsor_pool, c.forfeited_total, c.finisher_count, c.fee_bps, c.forfeits_to_finishers);
     let to_treasury = d.treasury.checked_add(c.join_fees).ok_or(StakeSyncError::Overflow)?;
     pay_out(&ctx.accounts.token_program, c, &ctx.accounts.vault, &ctx.accounts.mint, &ctx.accounts.treasury_token, to_treasury)?;
 

@@ -5,9 +5,9 @@ use crate::errors::StakeSyncError;
 use crate::program::StakeSync;
 use crate::state::Config;
 
-/// Hard caps so no config change can take more: 10% of forfeits, 10% of rewards, 5% to join.
-pub const MAX_FEE_BPS: u16 = 1_000;
-pub const MAX_REWARD_FEE_BPS: u16 = 1_000;
+/// Hard caps so no config change can take more: 60% of forfeits, 5% to join. Sponsor prizes and
+/// finishers' own stakes are never charged.
+pub const MAX_FEE_BPS: u16 = 6_000;
 pub const MAX_JOIN_FEE_BPS: u16 = 500;
 
 /// One-time setup. Only the program's upgrade authority can run it, so nobody can
@@ -35,7 +35,6 @@ pub fn initialize_config(ctx: Context<InitializeConfig>, verifier: Pubkey, treas
     config.usdc_mint = ctx.accounts.usdc_mint.key();
     config.fee_bps = fees.forfeit_bps;
     config.join_fee_bps = fees.join_bps;
-    config.reward_fee_bps = fees.reward_bps;
     config.paused = false;
     config.bump = ctx.bumps.config;
     Ok(())
@@ -51,18 +50,16 @@ pub struct UpdateConfig<'info> {
 /// Platform fees in basis points (100 = 1%).
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Debug, Default)]
 pub struct Fees {
-    /// On forfeited stakes (people who didn't finish, and penalties).
+    /// Platform's share of forfeited stakes and penalties (the rest goes to finishers).
     pub forfeit_bps: u16,
     /// On top of each stake when joining.
     pub join_bps: u16,
-    /// On each finisher's reward share.
-    pub reward_bps: u16,
 }
 
 impl Fees {
     pub fn validate(&self) -> Result<()> {
         require!(
-            self.forfeit_bps <= MAX_FEE_BPS && self.reward_bps <= MAX_REWARD_FEE_BPS && self.join_bps <= MAX_JOIN_FEE_BPS,
+            self.forfeit_bps <= MAX_FEE_BPS && self.join_bps <= MAX_JOIN_FEE_BPS,
             StakeSyncError::FeeTooHigh
         );
         Ok(())
@@ -86,7 +83,6 @@ pub fn update_config(ctx: Context<UpdateConfig>, update: ConfigUpdate) -> Result
         fees.validate()?;
         config.fee_bps = fees.forfeit_bps;
         config.join_fee_bps = fees.join_bps;
-        config.reward_fee_bps = fees.reward_bps;
     }
     if let Some(v) = update.verifier {
         config.verifier = v;

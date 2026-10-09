@@ -27,9 +27,9 @@ These come from the PRD and are enforced by the program, not by convention:
 - **Transparent fees, fixed per challenge at creation.** (PRD §33)
   - **Joining:** a fee on top of the stake (2% by default, capped at 5%). It's held in escrow and
     reaches the treasury only at settlement, so a cancelled challenge refunds it in full.
-  - **Losers:** a fee on forfeited stakes (10% by default, capped at 10%) before they're shared out.
-  - **Winners:** a fee on each finisher's reward share (10% by default, capped at 10%). A finisher's
-    own stake, minus any penalty, always comes back untouched.
+  - **The pot:** of everything forfeited (stakes of people who didn't finish, and penalties), the
+    platform keeps 60% (capped at 60%) and finishers split 40% equally. Sponsor prizes go entirely
+    to finishers, and a finisher's own stake, minus any penalty, always comes back untouched.
 
 ## Accounts
 
@@ -47,7 +47,7 @@ Periods are days, weeks or checkpoints (`period_secs`), up to 128 per challenge.
 
 | Instruction | Who | What |
 | --- | --- | --- |
-| `initialize_config` | program upgrade authority | one-time setup with the verifier, treasury and fees (join, forfeit, reward); can't be front-run |
+| `initialize_config` | program upgrade authority | one-time setup with the verifier, treasury and fees (join fee, platform share of forfeits); can't be front-run |
 | `update_config` | admin | verifier, treasury, fees (future challenges only), pause, admin handover |
 | `create_challenge` | anyone | creates the challenge and its vault with validated rules |
 | `sponsor` | anyone | adds USDC to the reward pool until the challenge ends |
@@ -69,9 +69,9 @@ Periods are days, weeks or checkpoints (`period_secs`), up to 128 per challenge.
 - Joining costs `stake + stake × join_fee`.
 - Finisher receives `stake − penalty + reward_per_finisher`.
 - Non-finishers forfeit their stake.
-- `pool = sponsor_pool + (forfeits − forfeit_fee if forfeits_to_finishers)`;
-  `reward_per_finisher = pool / finishers − reward_fee`. Joining fees, forfeit fee, reward fees
-  and rounding dust go to the treasury at finalize.
+- `platform_share = forfeits × 60%`; `pool = sponsor_pool + (forfeits − platform_share if forfeits_to_finishers)`;
+  `reward_per_finisher = pool / finishers`. Joining fees, the platform share and rounding dust go to
+  the treasury at finalize.
 - If nobody finishes, sponsors reclaim their contributions and forfeits go to the treasury.
 
 ## Build and test

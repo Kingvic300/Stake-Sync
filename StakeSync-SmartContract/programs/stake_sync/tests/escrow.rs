@@ -25,10 +25,9 @@ const USDC: u64 = 1_000_000; // 6 decimals
 const DAY: u32 = 86_400;
 const START: i64 = 1_800_000_000;
 const RULES: [u8; 32] = [7u8; 32];
-/// Platform fees: 2% on top of each stake, 10% of forfeits (losers), 10% of rewards (winners).
+/// Platform fees: 2% on top of each stake; the platform keeps 60% of forfeits, finishers split 40%.
 const JOIN_FEE: u16 = 200;
-const FORFEIT_FEE: u16 = 1_000;
-const REWARD_FEE: u16 = 1_000;
+const FORFEIT_FEE: u16 = 6_000;
 
 fn pid() -> Address {
     Address::new_from_array(stake_sync::ID.to_bytes())
@@ -88,7 +87,7 @@ impl Env {
             data: stake_sync::instruction::InitializeConfig {
                 verifier: a(&env.verifier.pubkey()),
                 treasury: a(&env.treasury.pubkey()),
-                fees: Fees { forfeit_bps: FORFEIT_FEE, join_bps: JOIN_FEE, reward_bps: REWARD_FEE },
+                fees: Fees { forfeit_bps: FORFEIT_FEE, join_bps: JOIN_FEE },
             }
             .data(),
         };
@@ -338,14 +337,12 @@ fn full_lifecycle_pays_exactly_by_the_rules() {
     assert_eq!(env.balance(&treasury_ata), 0);
     finalize(&mut env, &ch, &treasury_ata).unwrap();
 
-    // Forfeits: Bob 5% of 20 = 1 USDC, Carol all 20 = 21 USDC. 10% forfeit fee = 2.1.
-    // Pool = 900 + 18.9 = 918.9, split by 2 finishers = 459.45 each, less 10% reward fee = 413.505.
-    let forfeit_fee = 2_100_000;
-    let gross = (900 * USDC + 21 * USDC - forfeit_fee) / 2;
-    let reward_fee = gross / 10;
-    let reward = gross - reward_fee;
-    assert_eq!(reward, 413_505_000);
-    assert_eq!(env.balance(&treasury_ata), 3 * 400_000 + forfeit_fee + 2 * reward_fee);
+    // Forfeits: Bob 5% of 20 = 1 USDC, Carol all 20 = 21 USDC. Platform keeps 60% = 12.6.
+    // Finishers share 8.4 plus the 900 sponsored = 908.4, i.e. 454.2 each.
+    let platform_share = 12_600_000;
+    let reward = (900 * USDC + 21 * USDC - platform_share) / 2;
+    assert_eq!(reward, 454_200_000);
+    assert_eq!(env.balance(&treasury_ata), 3 * 400_000 + platform_share);
 
     withdraw(&mut env, &ch, &alice, &alice_ata, stake_sync::instruction::Claim {}.data()).unwrap();
     withdraw(&mut env, &ch, &bob, &bob_ata, stake_sync::instruction::Claim {}.data()).unwrap();
