@@ -21,14 +21,14 @@ function GoogleMark() {
 }
 
 /** Google and GitHub share one row; the visible text stays short so it fits on phones. */
-function SocialRow({ verb }: { verb: 'Log in' | 'Sign up' }) {
+function SocialRow({ verb, onPick }: { verb: 'Log in' | 'Sign up'; onPick?: (provider: 'google' | 'github') => void }) {
   return (
     <div className="grid grid-cols-2 gap-3">
-      <Button variant="secondary" aria-label={`${verb} with Google`}>
+      <Button variant="secondary" aria-label={`${verb} with Google`} onClick={() => onPick?.('google')}>
         <GoogleMark />
         Google
       </Button>
-      <Button variant="secondary" aria-label={`${verb} with GitHub`}>
+      <Button variant="secondary" aria-label={`${verb} with GitHub`} onClick={() => onPick?.('github')}>
         <ProviderMark provider="GitHub" size={18} />
         GitHub
       </Button>
@@ -111,7 +111,9 @@ function AuthFrame({
   options,
   submit,
   footer,
+  onSocial,
 }: {
+  onSocial?: (provider: 'google' | 'github') => void
   title: string
   intro: string
   verb: 'Log in' | 'Sign up'
@@ -127,7 +129,7 @@ function AuthFrame({
       <h1 className="text-4xl font-bold">{title}</h1>
       <p className="mt-2 text-slate">{intro}</p>
       <div className="mt-8">
-        <SocialRow verb={verb} />
+        <SocialRow verb={verb} onPick={onSocial} />
       </div>
       <Divider />
       <form onSubmit={onSubmit} noValidate className="space-y-4">
@@ -239,6 +241,12 @@ export function Signup() {
       intro="It takes a minute. Your first challenge can start today."
       verb="Sign up"
       onSubmit={submit}
+      onSocial={() => {
+        // Signing up with Google or GitHub needs the same agreement as email.
+        if (!agreed) return setErrors((e) => ({ ...e, agreed: true }))
+        signUp(email || 'you@example.com')
+        navigate('/start', { replace: true })
+      }}
       email={
         <Field label="Email">
           <input
@@ -269,6 +277,7 @@ export function Signup() {
             <a href="/privacy" target="_blank" rel="noreferrer" className="font-semibold text-cobalt hover:underline">
               Privacy Policy
             </a>
+            {errors.agreed && <span className="block text-sm text-miss">Tick this to create your account.</span>}
           </span>
         </Checkbox>
       }

@@ -7,6 +7,7 @@ import { Tabs } from '../../components/Tabs'
 import { Avatar, Button, Field, Tag, Toggle } from '../../components/ui'
 import { announcements as seedAnnouncements, atRisk, getChallenge, getOrg, orgMembers, reports as seedReports, type OrgInfo, type OrgRole } from '../../data/mock'
 import { canManage, useMyOrgs } from '../../lib/useMyOrgs'
+import { FEES } from '../../lib/fees'
 import { cx, usd } from '../../lib/format'
 import { gsap, prefersMotion, useMotion } from '../../lib/gsap'
 import { inputClass } from '../../lib/styles'
@@ -128,7 +129,7 @@ function OrgOverview({ o, onModeration, reports }: { o: OrgInfo; onModeration: (
           ['Participants', s.active.toLocaleString('en-US'), `of ${c.limit} spots`],
           ['On track today', `${Math.round((s.onTrack / s.active) * 100)}%`, `${s.onTrack} builders`],
           ['Sponsor pool', usd(c.sponsorPool), 'Held in escrow'],
-          ['Est. per finisher', usd(c.sponsorPool / finishers, { cents: true }), `If ~${finishers} finish`],
+          ['Est. per finisher', usd((c.sponsorPool / finishers) * (1 - FEES.rewardPct / 100), { cents: true }), `If ~${finishers} finish, after the ${FEES.rewardPct}% reward fee`],
         ].map(([k, v, sub], i) => (
           <div key={k} className={cx('p-5 sm:p-6', i % 2 === 1 && 'border-l border-line', i >= 2 && 'border-t border-line lg:border-t-0', i === 2 && 'lg:border-l')}>
             <dt className="text-sm text-slate">{k}</dt>

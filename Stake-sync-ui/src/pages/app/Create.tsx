@@ -6,6 +6,7 @@ import { Avatar, Button, Field, ProviderMark, Tag, Toggle } from '../../componen
 import { categories, people } from '../../data/mock'
 import type { Category, Privacy, Provider } from '../../data/types'
 import { cx, usd } from '../../lib/format'
+import { feesText } from '../../lib/fees'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
 import { inputClass } from '../../lib/styles'
 import { canManage, useMyOrgs, type MyOrg } from '../../lib/useMyOrgs'
@@ -145,6 +146,8 @@ export function Create() {
   }, [d])
   const [step, setStep] = useState<Step>('Basics')
   const [published, setPublished] = useState(false)
+  // Consent isn't saved with the draft: it's given fresh each time you publish.
+  const [agreed, setAgreed] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const dir = useRef(1)
   const i = steps.indexOf(step)
@@ -164,7 +167,7 @@ export function Create() {
     Stake: d.stakeMode !== 'range' || d.range[0] < d.range[1],
     Strikes: true,
     Rewards: d.pool <= ledger.available,
-    Review: d.pool <= ledger.available,
+    Review: d.pool <= ledger.available && agreed,
   }
 
   function go(n: number) {
@@ -231,7 +234,7 @@ export function Create() {
             {step === 'Stake' && <StakeStep d={d} set={set} />}
             {step === 'Strikes' && <StrikesStep d={d} set={set} />}
             {step === 'Rewards' && <Rewards d={d} set={set} available={ledger.available} onAddMoney={() => setTopUp(true)} />}
-            {step === 'Review' && <Review d={d} available={ledger.available} />}
+            {step === 'Review' && <Review d={d} available={ledger.available} agreed={agreed} onAgree={setAgreed} />}
           </div>
           <div className="sticky bottom-16 z-10 -mx-5 mt-10 flex items-center justify-between gap-3 rounded-b-3xl border-t border-line bg-surface/95 px-5 py-4 backdrop-blur-sm sm:-mx-8 sm:px-8 md:bottom-0">
             <Button variant="ghost" onClick={() => go(i - 1)} disabled={i === 0}>
@@ -631,10 +634,11 @@ function rulesList(d: Draft): [string, string][] {
     ['Sponsor pool', d.pool ? `${usd(d.pool)}, ${d.split === 'equal' ? 'equal shares' : 'by progress'}` : 'None'],
     ['Verification', `${d.provider}, ${verificationLevel(d)} level`],
     ['Who can join', d.privacy === 'public' ? 'Anyone' : d.privacy === 'private' ? 'Invite only' : 'Organization members only'],
+    ['Fees', feesText(d.stakeMode !== 'none')],
   ]
 }
 
-function Review({ d, available }: { d: Draft; available: number }) {
+function Review({ d, available, agreed, onAgree }: { d: Draft; available: number; agreed: boolean; onAgree: (v: boolean) => void }) {
   return (
     <div className="space-y-6">
       <StepHead title="Review and publish" intro="Once people join, these rules are locked for everyone, you included." />
@@ -652,6 +656,17 @@ function Review({ d, available }: { d: Draft; available: number }) {
           Balance after: <span className="font-semibold tabular">{usd(available - d.pool, { cents: true })}</span>.
         </div>
       )}
+      <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-surface p-4 text-[15px] ring-1 ring-line">
+        <input type="checkbox" checked={agreed} onChange={(e) => onAgree(e.target.checked)} className="mt-1 size-4 shrink-0 accent-[var(--color-cobalt)]" />
+        <span>
+          I agree to these challenge rules and the{' '}
+          <a href="/terms" target="_blank" rel="noreferrer" className="font-semibold text-cobalt hover:underline">
+            Terms of Service
+          </a>
+          . I understand the rules can’t be changed once people join.
+        </span>
+      </label>
+      {!agreed && <p className="-mt-3 text-sm text-slate">Tick the box to publish.</p>}
     </div>
   )
 }

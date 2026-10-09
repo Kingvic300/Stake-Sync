@@ -14,6 +14,7 @@ import { Avatar, Button, Providers, ProviderMark, Tag } from '../../components/u
 import { chat as seedChat, feed, getChallenge, getParticipation, inviteCodeFor, leaderboard, people } from '../../data/mock'
 import type { Challenge, ChatMessage, Provider } from '../../data/types'
 import { cx, daysUntil, shortDate, usd } from '../../lib/format'
+import { FEES, feesText, joinFee } from '../../lib/fees'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
 import { howChecked, stakeLabel } from '../../lib/styles'
 import { useCountdown } from '../../lib/useCountdown'
@@ -187,7 +188,8 @@ export function ChallengeDetail() {
 
 function Rules({ c }: { c: Challenge }) {
   const finishers = Math.max(1, Math.round(c.participants * 0.62))
-  const share = c.sponsorPool / finishers
+  // After the reward fee, which comes off each person's share.
+  const share = (c.sponsorPool / finishers) * (1 - FEES.rewardPct / 100)
   const penalties = c.penalties.length
     ? c.penalties.map((p, i) => `${i === 0 ? '' : 'another '}${p}%`).join(', then ')
     : 'None. Missing the requirement forfeits the stake'
@@ -197,6 +199,7 @@ function Rules({ c }: { c: Challenge }) {
     ['Stake', c.stakeMode === 'none' ? 'No stake' : c.stakeMode === 'range' ? `Choose ${stakeLabel(c)}` : `${usd(c.stake)}, the same for everyone`],
     ['Sponsor reward', c.sponsorPool ? `${usd(c.sponsorPool)} from ${c.org?.name ?? 'the sponsor'}` : 'None'],
     ['Reward split', c.distribution],
+    ['Fees', feesText(c.stakeMode !== 'none')],
     ['Free strikes', c.freeStrikes ? `${c.freeStrikes} missed ${c.mode === 'days' ? 'days' : 'checkpoints'} cost nothing` : 'None'],
     ['Penalties after that', penalties],
     ['Emergency freeze', c.freeze.allowed ? `One freeze of up to ${c.freeze.days} days` : 'Not allowed'],
@@ -222,7 +225,7 @@ function Rules({ c }: { c: Challenge }) {
             <div className="font-display text-3xl font-bold text-gold tabular">{c.sponsorPool ? `+${usd(share, { cents: true })}` : '+ share of forfeits'}</div>
           </div>
           <p className="text-sm text-white/60 sm:self-end">
-            Estimate assumes about {finishers.toLocaleString('en-US')} finishers. The real split is set at settlement.
+            Estimate assumes about {finishers.toLocaleString('en-US')} finishers and includes the {FEES.rewardPct}% reward fee. The real split is set at settlement.
           </p>
         </div>
       )}
@@ -601,7 +604,9 @@ function JoinSheet({ c, onClose }: { c: Challenge; onClose: () => void }) {
   const body = useRef<HTMLDivElement>(null)
   const idx = steps.indexOf(step)
   const allLinked = c.providers.every((p) => linked.includes(p))
-  const enough = ledger.available >= amount
+  const fee = c.stakeMode === 'none' ? 0 : joinFee(amount)
+  const total = amount + fee
+  const enough = ledger.available >= total
 
   useGSAP(
     () => {
@@ -620,7 +625,8 @@ function JoinSheet({ c, onClose }: { c: Challenge; onClose: () => void }) {
   function pay() {
     setPaying(true)
     ledger.stake(c.id, c.stakeMode !== 'none' ? amount : 0)
-    toast({ title: `You’re in ${c.title}`, body: c.stakeMode === 'none' ? 'No stake needed. Good luck.' : `${usd(amount)} is going into escrow.` })
+    if (fee > 0) ledger.fund(fee)
+    toast({ title: `You’re in ${c.title}`, body: c.stakeMode === 'none' ? 'No stake needed. Good luck.' : `${usd(amount)} is going into escrow, plus a ${usd(fee, { cents: true })} joining fee.` })
     setStep('done')
     window.setTimeout(() => setPaying(false), 2200)
   }
@@ -637,11 +643,11 @@ function JoinSheet({ c, onClose }: { c: Challenge; onClose: () => void }) {
     ) : step === 'stake' ? (
       enough ? (
         <Button className="w-full" onClick={pay}>
-          Stake {usd(amount, { cents: true })} and join
+          Pay {usd(total, { cents: true })} and join
         </Button>
       ) : (
         <Button className="w-full" onClick={() => setTopUp(true)}>
-          Add {usd(amount - ledger.available, { cents: true })} to continue
+          Add {usd(total - ledger.available, { cents: true })} to continue
         </Button>
       )
     ) : (
@@ -671,6 +677,7 @@ function JoinSheet({ c, onClose }: { c: Challenge; onClose: () => void }) {
                 `${c.freeStrikes} free strikes${c.penalties.length ? `, then ${c.penalties[0]}% of your stake per miss, rising` : ''}`,
                 howChecked(c.providers),
                 c.distribution,
+                `Fees: ${feesText(c.stakeMode !== 'none')}`,
               ].map((r) => (
                 <li key={r} className="flex items-start gap-2.5 py-3">
                   <Check size={17} strokeWidth={3} className="mt-0.5 shrink-0 text-cobalt" />
@@ -743,14 +750,18 @@ function JoinSheet({ c, onClose }: { c: Challenge; onClose: () => void }) {
                 <dt className="text-slate">Stake, held in escrow</dt>
                 <dd className="tabular">−{usd(amount, { cents: true })}</dd>
               </div>
+              <div className="flex justify-between">
+                <dt className="text-slate">Joining fee ({FEES.joinPct}%, refunded if cancelled)</dt>
+                <dd className="tabular">−{usd(fee, { cents: true })}</dd>
+              </div>
               <div className="flex justify-between border-t border-line pt-2.5 font-semibold">
                 <dt>Balance after</dt>
-                <dd className={cx('tabular', !enough && 'text-miss')}>{usd(ledger.available - amount, { cents: true })}</dd>
+                <dd className={cx('tabular', !enough && 'text-miss')}>{usd(ledger.available - total, { cents: true })}</dd>
               </div>
             </dl>
-            {!enough && <p className="mt-3 text-sm text-miss">You need {usd(amount - ledger.available, { cents: true })} more to join.</p>}
+            {!enough && <p className="mt-3 text-sm text-miss">You need {usd(total - ledger.available, { cents: true })} more to join.</p>}
             <p className="mt-4 text-sm text-slate">
-              Your stake comes back when you finish. You can see it under “In challenges” in your wallet the whole time.
+              Your stake comes back when you finish (less any penalties). Rewards have a {FEES.rewardPct}% fee taken off. You can see it under “In challenges” in your wallet the whole time.
             </p>
           </div>
         )}
