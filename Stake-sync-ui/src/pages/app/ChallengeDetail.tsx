@@ -188,8 +188,8 @@ export function ChallengeDetail() {
 
 function Rules({ c }: { c: Challenge }) {
   const finishers = Math.max(1, Math.round(c.participants * 0.62))
-  // After the reward fee, which comes off each person's share.
-  const share = (c.sponsorPool / finishers) * (1 - FEES.rewardPct / 100)
+  // Sponsor prizes go entirely to finishers; their share of forfeits is added at settlement.
+  const share = c.sponsorPool / finishers
   const penalties = c.penalties.length
     ? c.penalties.map((p, i) => `${i === 0 ? '' : 'another '}${p}%`).join(', then ')
     : 'None. Missing the requirement forfeits the stake'
@@ -225,7 +225,7 @@ function Rules({ c }: { c: Challenge }) {
             <div className="font-display text-3xl font-bold text-gold tabular">{c.sponsorPool ? `+${usd(share, { cents: true })}` : '+ share of forfeits'}</div>
           </div>
           <p className="text-sm text-white/60 sm:self-end">
-            Estimate assumes about {finishers.toLocaleString('en-US')} finishers and includes the {FEES.rewardPct}% reward fee. The real split is set at settlement.
+            Estimate assumes about {finishers.toLocaleString('en-US')} finishers, plus {100 - FEES.platformSharePct}% of forfeited stakes shared at settlement.
           </p>
         </div>
       )}
@@ -761,7 +761,7 @@ function JoinSheet({ c, onClose }: { c: Challenge; onClose: () => void }) {
             </dl>
             {!enough && <p className="mt-3 text-sm text-miss">You need {usd(total - ledger.available, { cents: true })} more to join.</p>}
             <p className="mt-4 text-sm text-slate">
-              Your stake comes back when you finish (less any penalties). Rewards have a {FEES.rewardPct}% fee taken off. You can see it under “In challenges” in your wallet the whole time.
+              Your stake comes back when you finish (less any penalties), plus your share of the rewards. You can see it under “In challenges” in your wallet the whole time.
             </p>
           </div>
         )}
