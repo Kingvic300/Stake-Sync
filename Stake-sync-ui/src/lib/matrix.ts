@@ -77,7 +77,7 @@ function autoRows(p: Provider, m: MatrixInput): MatrixRow[] {
     }
     case 'Health': {
       const h = v.health ?? { metric: 'steps' as const, threshold: 10_000 }
-      return [auto('health', daily ? (h.metric === 'steps' ? `${h.threshold.toLocaleString('en-US')} steps` : `${(h.threshold / 1000).toLocaleString('en-US')} km walked`) : m.requirement, 'Apple Health or Health Connect, via the app')]
+      return [auto('health', daily ? (h.metric === 'steps' ? `${h.threshold.toLocaleString('en-US')} steps` : `${(h.threshold / 1000).toLocaleString('en-US')} km walked`) : m.requirement || `${plural(m.targetCount ?? 0, 'km')} walked`, 'Apple Health or Health Connect, via the app')]
     }
     case 'Photo':
       return [{ key: 'photo', rule: `A photo of your progress: ${v.photo?.instructions ?? 'show today’s progress clearly'}`, how: 'Photo, approved by a reviewer', kind: 'review', when, required: true, note: 'A photo waiting for review never counts as a miss.' }]

@@ -24,6 +24,7 @@ import { signAndSubmit, type SignBytes } from '../../wallet/sendUsdc'
 
 const SignButton = lazy(() => import('../../wallet/SignButton'))
 import { Select } from '../../components/Select'
+import { DatePicker } from '../../components/DatePicker'
 
 const steps = ['Basics', 'Requirement', 'Rules', 'Stake', 'Strikes', 'Rewards', 'Review'] as const
 type Step = (typeof steps)[number]
@@ -138,9 +139,17 @@ function clearDraft() {
   }
 }
 
+/** The headline requirement, built from the matrix so it says exactly what's checked. */
 function requirementText(d: Draft) {
   const t = templates[d.provider]
-  return d.mode === 'days' ? `${t.days[0].toUpperCase()}${t.days.slice(1)} on at least ${d.required} of ${d.duration} days` : `${d.target} ${t.count} in ${d.duration} days`
+  if (d.mode !== 'days') return `${d.target} ${t.count} in ${d.duration} days`
+  const rows = matrixRows(draftMatrix(d)).filter((r) => r.kind !== 'self' && r.required)
+  const first = rows[0]?.rule ?? `${t.days[0].toUpperCase()}${t.days.slice(1)}`
+  const scope = rows
+    .slice(1)
+    .filter((r) => r.key.startsWith('gh-'))
+    .map((r) => r.rule.replace(/^Changes are in /, 'in ').replace(/^Changes touch /, 'touching ').replace(/^Commits go to /, 'to '))
+  return `${first}${scope.length ? `, ${scope.join(', ')}` : ''}, on at least ${d.required} of ${d.duration} days`
 }
 
 function verificationLevel(d: Draft) {
@@ -149,6 +158,9 @@ function verificationLevel(d: Draft) {
   if (top > 50 || d.pool >= 5000) return 'Enhanced'
   return 'Verified user'
 }
+
+/** Six months out, the latest start the API accepts. */
+const inSixMonths = () => new Date(Date.now() + 179 * 86_400_000).toISOString().slice(0, 10)
 
 /** Tomorrow as YYYY-MM-DD in local time, the earliest start date. */
 const tomorrow = () => {
@@ -294,6 +306,7 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
         ...(d.limit ? { limit: Number(d.limit) } : {}),
         providers: draftMatrix(d).providers.map((p) => p.toLowerCase()),
         verificationConfig: verificationConfig(d),
+        requirement: requirementText(d),
         mode: d.mode,
         duration: d.duration,
         ...(d.mode === 'days' ? { required: d.required } : { target: d.target }),
@@ -630,7 +643,7 @@ function Requirement({ d, set }: { d: Draft; set: SetFn }) {
           />
         </Field>
         <Field label="Starts">
-          <input type="date" value={d.start} min={tomorrow()} onChange={(e) => set('start', e.target.value)} className={inputClass} />
+          <DatePicker label="Starts" value={d.start} min={tomorrow()} max={inSixMonths()} onChange={(v) => set('start', v)} />
         </Field>
       </div>
       {d.mode === 'days' ? (
@@ -1081,7 +1094,8 @@ function draftMatrix(d: Draft): MatrixInput {
     requiredDays: d.required,
     targetCount: d.target,
     countUnit: templates[d.provider].unit,
-    requirement: requirementText(d),
+    // The headline is built from these rows (requirementText), so it isn't an input here.
+    requirement: '',
     verification: verificationConfig(d),
   }
 }
@@ -1183,7 +1197,21 @@ function Preview({ d, hosts }: { d: Draft; hosts: MyOrg[] }) {
         <p className="mt-1 flex items-center gap-1.5 text-sm text-slate">
           <Avatar person={host?.person ?? me} size={18} /> by {host?.name ?? 'you'}
         </p>
-        <p className="mt-1 line-clamp-2 text-[15px] text-slate">{requirementText(d)}</p>
+        <p className="mt-2 text-[15px] font-medium">{requirementText(d)}</p>
+        {d.description.trim() && <p className="mt-1 line-clamp-3 text-sm text-slate">{d.description.trim()}</p>}
+        <ul className="mt-3 space-y-1.5 border-t border-line pt-3 text-sm">
+          {matrixRows(draftMatrix(d))
+            .slice(0, 4)
+            .map((r) => (
+              <li key={r.key} className="flex items-start gap-2">
+                <Check size={14} strokeWidth={3} className={cx('mt-0.5 shrink-0', r.required ? 'text-cobalt' : 'text-slate/50')} />
+                <span className={cx(!r.required && 'text-slate')}>
+                  {r.rule}
+                  {!r.required && ' (optional)'}
+                </span>
+              </li>
+            ))}
+        </ul>
         <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-4 text-sm">
           <div>
             <dt className="text-slate">Stake</dt>
