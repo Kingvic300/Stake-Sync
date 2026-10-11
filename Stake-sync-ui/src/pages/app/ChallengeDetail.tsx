@@ -1,4 +1,6 @@
 import { ArrowLeft, CalendarPlus, Check, CornerDownRight, Lock, Megaphone, Pin, Send, UserPlus, Users } from 'lucide-react'
+import { AtStake, RulesMatrix } from '../../components/RulesMatrix'
+import { matrixFor, matrixRows, outcomes } from '../../lib/matrix'
 import { Fragment, lazy, Suspense, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { Strikes } from '../../components/DayGrid'
@@ -254,6 +256,17 @@ function Rules({ c }: { c: RulesChallenge }) {
           </p>
         </div>
       )}
+
+      <section>
+        <h2 className="text-2xl font-bold">What’s checked</h2>
+        <p className="mt-1 text-slate">Every rule below is checked {c.mode === 'days' ? 'for each day' : 'over the challenge'}. Optional rules never cost you a day.</p>
+        <div className="mt-4">
+          <RulesMatrix rows={matrixRows(matrixFor(c))} />
+        </div>
+        <div className="mt-4">
+          <AtStake o={outcomes({ ...matrixFor(c), freeStrikes: c.freeStrikes, penalties: c.penalties, staked: c.stakeMode !== 'none' })} />
+        </div>
+      </section>
 
       <section>
         <div className="flex items-center justify-between gap-4">
@@ -756,14 +769,16 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
         {step === 'rules' && (
           <div data-join-step>
             <p className="text-[15px] text-slate">These rules are locked for everyone once the challenge starts.</p>
+            <h3 className="mt-4 font-sans text-sm font-semibold">What’s checked</h3>
+            <div className="mt-2">
+              <RulesMatrix rows={matrixRows(matrixFor(c))} compact />
+            </div>
+            <h3 className="mt-5 font-sans text-sm font-semibold">What’s at stake</h3>
+            <div className="mt-2">
+              <AtStake o={outcomes({ ...matrixFor(c), freeStrikes: c.freeStrikes, penalties: c.penalties, staked: c.stakeMode !== 'none' })} stacked />
+            </div>
             <ul className="mt-4 divide-y divide-line rounded-2xl bg-ground px-4 text-[15px]">
-              {[
-                c.requirement,
-                `${c.freeStrikes} free strikes${c.penalties.length ? `, then ${c.penalties[0]}% of your stake per miss, rising` : ''}`,
-                howChecked(c.providers),
-                c.distribution,
-                `Fees: ${feesText(c.stakeMode !== 'none')}`,
-              ].map((r) => (
+              {[c.distribution, `Fees: ${feesText(c.stakeMode !== 'none')}`].map((r) => (
                 <li key={r} className="flex items-start gap-2.5 py-3">
                   <Check size={17} strokeWidth={3} className="mt-0.5 shrink-0 text-cobalt" />
                   {r}

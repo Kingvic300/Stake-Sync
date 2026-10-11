@@ -81,6 +81,8 @@ export interface Challenge {
   exercise?: Exercise
   /** For Health challenges: what is read from the phone */
   metric?: 'steps' | 'distance'
+  /** Everything that's checked: the verification matrix */
+  verification?: VerificationSettings
 }
 
 export interface DayRecord {
@@ -229,4 +231,26 @@ export interface OrgRank {
   challenges: number
   sponsored: number
   change: number
+}
+
+/** One extra rule the creator wrote. Photo rules are judged by reviewers; self rules are on trust. */
+export interface Criterion {
+  id?: string
+  text: string
+  frequency: 'daily' | 'weekly' | 'total'
+  check: 'photo' | 'self'
+  required: boolean
+}
+
+/** A challenge's verification settings, as the API stores them (locked with the rules). */
+export interface VerificationSettings {
+  github?: { minChangedLines?: number; countPullRequests?: boolean; mergedOnly?: boolean; repo?: string; minCommits?: number; languages?: string[]; paths?: string[] }
+  solana?: { cluster: 'mainnet-beta' | 'devnet'; activity: 'deploy' | 'transaction' | 'program'; programId?: string }
+  leetcode?: { newOnly: boolean; minDifficulty?: 'Easy' | 'Medium' | 'Hard'; minMediumHard?: number }
+  codeforces?: { minRating?: number }
+  wakatime?: { minMinutes: number }
+  camera?: { exercise: Exercise; reps: number }
+  health?: { metric: 'steps' | 'distance'; threshold: number }
+  photo?: { instructions: string }
+  criteria?: Criterion[]
 }

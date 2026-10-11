@@ -1,10 +1,12 @@
-import { Check, Copy, Lock, Snowflake, Users } from 'lucide-react'
+import { Check, Copy, Eye, Lock, Plus, Snowflake, Trash2, Users, X } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { AddMoneySheet } from '../../components/AddMoneySheet'
 import { Strikes } from '../../components/DayGrid'
 import { Avatar, Button, Field, ProviderMark, Tag, Toggle } from '../../components/ui'
 import { categories } from '../../data/categories'
-import type { Category, Privacy, Provider } from '../../data/types'
+import type { Category, Criterion, Exercise, Privacy, Provider, VerificationSettings } from '../../data/types'
+import { AtStake, RulesMatrix } from '../../components/RulesMatrix'
+import { LANGUAGES, matrixRows, outcomes, type MatrixInput } from '../../lib/matrix'
 import { cx, usd } from '../../lib/format'
 import { feesText } from '../../lib/fees'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
@@ -20,7 +22,7 @@ import { signAndSubmit, type SignBytes } from '../../wallet/sendUsdc'
 const SignButton = lazy(() => import('../../wallet/SignButton'))
 import { Select } from '../../components/Select'
 
-const steps = ['Basics', 'Requirement', 'Stake', 'Strikes', 'Rewards', 'Review'] as const
+const steps = ['Basics', 'Requirement', 'Rules', 'Stake', 'Strikes', 'Rewards', 'Review'] as const
 type Step = (typeof steps)[number]
 
 const templates: Record<Provider, { days: string; count: string; unit: string; ideas: string }> = {
@@ -65,6 +67,14 @@ interface Draft {
   pool: number
   split: 'equal' | 'weighted'
   forfeits: boolean
+  /** GitHub settings for the verification matrix */
+  gh: { minCommits: number; minChangedLines: number; languages: string[]; paths: string[]; repo: string; countPRs: boolean }
+  wakaMinutes: number
+  lcMin: 'Easy' | 'Medium' | 'Hard'
+  camera: { exercise: Exercise; reps: number }
+  photoInstructions: string
+  /** Extra rules beyond what the provider checks */
+  criteria: Criterion[]
 }
 
 const initial: Draft = {
@@ -90,6 +100,12 @@ const initial: Draft = {
   pool: 0,
   split: 'equal',
   forfeits: true,
+  gh: { minCommits: 1, minChangedLines: 5, languages: [], paths: [], repo: '', countPRs: true },
+  wakaMinutes: 60,
+  lcMin: 'Easy',
+  camera: { exercise: 'pushups', reps: 100 },
+  photoInstructions: '',
+  criteria: [],
 }
 
 const DRAFT_KEY = 'stakesync.createDraft'
@@ -180,6 +196,7 @@ export function Create() {
   const valid: Record<Step, boolean> = {
     Basics: d.title.trim().length >= 4 && d.description.trim().length >= 20,
     Requirement: d.mode === 'days' ? d.required <= d.duration : d.target > 0,
+    Rules: d.criteria.every((r) => r.text.trim().length >= 5),
     Stake: d.stakeMode !== 'range' || d.range[0] < d.range[1],
     Strikes: true,
     Rewards: d.pool <= ledger.available,
@@ -205,7 +222,8 @@ export function Create() {
         category: d.category,
         privacy: d.privacy,
         ...(d.limit ? { limit: Number(d.limit) } : {}),
-        providers: [d.provider.toLowerCase()],
+        providers: draftMatrix(d).providers.map((p) => p.toLowerCase()),
+        verificationConfig: verificationConfig(d),
         mode: d.mode,
         duration: d.duration,
         ...(d.mode === 'days' ? { required: d.required } : { target: d.target }),
@@ -290,6 +308,7 @@ export function Create() {
           <div data-create-step key={step}>
             {step === 'Basics' && <Basics d={d} set={set} hosts={hosts} banner={banner} onBanner={setBanner} />}
             {step === 'Requirement' && <Requirement d={d} set={set} />}
+            {step === 'Rules' && <RulesStep d={d} set={set} />}
             {step === 'Stake' && <StakeStep d={d} set={set} />}
             {step === 'Strikes' && <StrikesStep d={d} set={set} />}
             {step === 'Rewards' && <Rewards d={d} set={set} available={ledger.available} onAddMoney={() => setTopUp(true)} />}
@@ -723,6 +742,295 @@ function Rewards({ d, set, available, onAddMoney }: { d: Draft; set: SetFn; avai
   )
 }
 
+/* ------------------------------------------------------------------ Rules */
+
+/** Ready-made extra rules, so creators see what a good, checkable rule looks like. */
+const RULE_IDEAS: Record<Category, string[]> = {
+  Coding: ['Write tests for new code', 'Push a short devlog to the README each week', 'No AI-generated commits'],
+  Web3: ['Deploy to devnet before mainnet', 'Share the program address in chat', 'Write one test per instruction'],
+  Fitness: ['Show the workout screen with today’s date', 'Stretch for 10 minutes', 'Post your weekly total'],
+  Learning: ['Photo of today’s page or lesson screen', 'Write a three-line summary', 'Finish one module each week'],
+  Building: ['Photo of today’s progress', 'Share a demo link by the end', 'Post a weekly update'],
+  Writing: ['Screenshot of today’s word count', 'Publish one post each week', 'No AI-written text'],
+  'Content Creation': ['Link to today’s post', 'Publish one long piece each week', 'Reply to comments'],
+  Productivity: ['Photo of today’s finished task list', 'Plan tomorrow before 10 pm', 'Weekly review each Sunday'],
+}
+
+/** The verification matrix editor: what's checked automatically, extra rules, and a live preview. */
+function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
+  const gh = d.gh
+  const setGh = (patch: Partial<Draft['gh']>) => set('gh', { ...gh, ...patch })
+  const [path, setPath] = useState('')
+  const criteria = d.criteria
+  const setRule = (i: number, patch: Partial<Criterion>) =>
+    set(
+      'criteria',
+      criteria.map((r, j) => {
+        if (j !== i) return r
+        const next = { ...r, ...patch }
+        // Rules on trust can't be enforced, so they can't decide whether a day counts.
+        return next.check === 'self' ? { ...next, required: false } : next
+      }),
+    )
+  const addRule = (text = '') => set('criteria', [...criteria, { text, frequency: d.mode === 'days' ? 'daily' : 'total', check: d.provider === 'Photo' ? 'photo' : 'self', required: d.provider === 'Photo' }])
+  const preview = draftMatrix(d)
+
+  return (
+    <div className="space-y-8">
+      <StepHead
+        title="Verification matrix"
+        intro="Spell out exactly what’s checked. Participants see this before they stake, and it’s locked for everyone once people join."
+      />
+
+      <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-6">
+        <h3 className="flex items-center gap-2 font-sans font-semibold">
+          <ProviderMark provider={d.provider} size={18} /> Checked automatically by {d.provider}
+        </h3>
+        <p className="mt-1 text-sm text-slate">No screenshots needed. {d.provider} is read directly once people link their account.</p>
+
+        {d.provider === 'GitHub' && d.mode === 'days' && (
+          <div className="mt-5 grid gap-5 sm:grid-cols-2">
+            <Field label="Commits a day" hint="Each one needs real changes">
+              <Select label="Commits a day" value={String(gh.minCommits)} onChange={(v) => setGh({ minCommits: Number(v) })} options={[1, 2, 3, 5].map((n) => ({ value: String(n), label: `${n} ${n === 1 ? 'commit' : 'commits'}` }))} />
+            </Field>
+            <Field label="Changed lines per commit" hint="Lockfiles and formatting don’t count">
+              <Select label="Changed lines per commit" value={String(gh.minChangedLines)} onChange={(v) => setGh({ minChangedLines: Number(v) })} options={[1, 5, 20, 50, 100].map((n) => ({ value: String(n), label: `${n}+ lines` }))} />
+            </Field>
+            <Field label="Languages" hint="Only changes to these files count. Leave empty for any language.">
+              <div className="flex flex-wrap gap-1.5">
+                {LANGUAGES.map((l) => {
+                  const on = gh.languages.includes(l)
+                  return (
+                    <button
+                      key={l}
+                      type="button"
+                      aria-pressed={on}
+                      disabled={!on && gh.languages.length >= 5}
+                      onClick={() => setGh({ languages: on ? gh.languages.filter((x) => x !== l) : [...gh.languages, l] })}
+                      className={cx('rounded-full px-3 py-1 text-sm font-semibold ring-1 ring-inset disabled:opacity-40', on ? 'bg-cobalt-soft text-cobalt-deep ring-cobalt' : 'ring-line hover:ring-slate/40')}
+                    >
+                      {l}
+                    </button>
+                  )
+                })}
+              </div>
+            </Field>
+            <Field label="Files or folders that must change" hint="e.g. src/ or Cargo.toml. Leave empty for anywhere in the repo.">
+              <div>
+                <div className="flex gap-2">
+                  <input
+                    value={path}
+                    onChange={(e) => setPath(e.target.value.replace(/[^A-Za-z0-9_./-]/g, ''))}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'Enter') return
+                      e.preventDefault()
+                      if (path && !path.includes('..') && gh.paths.length < 5 && !gh.paths.includes(path)) setGh({ paths: [...gh.paths, path] })
+                      setPath('')
+                    }}
+                    placeholder="src/"
+                    className={inputClass}
+                  />
+                  <Button
+                    variant="secondary"
+                    disabled={!path || path.includes('..') || gh.paths.length >= 5}
+                    onClick={() => {
+                      if (!gh.paths.includes(path)) setGh({ paths: [...gh.paths, path] })
+                      setPath('')
+                    }}
+                  >
+                    Add
+                  </Button>
+                </div>
+                {gh.paths.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {gh.paths.map((p) => (
+                      <button key={p} type="button" onClick={() => setGh({ paths: gh.paths.filter((x) => x !== p) })} className="inline-flex items-center gap-1 rounded-full bg-ground px-3 py-1 font-mono text-sm" aria-label={`Remove ${p}`}>
+                        {p} <X size={13} />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </Field>
+            <Field label="Repository" hint="owner/name. Leave empty to count any repository.">
+              <input value={gh.repo} onChange={(e) => setGh({ repo: e.target.value.trim() })} placeholder="any repository" className={inputClass} />
+            </Field>
+            <div className="flex items-start justify-between gap-4 self-end rounded-2xl bg-ground p-4">
+              <span>
+                <span className="block text-sm font-semibold">A pull request can count for the day</span>
+                <span className="text-sm text-slate">Only with the simple one-commit rule</span>
+              </span>
+              <Toggle checked={gh.countPRs} onChange={(v) => setGh({ countPRs: v })} label="A pull request can count for the day" />
+            </div>
+          </div>
+        )}
+        {d.provider === 'WakaTime' && d.mode === 'days' && (
+          <div className="mt-5 max-w-xs">
+            <Field label="Coding time a day">
+              <Select label="Coding time a day" value={String(d.wakaMinutes)} onChange={(v) => set('wakaMinutes', Number(v))} options={[15, 30, 60, 90, 120, 180].map((n) => ({ value: String(n), label: `${n} minutes` }))} />
+            </Field>
+          </div>
+        )}
+        {d.provider === 'LeetCode' && (
+          <div className="mt-5 max-w-xs">
+            <Field label="Hardest allowed to skip">
+              <Select
+                label="Minimum difficulty"
+                value={d.lcMin}
+                onChange={(v) => set('lcMin', v as Draft['lcMin'])}
+                options={(['Easy', 'Medium', 'Hard'] as const).map((l) => ({ value: l, label: l === 'Easy' ? 'Any difficulty' : `${l} or harder` }))}
+              />
+            </Field>
+          </div>
+        )}
+        {d.provider === 'Camera' && (
+          <div className="mt-5 grid max-w-md gap-5 sm:grid-cols-2">
+            <Field label="Exercise">
+              <Select label="Exercise" value={d.camera.exercise} onChange={(v) => set('camera', { ...d.camera, exercise: v as Draft['camera']['exercise'] })} options={[{ value: 'pushups', label: 'Push-ups' }, { value: 'situps', label: 'Sit-ups' }, { value: 'squats', label: 'Squats' }]} />
+            </Field>
+            {d.mode === 'days' && (
+              <Field label="Reps a day">
+                <Select label="Reps a day" value={String(d.camera.reps)} onChange={(v) => set('camera', { ...d.camera, reps: Number(v) })} options={[20, 50, 100, 150, 200].map((n) => ({ value: String(n), label: `${n} reps` }))} />
+              </Field>
+            )}
+          </div>
+        )}
+        {d.provider === 'Photo' && (
+          <div className="mt-5">
+            <Field label="What the daily photo must show" hint="Reviewers approve each photo against this. Be specific.">
+              <input maxLength={300} value={d.photoInstructions} onChange={(e) => set('photoInstructions', e.target.value)} placeholder="e.g. The book open at today’s page, with today’s date written on a note" className={inputClass} />
+            </Field>
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="font-sans font-semibold">Extra rules</h3>
+            <p className="mt-1 text-sm text-slate">Anything else you expect. Rules checked by photo can be required; rules on trust are guidance only.</p>
+          </div>
+          <Button size="sm" variant="secondary" onClick={() => addRule()} disabled={criteria.length >= 10}>
+            <Plus size={15} /> Add a rule
+          </Button>
+        </div>
+
+        {criteria.length > 0 && (
+          <ul className="mt-4 space-y-3">
+            {criteria.map((r, i) => (
+              <li key={i} className="rounded-2xl bg-ground p-4">
+                <div className="flex items-start gap-2">
+                  <input
+                    value={r.text}
+                    maxLength={200}
+                    onChange={(e) => setRule(i, { text: e.target.value })}
+                    placeholder="e.g. Read at least 20 pages"
+                    aria-label={`Rule ${i + 1}`}
+                    aria-invalid={r.text.trim().length > 0 && r.text.trim().length < 5}
+                    className={inputClass}
+                  />
+                  <button type="button" onClick={() => set('criteria', criteria.filter((_, j) => j !== i))} aria-label={`Remove rule ${i + 1}`} className="mt-2 rounded-full p-1.5 text-slate hover:bg-surface hover:text-miss">
+                    <Trash2 size={17} />
+                  </button>
+                </div>
+                <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                  <Select
+                    label="How often"
+                    value={r.frequency}
+                    onChange={(v) => setRule(i, { frequency: v as Criterion['frequency'] })}
+                    options={[
+                      { value: 'daily', label: 'Every day' },
+                      { value: 'weekly', label: 'Each week' },
+                      { value: 'total', label: 'By the end' },
+                    ]}
+                  />
+                  <Select
+                    label="How it’s checked"
+                    value={r.check}
+                    onChange={(v) => setRule(i, { check: v as Criterion['check'], required: v === 'photo' })}
+                    options={[
+                      { value: 'photo', label: 'Shown in the daily photo', hint: 'A reviewer approves it' },
+                      { value: 'self', label: 'On trust', hint: 'Guidance; never fails a day' },
+                    ]}
+                  />
+                  <label className={cx('flex items-center justify-between gap-3 rounded-xl bg-surface px-3 py-2 ring-1 ring-line', r.check === 'self' && 'opacity-50')}>
+                    <span className="text-sm font-semibold">Required</span>
+                    <Toggle checked={r.required} onChange={(v) => setRule(i, { required: v })} label={`Rule ${i + 1} required`} disabled={r.check === 'self'} />
+                  </label>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {criteria.some((r) => r.check === 'photo') && d.provider !== 'Photo' && (
+          <p className="mt-3 rounded-2xl bg-cobalt-soft p-3 text-sm text-cobalt-deep">
+            Photo-checked rules add a daily photo to {d.provider}. A day then needs both: {d.provider} and an approved photo.
+          </p>
+        )}
+
+        <div className="mt-4">
+          <p className="text-sm font-semibold text-slate">Ideas for {d.category.toLowerCase()}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {RULE_IDEAS[d.category].map((idea) => (
+              <button key={idea} type="button" disabled={criteria.length >= 10 || criteria.some((r) => r.text === idea)} onClick={() => addRule(idea)} className="rounded-full px-3 py-1 text-sm ring-1 ring-line ring-inset hover:ring-slate/40 disabled:opacity-40">
+                + {idea}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h3 className="flex items-center gap-2 font-sans font-semibold">
+          <Eye size={17} /> What participants will see
+        </h3>
+        <div className="mt-3 space-y-3">
+          <RulesMatrix rows={matrixRows(preview)} />
+          <AtStake o={outcomes({ ...preview, freeStrikes: presets[d.preset].free, penalties: [...presets[d.preset].penalties], staked: d.stakeMode !== 'none' })} />
+        </div>
+      </section>
+    </div>
+  )
+}
+
+/** The draft as the matrix sees it, the same way participants will. */
+function draftMatrix(d: Draft): MatrixInput {
+  const photoRules = d.criteria.some((r) => r.check === 'photo') && d.provider !== 'Photo'
+  return {
+    providers: photoRules ? [d.provider, 'Photo'] : [d.provider],
+    mode: d.mode,
+    durationDays: d.duration,
+    requiredDays: d.required,
+    targetCount: d.target,
+    countUnit: templates[d.provider].unit,
+    requirement: requirementText(d),
+    verification: verificationConfig(d),
+  }
+}
+
+/** Verification settings for the API, from the draft. Only the chosen method's settings are sent. */
+function verificationConfig(d: Draft): VerificationSettings {
+  const criteria = d.criteria.filter((r) => r.text.trim().length >= 5).map((r) => ({ ...r, text: r.text.trim() }))
+  const v: VerificationSettings = {}
+  if (d.provider === 'GitHub') {
+    v.github = {
+      minCommits: d.gh.minCommits,
+      minChangedLines: d.gh.minChangedLines,
+      countPullRequests: d.gh.countPRs,
+      ...(d.gh.languages.length ? { languages: d.gh.languages } : {}),
+      ...(d.gh.paths.length ? { paths: d.gh.paths } : {}),
+      ...(/^[\w.-]+\/[\w.-]+$/.test(d.gh.repo) ? { repo: d.gh.repo } : {}),
+    }
+  }
+  if (d.provider === 'WakaTime') v.wakatime = { minMinutes: d.wakaMinutes }
+  if (d.provider === 'LeetCode') v.leetcode = { newOnly: true, ...(d.lcMin !== 'Easy' ? { minDifficulty: d.lcMin } : {}) }
+  if (d.provider === 'Camera') v.camera = d.camera
+  if (d.provider === 'Photo' || criteria.some((r) => r.check === 'photo')) v.photo = { instructions: d.photoInstructions.trim() || 'Show today’s progress clearly' }
+  if (criteria.length) v.criteria = criteria
+  return v
+}
+
 function rulesList(d: Draft): [string, string][] {
   const p = presets[d.preset]
   return [
@@ -742,6 +1050,12 @@ function Review({ d, available, agreed, onAgree }: { d: Draft; available: number
   return (
     <div className="space-y-6">
       <StepHead title="Review and publish" intro="Once people join, these rules are locked for everyone, you included." />
+      <div>
+        <h3 className="font-sans text-sm font-semibold">What’s checked</h3>
+        <div className="mt-2">
+          <RulesMatrix rows={matrixRows(draftMatrix(d))} compact />
+        </div>
+      </div>
       <dl className="divide-y divide-line border-y border-line">
         {rulesList(d).map(([k, v]) => (
           <div key={k} className="grid gap-1 py-3 sm:grid-cols-[10rem_1fr]">
