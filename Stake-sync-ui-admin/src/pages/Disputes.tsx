@@ -1,9 +1,13 @@
-import { Check, Clock, FileText, Keyboard, Link2, Lock, MessageSquare, Sparkles, X } from 'lucide-react'
+import { Check, Clock, FileText, Keyboard, Link2, Lock, MessageSquare, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ReasonSheet } from '../components/ReasonSheet'
 import { Tabs } from '../components/Tabs'
 import { Avatar, Button, PageHeader, ProviderMark } from '../components/ui'
 import type { AdminDispute, DisputeStatus } from '../data/admin'
+import { DISPUTE_ROLES } from '../auth/roles'
+import { useAdminAuth } from '../auth/context'
+import { Bone } from '../components/Skeleton'
+import { apiFile } from '../lib/api'
 import { cx, usd } from '../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../lib/gsap'
 import { isOverdue, stamp, untilLabel } from '../lib/time'
@@ -23,17 +27,34 @@ const statusTone: Record<DisputeStatus, string> = {
   'Failure confirmed': 'bg-miss-soft text-[oklch(45%_0.17_23)]',
 }
 
-/** What the evidence suggests, from the platform's verification policy. A hint, never automatic. */
-function suggestion(d: AdminDispute) {
-  if (d.provider === 'GitHub' && d.events.some((e) => e.text.includes('authored')))
-    return 'The commit was authored before the deadline and pushed 12 minutes after. Policy counts the authored time when the push lands within an hour.'
-  if (d.provider === 'Health') return 'The run’s start time is inside the week. Late watch syncs count for the day they were recorded, as long as the device recorded them.'
-  if (d.provider === 'LeetCode') return 'Both problems appear as “previously solved” from an earlier account history. Ask for links to confirm they’re new submissions.'
-  return null
+function DisputeImage({ path }: { path: string }) {
+  const [src, setSrc] = useState('')
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    const ctrl = new AbortController()
+    let objectUrl = ''
+    apiFile(path.replace(/^\/api/, ''), ctrl.signal)
+      .then((file) => {
+        objectUrl = URL.createObjectURL(file)
+        setSrc(objectUrl)
+      })
+      .catch(() => !ctrl.signal.aborted && setFailed(true))
+    return () => {
+      ctrl.abort()
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [path])
+
+  if (failed) return <p role="status" className="mt-2 text-sm text-slate">Photo evidence couldn’t be loaded.</p>
+  if (!src) return <Bone className="mt-2 h-52 w-full rounded-xl" />
+  return <a href={src} target="_blank" rel="noreferrer" className="mt-2 block"><img src={src} alt="Photo evidence submitted with the dispute" className="max-h-80 w-full rounded-xl object-contain" /></a>
 }
 
 export function Disputes() {
-  const { disputes, setDispute, requestApproval } = useAdmin()
+  const { disputes, setDispute, loading } = useAdmin()
+  const { session } = useAdminAuth()
+  const canDecide = Boolean(session && DISPUTE_ROLES.includes(session.role))
   const toast = useToast()
   const [filter, setFilter] = useState<Filter>('open')
   const [selected, setSelected] = useState<string | null>(null)
@@ -65,35 +86,32 @@ export function Disputes() {
       const i = list.findIndex((d) => d.id === current?.id)
       if (e.key === 'j') setSelected(list[Math.min(i + 1, list.length - 1)]?.id ?? null)
       if (e.key === 'k') setSelected(list[Math.max(i - 1, 0)]?.id ?? null)
-      if (!current || decided) return
+      if (!current || decided || !canDecide) return
       if (e.key === 'a') setAction('approve')
       if (e.key === 'f') setAction('fail')
       if (e.key === 'e') setAction('evidence')
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [list, current, decided, action])
+  }, [list, current, decided, action, canDecide])
 
-  function decide(a: Action, reason: string) {
+  async function decide(a: Action, reason: string) {
     if (!current) return
     if (a === 'approve') {
-      setDispute(current.id, 'Approved', reason)
+      if (!(await setDispute(current.id, 'Approved', reason))) return
       toast({ title: 'Completion approved', body: `Day ${current.day} counts for ${current.user.name}. ${usd(current.locked)} released back to their stake.` })
     } else if (a === 'fail') {
+      if (!(await setDispute(current.id, 'Failure confirmed', reason))) return
       if (current.locked > FOUR_EYES_OVER) {
-        requestApproval('Confirm failure', `Dispute ${current.id.toUpperCase()} (${usd(current.locked)})`, reason)
         toast({ tone: 'info', title: 'Sent for a second approval', body: 'The failure takes effect once another admin approves it.' })
       } else {
-        setDispute(current.id, 'Failure confirmed', reason)
         toast({ title: 'Failure confirmed', body: `${current.user.name} has been told why. The challenge rules now apply.` })
       }
     } else {
-      setDispute(current.id, 'Waiting on user', reason)
+      if (!(await setDispute(current.id, 'Waiting on user', reason))) return
       toast({ title: 'Evidence requested', body: `${current.user.name} has been notified. The SLA pauses until they reply.` })
     }
   }
-
-  const hint = current ? suggestion(current) : null
 
   return (
     <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16">
@@ -120,7 +138,9 @@ export function Disputes() {
         }}
       />
 
-      {list.length === 0 ? (
+      {loading ? (
+        <div className="mt-6 rounded-3xl bg-surface px-6 py-16 text-center text-slate ring-1 ring-line/70">Loading disputes…</div>
+      ) : list.length === 0 ? (
         <div className="mt-6 rounded-3xl bg-surface px-6 py-16 text-center ring-1 ring-line/70">
           <Check className="mx-auto text-calm" size={28} />
           <h2 className="mt-3 text-2xl font-bold">Nothing here</h2>
@@ -176,7 +196,7 @@ export function Disputes() {
                         {current.challenge}, day {current.day}
                       </h2>
                       <p className="flex items-center gap-1.5 text-sm text-slate">
-                        <ProviderMark provider={current.provider} size={14} /> {current.provider}. @{current.user.handle} opened {stamp(current.opened)}. {current.id.toUpperCase()}
+                        <ProviderMark provider={current.provider} size={14} /> {current.provider}. @{current.user.handle} opened {stamp(current.opened)}. {current.code ?? current.id.toUpperCase()}
                       </p>
                     </div>
                   </div>
@@ -203,12 +223,14 @@ export function Disputes() {
                 <section>
                   <h3 className="font-sans text-sm font-semibold text-slate">Evidence from the user</h3>
                   <ul className="mt-2 space-y-2">
-                    {current.evidence.map((e) => (
-                      <li key={e} className="flex items-center gap-2.5 rounded-xl bg-ground px-3.5 py-2.5 text-[15px]">
-                        {e.startsWith('http') ? <Link2 size={16} className="shrink-0 text-cobalt" /> : <FileText size={16} className="shrink-0 text-slate" />}
-                        <span className="truncate">{e}</span>
-                      </li>
-                    ))}
+                    {current.evidence.map((e) => {
+                      const imagePath = e.match(/^Image: (\/api\/disputes\/\S+)$/)?.[1]
+                      return (
+                        <li key={e} className="rounded-xl bg-ground px-3.5 py-2.5 text-[15px]">
+                          {imagePath ? <><div className="flex items-center gap-2"><FileText size={16} className="shrink-0 text-slate" />Photo attachment</div><DisputeImage path={imagePath} /></> : <div className="flex items-center gap-2.5">{e.startsWith('http') ? <Link2 size={16} className="shrink-0 text-cobalt" /> : <FileText size={16} className="shrink-0 text-slate" />}{e.startsWith('http') ? <a href={e} target="_blank" rel="noreferrer" className="truncate text-cobalt underline">{e}</a> : <span className="truncate">{e}</span>}</div>}
+                        </li>
+                      )
+                    })}
                   </ul>
                 </section>
 
@@ -225,14 +247,7 @@ export function Disputes() {
                   </ol>
                 </section>
 
-                {hint && (
-                  <p className="flex items-start gap-2.5 rounded-2xl bg-cobalt-soft p-4 text-[15px] text-cobalt-deep">
-                    <Sparkles size={18} className="mt-0.5 shrink-0" />
-                    {hint}
-                  </p>
-                )}
-
-                {!decided && (
+                {!decided && canDecide && (
                   <div className="flex flex-wrap gap-2 border-t border-line pt-5">
                     <Button onClick={() => setAction('approve')}>
                       <Check size={17} strokeWidth={3} /> Approve completion

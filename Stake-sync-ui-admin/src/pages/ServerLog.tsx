@@ -344,9 +344,7 @@ export function ServerLog() {
           </>
         }
       />
-      {!apiEnabled && <p className="-mt-4 mb-6 rounded-2xl bg-gold-soft px-4 py-3 text-sm text-gold-ink">Showing sample entries. Set VITE_API_URL to see the live server log.</p>}
-
-      <Stats stats={stats} />
+      {!apiEnabled ? <div className="rounded-3xl bg-surface px-5 py-12 text-center text-slate ring-1 ring-line/70">Log data appears here when the admin API is configured.</div> : <Stats stats={stats} />}
 
       <div className="mt-8">
         <Tabs<KindTab>

@@ -1,36 +1,52 @@
 import { AlertTriangle, Camera, Check, Image as ImageIcon, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ReasonSheet } from '../components/ReasonSheet'
+import { Bone } from '../components/Skeleton'
 import { Avatar, Button, PageHeader } from '../components/ui'
 import type { ProofReview } from '../data/admin'
 import { cx } from '../lib/format'
+import { apiFile } from '../lib/api'
 import { timeAgo } from '../lib/time'
 import { useAdmin } from '../state/context'
 import { useToast } from '../toast/context'
 
-/** Stand-in for the uploaded image until submissions come from storage. */
-function Placeholder({ r, i = 0 }: { r: ProofReview; i?: number }) {
+function PhotoProof({ id }: { id: string }) {
+  const [src, setSrc] = useState('')
+  useEffect(() => {
+    const ctl = new AbortController()
+    let objectUrl = ''
+    apiFile(`/admin/reviews/${id}/file`, ctl.signal)
+      .then((file) => {
+        objectUrl = URL.createObjectURL(file)
+        setSrc(objectUrl)
+      })
+      .catch(() => undefined)
+    return () => {
+      ctl.abort()
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [id])
+  return src ? <img src={src} alt="Submitted photo proof" className="aspect-[4/3] w-full rounded-xl object-cover" /> : <Bone className="aspect-[4/3] w-full rounded-xl" />
+}
+
+function ProofPreview({ r }: { r: ProofReview }) {
+  if (r.kind === 'photo') return r.hasFile ? <PhotoProof id={r.id} /> : <div className="grid aspect-[4/3] place-items-center rounded-xl bg-ground text-sm text-slate">No image uploaded</div>
   return (
-    <div
-      aria-hidden
-      className="grid aspect-[4/3] w-full place-items-center rounded-xl text-white"
-      style={{ background: `linear-gradient(135deg, oklch(55% 0.12 ${r.hue + i * 25}), oklch(35% 0.1 ${r.hue + 40 + i * 25}))` }}
-    >
-      {r.kind === 'photo' ? <span className="font-display text-2xl font-bold">{r.note?.match(/\d+/)?.[0] ?? '—'}</span> : <Camera size={22} className="opacity-70" />}
+    <div className="grid aspect-[4/3] place-items-center rounded-xl bg-ground text-center">
+      <div><Camera size={24} className="mx-auto text-slate" /><p className="mt-2 text-sm text-slate">Camera counted {r.reps ?? 0} reps on the user’s device</p></div>
     </div>
   )
 }
 
 export function Reviews() {
-  const { reviews, resolveReview } = useAdmin()
+  const { reviews, resolveReview, loading } = useAdmin()
   const toast = useToast()
   const [rejecting, setRejecting] = useState<ProofReview | null>(null)
   const [filter, setFilter] = useState<'all' | 'flagged'>('all')
   const list = filter === 'flagged' ? reviews.filter((r) => r.flags.length) : reviews
 
-  function approve(r: ProofReview) {
-    resolveReview(r.id, true, 'Meets the requirement')
-    toast({ title: 'Proof approved', body: `${r.user.name}’s day now counts.` })
+  async function approve(r: ProofReview) {
+    if (await resolveReview(r.id, true, 'Meets the requirement')) toast({ title: 'Proof approved', body: `${r.user.name}’s day now counts.` })
   }
 
   return (
@@ -60,7 +76,9 @@ export function Reviews() {
         }
       />
 
-      {list.length === 0 ? (
+      {loading ? (
+        <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">{Array.from({ length: 3 }, (_, i) => <li key={i} className="h-80 rounded-3xl bg-surface ring-1 ring-line/70" />)}</ul>
+      ) : list.length === 0 ? (
         <div className="rounded-3xl bg-surface px-6 py-16 text-center ring-1 ring-line/70">
           <Check className="mx-auto text-calm" size={28} />
           <h2 className="mt-3 text-2xl font-bold">All caught up</h2>
@@ -82,11 +100,7 @@ export function Reviews() {
                 </span>
               </div>
 
-              <div className={cx('mt-4 grid gap-2', r.kind === 'camera' ? 'grid-cols-3' : 'grid-cols-1')}>
-                {(r.kind === 'camera' ? [0, 1, 2] : [0]).map((i) => (
-                  <Placeholder key={i} r={r} i={i} />
-                ))}
-              </div>
+              <div className="mt-4"><ProofPreview r={r} /></div>
 
               {r.note && <p className="mt-3 text-[15px]">“{r.note}”</p>}
               <p className="mt-1 text-sm text-slate">Submitted {timeAgo(r.submitted)}</p>
@@ -127,8 +141,9 @@ export function Reviews() {
             </>
           }
           onConfirm={(reason) => {
-            resolveReview(rejecting.id, false, reason)
-            toast({ title: 'Proof rejected', body: `${rejecting.user.name} has been told why and can dispute it.` })
+            void resolveReview(rejecting.id, false, reason).then((ok) => {
+              if (ok) toast({ title: 'Proof rejected', body: `${rejecting.user.name} has been told why and can dispute it.` })
+            })
           }}
           onClose={() => setRejecting(null)}
         />

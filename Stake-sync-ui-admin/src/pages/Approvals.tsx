@@ -47,18 +47,12 @@ export function Approvals() {
                   <div className="flex gap-2">
                     <Button
                       variant="secondary"
-                      onClick={() => {
-                        decideApproval(a.id, false)
-                        toast({ tone: 'info', title: 'Request declined', body: `${a.requestedBy} has been told.` })
-                      }}
+                      onClick={() => void decideApproval(a.id, false).then((ok) => ok && toast({ tone: 'info', title: 'Request declined', body: `${a.requestedBy} has been told.` }))}
                     >
                       Decline
                     </Button>
                     <Button
-                      onClick={() => {
-                        decideApproval(a.id, true)
-                        toast({ title: 'Approved', body: `${a.action} for ${a.target} is now in effect.` })
-                      }}
+                      onClick={() => void decideApproval(a.id, true).then((ok) => ok && toast({ title: 'Approved', body: `${a.action} for ${a.target} is now in effect.` }))}
                     >
                       Approve
                     </Button>

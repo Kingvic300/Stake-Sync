@@ -1,175 +1,76 @@
 import { Megaphone } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ReasonSheet } from '../components/ReasonSheet'
 import { Strikes } from '../components/DayGrid'
-import { Button, Field, PageHeader, Toggle } from '../components/ui'
-import { cx } from '../lib/format'
+import { Button, Field, PageHeader } from '../components/ui'
+import type { AdminSettings } from '../data/admin'
+import { api } from '../lib/api'
 import { inputClass } from '../lib/styles'
-import { useAdmin } from '../state/context'
+import { useAdminResource } from '../lib/useAdminResource'
 import { useToast } from '../toast/context'
-import { Select } from '../components/Select'
+import { useAdminAuth } from '../auth/context'
+import { SETTINGS_ROLES } from '../auth/roles'
 
-const structures = [
-  { name: 'Gentle', free: 3, penalties: [5, 10, 15], used: 61 },
-  { name: 'Standard', free: 2, penalties: [10, 15, 20], used: 28 },
-  { name: 'Strict', free: 1, penalties: [15, 25, 35], used: 11 },
-]
+const EMPTY_SETTINGS: AdminSettings | null = null
+const LIMIT_LABELS: Record<string, string> = { maxStakeUsd: 'Maximum stake (USDC)', maxSponsorUsd: 'Maximum sponsor pool (USDC)', maxParticipants: 'Maximum participants', maxDurationDays: 'Maximum duration (days)' }
 
 export function Settings() {
-  const { log, requestApproval } = useAdmin()
+  const { session } = useAdminAuth()
+  const canManage = Boolean(session && SETTINGS_ROLES.includes(session.role))
+  const { data, loading, refresh } = useAdminResource<AdminSettings | null>('/admin/settings', EMPTY_SETTINGS)
   const toast = useToast()
-  const [rules, setRules] = useState({ disputeHours: 48, reviewSlaHours: 24, fourEyesOver: 50, autoOutage: true })
-  const [editing, setEditing] = useState<string | null>(null)
+  const [structures, setStructures] = useState<AdminSettings['structures']>([])
+  const [limits, setLimits] = useState<Record<string, number>>({})
   const [banner, setBanner] = useState('')
-  const [tone, setTone] = useState<'info' | 'warning'>('warning')
-  const [live, setLive] = useState<string | null>(null)
+  const [reasonFor, setReasonFor] = useState<'structures' | 'limits' | null>(null)
 
-  return (
-    <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16">
-      <PageHeader title="Settings" intro="Platform rules that apply to every challenge. Changes are logged, and changes to money rules need a second admin." />
+  useEffect(() => {
+    if (!data) return
+    setStructures(data.structures)
+    setLimits(data.limits)
+    setBanner(data.banner ?? '')
+  }, [data])
 
-      <div className="grid gap-5 xl:grid-cols-2">
-        <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7">
-          <h2 className="text-xl font-bold">Approved penalty structures</h2>
-          <p className="mt-1 text-[15px] text-slate">Creators can only pick from these. Existing challenges keep the structure they started with.</p>
-          <ul className="mt-5 divide-y divide-line">
-            {structures.map((s) => (
-              <li key={s.name} className="flex flex-wrap items-center gap-4 py-4">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-3 font-semibold">
-                    {s.name}
-                    <Strikes total={s.free} used={0} size={14} />
-                  </div>
-                  <div className="text-sm text-slate">
-                    {s.free} free, then {s.penalties.join('%, ')}% of the stake. Used by {s.used}% of challenges
-                  </div>
-                </div>
-                <Button size="sm" variant="secondary" onClick={() => setEditing(s.name)}>
-                  Propose change
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </section>
+  function updateStructure(index: number, field: 'freeStrikes' | 'name' | 'note', value: string) {
+    setStructures((items) => items.map((item, i) => i === index ? { ...item, [field]: field === 'freeStrikes' ? Number(value) : value } : item))
+  }
+  function updatePenalty(index: number, step: number, value: string) {
+    setStructures((items) => items.map((item, i) => i === index ? { ...item, penalties: item.penalties.map((v, j) => j === step ? Number(value) : v) } : item))
+  }
 
-        <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7">
-          <h2 className="text-xl font-bold">Platform rules</h2>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <Field label="Dispute window" hint="Hours after a result">
-              <input
-                inputMode="numeric"
-                value={rules.disputeHours}
-                onChange={(e) => setRules({ ...rules, disputeHours: Number(e.target.value.replace(/\D/g, '')) || 0 })}
-                className={inputClass}
-              />
-            </Field>
-            <Field label="Review target" hint="Hours to decide a dispute">
-              <input
-                inputMode="numeric"
-                value={rules.reviewSlaHours}
-                onChange={(e) => setRules({ ...rules, reviewSlaHours: Number(e.target.value.replace(/\D/g, '')) || 0 })}
-                className={inputClass}
-              />
-            </Field>
-            <Field label="Second approval above" hint="USD at stake when confirming a failure">
-              <input
-                inputMode="numeric"
-                value={rules.fourEyesOver}
-                onChange={(e) => setRules({ ...rules, fourEyesOver: Number(e.target.value.replace(/\D/g, '')) || 0 })}
-                className={inputClass}
-              />
-            </Field>
-          </div>
-          <div className="mt-5 flex items-start justify-between gap-6 rounded-2xl bg-ground p-4">
-            <div>
-              <div className="font-semibold">Automatic outage protection</div>
-              <p className="text-sm text-slate">Mark a provider degraded when fewer than 97% of checks succeed for 15 minutes. Results stay pending instead of failing.</p>
-            </div>
-            <Toggle checked={rules.autoOutage} onChange={(v) => setRules({ ...rules, autoOutage: v })} label="Automatic outage protection" />
-          </div>
-          <Button
-            className="mt-5"
-            onClick={() => {
-              log('Updated platform rules', 'Settings', `Disputes ${rules.disputeHours}h, review ${rules.reviewSlaHours}h, second approval over $${rules.fourEyesOver}`)
-              toast({ title: 'Platform rules saved' })
-            }}
-          >
-            Save rules
-          </Button>
-        </section>
+  async function save(reason: string) {
+    if (!reasonFor) return
+    try {
+      if (reasonFor === 'structures') {
+        await api('/admin/settings/structures', { method: 'POST', body: { structures, reason } })
+        toast({ tone: 'info', title: 'Penalty changes sent for approval' })
+      } else if (reasonFor === 'limits') {
+        await api('/admin/settings/limits', { method: 'PUT', body: { limits, reason } })
+        toast({ title: 'Limits saved' })
+      }
+      refresh()
+    } catch (e) {
+      toast({ tone: 'error', title: 'Couldn’t save settings', body: e instanceof Error ? e.message : 'Please try again.' })
+    }
+  }
 
-        <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7 xl:col-span-2">
-          <h2 className="flex items-center gap-2 text-xl font-bold">
-            <Megaphone size={20} /> Incident banner
-          </h2>
-          <p className="mt-1 text-[15px] text-slate">Shows at the top of the member app for everyone. Use it for outages and anything that affects money.</p>
-          {live && (
-            <div className={cx('mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 text-[15px]', tone === 'warning' ? 'bg-gold-soft text-gold-ink' : 'bg-cobalt-soft text-cobalt-deep')}>
-              <span>
-                <span className="font-semibold">Live now:</span> {live}
-              </span>
-              <button
-                type="button"
-                className="font-semibold underline"
-                onClick={() => {
-                  setLive(null)
-                  log('Removed incident banner', 'Member app', 'Incident resolved')
-                  toast({ title: 'Banner removed' })
-                }}
-              >
-                Remove
-              </button>
-            </div>
-          )}
-          <div className="mt-4 grid gap-3 lg:grid-cols-[1fr_auto_auto] lg:items-end">
-            <Field label="Message">
-              <input
-                value={banner}
-                onChange={(e) => setBanner(e.target.value)}
-                maxLength={140}
-                placeholder="Solana is slow right now. Results are pending and nobody will be penalised."
-                className={inputClass}
-              />
-            </Field>
-            <Field label="Style">
-              <Select
-                label="Style"
-                value={tone}
-                onChange={setTone}
-                options={[
-                  { value: 'warning' as const, label: 'Warning' },
-                  { value: 'info' as const, label: 'Information' },
-                ]}
-              />
-            </Field>
-            <Button
-              disabled={banner.trim().length < 10}
-              onClick={() => {
-                setLive(banner.trim())
-                log('Published incident banner', 'Member app', banner.trim())
-                toast({ title: 'Banner is live', body: 'Everyone sees it at the top of the app.' })
-                setBanner('')
-              }}
-            >
-              Publish banner
-            </Button>
-          </div>
-        </section>
-      </div>
+  async function saveBanner() {
+    try {
+      await api('/admin/settings/banner', { method: 'PUT', body: { text: banner.trim() || null } })
+      toast({ title: banner.trim() ? 'Banner published' : 'Banner removed' })
+      refresh()
+    } catch (e) {
+      toast({ tone: 'error', title: 'Couldn’t save banner', body: e instanceof Error ? e.message : 'Please try again.' })
+    }
+  }
 
-      {editing && (
-        <ReasonSheet
-          title={`Propose a change to ${editing}`}
-          confirm="Propose"
-          fourEyes
-          effect="Penalty structures affect people’s money, so a second admin must approve. Challenges already running keep the structure they started with."
-          onConfirm={(reason) => {
-            requestApproval('Change penalty structure', editing, reason)
-            toast({ tone: 'info', title: 'Sent for a second approval' })
-          }}
-          onClose={() => setEditing(null)}
-        />
-      )}
-    </div>
-  )
+  return <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16"><PageHeader title="Settings" intro="Platform limits, approved penalty structures and the member app incident banner. Changes are recorded; penalty changes need a second admin." />
+    {loading ? <div className="h-96 rounded-3xl bg-surface ring-1 ring-line/70" /> : !data ? <div className="rounded-3xl bg-surface px-6 py-12 text-center text-slate ring-1 ring-line/70">Platform settings are unavailable.</div> : <div className="grid gap-5 xl:grid-cols-2">
+      <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7 xl:col-span-2"><h2 className="text-xl font-bold">Approved penalty structures</h2><p className="mt-1 text-[15px] text-slate">Creators choose from these structures. Challenges already running keep their original rules.</p><ul className="mt-5 grid gap-4 lg:grid-cols-3">{structures.map((structure, i) => <li key={structure.key} className="rounded-2xl bg-ground p-4"><label className="block text-sm font-semibold">Name<input disabled={!canManage} value={structure.name} onChange={(e) => updateStructure(i, 'name', e.target.value)} className={`${inputClass} mt-1`} /></label><label className="mt-3 block text-sm font-semibold">Free strikes<input disabled={!canManage} type="number" min={0} max={10} value={structure.freeStrikes} onChange={(e) => updateStructure(i, 'freeStrikes', e.target.value)} className={`${inputClass} mt-1`} /></label><div className="mt-3 grid grid-cols-3 gap-2">{structure.penalties.map((penalty, step) => <label key={step} className="text-xs font-semibold">Miss {step + 1} %<input disabled={!canManage} type="number" min={0} max={50} value={penalty} onChange={(e) => updatePenalty(i, step, e.target.value)} className={`${inputClass} mt-1`} /></label>)}</div><label className="mt-3 block text-sm font-semibold">Description<input disabled={!canManage} value={structure.note} onChange={(e) => updateStructure(i, 'note', e.target.value)} className={`${inputClass} mt-1`} /></label><div className="mt-3 flex items-center gap-2 text-sm text-slate"><Strikes total={structure.freeStrikes} used={0} size={14} />{structure.freeStrikes} free, then {structure.penalties.join('%, ')}% of the stake.</div></li>)}</ul>{canManage ? <Button className="mt-5" variant="secondary" onClick={() => setReasonFor('structures')}>Propose penalty changes</Button> : <p className="mt-4 text-sm text-slate">Only super admins can change platform settings.</p>}</section>
+      <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7"><h2 className="text-xl font-bold">Challenge limits</h2><div className="mt-5 grid gap-4 sm:grid-cols-2">{Object.entries(LIMIT_LABELS).map(([key, label]) => <Field key={key} label={label}><input disabled={!canManage} type="number" min={0} value={limits[key] ?? ''} onChange={(e) => setLimits((v) => ({ ...v, [key]: Number(e.target.value) }))} className={inputClass} /></Field>)}</div>{canManage && <Button className="mt-5" onClick={() => setReasonFor('limits')}>Save limits</Button>}</section>
+      <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7"><h2 className="text-xl font-bold">Platform fees</h2><p className="mt-1 text-sm text-slate">Read-only. These values must match the escrow program configuration.</p><dl className="mt-5 grid grid-cols-2 gap-3"><div className="rounded-2xl bg-ground p-4"><dt className="text-sm text-slate">Join fee</dt><dd className="mt-1 font-display text-2xl font-semibold">{(data.fees.joinBps / 100).toFixed(2)}%</dd></div><div className="rounded-2xl bg-ground p-4"><dt className="text-sm text-slate">Platform share of forfeits</dt><dd className="mt-1 font-display text-2xl font-semibold">{(data.fees.forfeitBps / 100).toFixed(2)}%</dd></div></dl></section>
+      <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7 xl:col-span-2"><h2 className="flex items-center gap-2 text-xl font-bold"><Megaphone size={20} /> Incident banner</h2><p className="mt-1 text-[15px] text-slate">Shows at the top of the member app for everyone.</p>{data.banner && <p className="mt-4 rounded-2xl bg-gold-soft px-4 py-3 text-[15px] text-gold-ink"><span className="font-semibold">Live now:</span> {data.banner}</p>}<div className="mt-4 grid gap-3 lg:grid-cols-[1fr_auto_auto] lg:items-end"><Field label="Message"><input disabled={!canManage} value={banner} onChange={(e) => setBanner(e.target.value)} maxLength={240} placeholder="Tell people about a service incident" className={inputClass} /></Field>{canManage && <Button disabled={banner.trim().length > 0 && banner.trim().length < 10} onClick={() => void saveBanner()}>{banner.trim() ? 'Publish banner' : 'Remove banner'}</Button>}<span className="text-xs text-slate">{banner.length}/240</span></div></section>
+    </div>}
+    {reasonFor && canManage && <ReasonSheet title={reasonFor === 'structures' ? 'Propose penalty structure changes' : 'Save challenge limits'} confirm={reasonFor === 'structures' ? 'Send for approval' : 'Save'} fourEyes={reasonFor === 'structures'} effect={reasonFor === 'structures' ? 'Penalty changes affect people’s money and take effect only after a second admin approves.' : 'These limits apply to newly created challenges.'} onConfirm={(reason) => void save(reason)} onClose={() => setReasonFor(null)} />}
+  </div>
 }

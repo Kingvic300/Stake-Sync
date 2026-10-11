@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { demoErrors, demoLogs, demoStats, type ErrorDetail, type ErrorGroupRow, type LogDetail, type LogEntry, type LogStats } from '../data/logs'
+import type { ErrorDetail, ErrorGroupRow, LogDetail, LogEntry, LogStats } from '../data/logs'
 import { api, apiEnabled } from './api'
 
 export interface LogFilters {
@@ -18,19 +18,6 @@ const query = (o: Record<string, string | number | undefined>) => {
   return s ? `?${s}` : ''
 }
 
-function demoFilter(f: LogFilters) {
-  const q = f.q?.toLowerCase()
-  return demoLogs.filter(
-    (l) =>
-      (!f.kind || l.kind === f.kind) &&
-      (!f.level || f.level.split(',').includes(l.level)) &&
-      (!f.status || (l.status !== null && Math.floor(l.status / 100) === Number(f.status[0]))) &&
-      (!f.requestId || l.requestId === f.requestId) &&
-      (!f.user || l.user?.handle === f.user.replace(/^@/, '').toLowerCase()) &&
-      (!q || `${l.message} ${l.path ?? ''} ${l.context} ${l.ip ?? ''}`.toLowerCase().includes(q)),
-  )
-}
-
 interface Page {
   key: string
   items: LogEntry[]
@@ -38,10 +25,7 @@ interface Page {
   error: string
 }
 
-/**
- * Server log entries, newest first, with paging and an optional live refresh. Results are keyed by
- * the filters, so changing a filter shows the skeleton until the new page arrives.
- */
+/** Server log entries, newest first, with paging and an optional live refresh. */
 export function useServerLogs(filters: LogFilters, live: boolean) {
   const key = JSON.stringify(filters)
   const [page, setPage] = useState<Page | null>(null)
@@ -59,7 +43,10 @@ export function useServerLogs(filters: LogFilters, live: boolean) {
   )
 
   useEffect(() => {
-    if (!apiEnabled) return
+    if (!apiEnabled) {
+      setPage({ key, items: [], next: null, error: '' })
+      return
+    }
     const ctl = new AbortController()
     void load(ctl.signal)
     if (!live) return () => ctl.abort()
@@ -68,7 +55,7 @@ export function useServerLogs(filters: LogFilters, live: boolean) {
       ctl.abort()
       clearInterval(t)
     }
-  }, [load, live])
+  }, [key, load, live])
 
   const loadMore = useCallback(async () => {
     if (!page?.next) return
@@ -83,7 +70,6 @@ export function useServerLogs(filters: LogFilters, live: boolean) {
     }
   }, [page, filters, key])
 
-  if (!apiEnabled) return { items: demoFilter(filters), error: '', hasMore: false, loadMore, loadingMore: false, retry: () => undefined }
   const current = page?.key === key ? page : null
   return {
     items: current && !(current.error && !current.items.length) ? current.items : null,
@@ -100,10 +86,7 @@ export function useLogStats(): LogStats | null {
   useEffect(() => {
     if (!apiEnabled) return
     let alive = true
-    const get = () =>
-      api<LogStats>('/admin/logs/stats')
-        .then((s) => alive && setStats(s))
-        .catch(() => undefined)
+    const get = () => api<LogStats>('/admin/logs/stats').then((s) => alive && setStats(s)).catch(() => undefined)
     void get()
     const t = setInterval(get, 30_000)
     return () => {
@@ -111,15 +94,10 @@ export function useLogStats(): LogStats | null {
       clearInterval(t)
     }
   }, [])
-  return apiEnabled ? stats : demoStats
+  return stats
 }
 
 export function fetchLogDetail(id: string): Promise<LogDetail> {
-  if (!apiEnabled) {
-    const l = demoLogs.find((x) => x.id === id)!
-    const group = demoErrors.find((g) => g.id === l.errorGroupId)
-    return Promise.resolve({ ...l, stack: group?.stack ?? null, related: l.requestId ? demoLogs.filter((x) => x.requestId === l.requestId && x.id !== l.id) : [] })
-  }
   return api<LogDetail>(`/admin/logs/${id}`)
 }
 
@@ -127,11 +105,12 @@ export function useErrorGroups(status: string, q: string) {
   const key = `${status}|${q}`
   const [state, setState] = useState<{ key: string; items: ErrorGroupRow[]; error: string } | null>(null)
   const [tick, setTick] = useState(0)
-  // Demo mode keeps edits (resolve/reopen) in local overrides.
-  const [overrides, setOverrides] = useState<Record<string, Partial<ErrorGroupRow>>>({})
 
   useEffect(() => {
-    if (!apiEnabled) return
+    if (!apiEnabled) {
+      setState({ key, items: [], error: '' })
+      return
+    }
     const ctl = new AbortController()
     api<ErrorGroupRow[]>(`/admin/errors${query({ status: status === 'all' ? undefined : status, q })}`, { signal: ctl.signal })
       .then((items) => setState({ key, items, error: '' }))
@@ -139,26 +118,9 @@ export function useErrorGroups(status: string, q: string) {
     return () => ctl.abort()
   }, [status, q, key, tick])
 
-  const setItems = useCallback(
-    (fn: (list: ErrorGroupRow[] | null) => ErrorGroupRow[] | null) => {
-      if (!apiEnabled) {
-        const before = demoErrors.map((g) => ({ ...g, ...overrides[g.id] }))
-        const after = fn(before) ?? []
-        setOverrides(Object.fromEntries(after.map((g) => [g.id, { status: g.status, resolution: g.resolution }])))
-        return
-      }
-      setState((s) => (s ? { ...s, items: fn(s.items) ?? [] } : s))
-    },
-    [overrides],
-  )
-
-  if (!apiEnabled) {
-    const t = q.toLowerCase()
-    const items = demoErrors
-      .map((g) => ({ ...g, ...overrides[g.id] }))
-      .filter((g) => (status === 'all' || g.status === status) && `${g.message} ${g.where} ${g.context}`.toLowerCase().includes(t))
-    return { items, error: '', refresh: () => undefined, setItems }
-  }
+  const setItems = useCallback((fn: (list: ErrorGroupRow[] | null) => ErrorGroupRow[] | null) => {
+    setState((s) => (s ? { ...s, items: fn(s.items) ?? [] } : s))
+  }, [])
   const current = state?.key === key ? state : null
   return {
     items: current && !current.error ? current.items : null,
@@ -169,11 +131,9 @@ export function useErrorGroups(status: string, q: string) {
 }
 
 export function fetchErrorDetail(id: string): Promise<ErrorDetail> {
-  if (!apiEnabled) return Promise.resolve(demoErrors.find((g) => g.id === id)!)
   return api<ErrorDetail>(`/admin/errors/${id}`)
 }
 
 export async function setErrorStatus(id: string, resolve: boolean, reason?: string) {
-  if (!apiEnabled) return
   await api(`/admin/errors/${id}/${resolve ? 'resolve' : 'reopen'}`, { method: 'POST', body: resolve ? { reason } : undefined })
 }

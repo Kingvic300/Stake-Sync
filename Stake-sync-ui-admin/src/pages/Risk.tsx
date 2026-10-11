@@ -4,6 +4,8 @@ import { ReasonSheet } from '../components/ReasonSheet'
 import { Tabs } from '../components/Tabs'
 import { Avatar, Button, PageHeader } from '../components/ui'
 import type { RiskFlag } from '../data/admin'
+import { useAdminAuth } from '../auth/context'
+import { RISK_ROLES } from '../auth/roles'
 import { cx, usd } from '../lib/format'
 import { timeAgo } from '../lib/time'
 import { useAdmin } from '../state/context'
@@ -43,20 +45,20 @@ function Cluster({ r }: { r: RiskFlag }) {
 }
 
 export function Risk() {
-  const { risks, setRisk, requestApproval } = useAdmin()
+  const { risks, setRisk, loading } = useAdmin()
+  const { session } = useAdminAuth()
+  const canManage = Boolean(session && RISK_ROLES.includes(session.role))
   const toast = useToast()
   const [tab, setTab] = useState<'Open' | 'Watching' | 'Restricted' | 'Cleared'>('Open')
   const [acting, setActing] = useState<{ r: RiskFlag; act: Act } | null>(null)
   const list = risks.filter((r) => r.status === tab).sort((a, b) => b.score - a.score)
 
-  function decide(r: RiskFlag, act: Act, reason: string) {
+  async function decide(r: RiskFlag, act: Act, reason: string) {
     if (act === 'restrict') {
-      requestApproval('Restrict account', `@${r.user.handle}`, reason)
-      toast({ tone: 'info', title: 'Sent for a second approval', body: `@${r.user.handle} is restricted once another admin approves.` })
+      if (await setRisk(r.id, 'Restricted', reason)) toast({ tone: 'info', title: 'Sent for a second approval', body: `@${r.user.handle} is restricted once another admin approves.` })
       return
     }
-    setRisk(r.id, act === 'clear' ? 'Cleared' : 'Watching', reason)
-    toast({ title: act === 'clear' ? 'Flag cleared' : 'Moved to watching', body: `@${r.user.handle}` })
+    if (await setRisk(r.id, act === 'clear' ? 'Cleared' : 'Watching', reason)) toast({ title: act === 'clear' ? 'Flag cleared' : 'Moved to watching', body: `@${r.user.handle}` })
   }
 
   return (
@@ -71,7 +73,9 @@ export function Risk() {
         active={tab}
         onChange={setTab}
       />
-      {list.length === 0 ? (
+      {loading ? (
+        <div className="mt-6 h-56 rounded-3xl bg-surface ring-1 ring-line/70" />
+      ) : list.length === 0 ? (
         <div className="mt-6 rounded-3xl bg-surface px-6 py-16 text-center ring-1 ring-line/70">
           <ShieldAlert className="mx-auto text-slate" size={26} />
           <h2 className="mt-3 text-2xl font-bold">Nothing {tab.toLowerCase()}</h2>
@@ -113,7 +117,7 @@ export function Risk() {
                   <div className="text-sm font-semibold text-slate">Linked accounts</div>
                   {r.linked.length ? <Cluster r={r} /> : <p className="mt-2 text-sm text-slate">None found</p>}
                 </div>
-                {(tab === 'Open' || tab === 'Watching') && (
+                {canManage && (tab === 'Open' || tab === 'Watching') && (
                   <div className="flex flex-row gap-2 lg:flex-col lg:justify-center">
                     <Button size="sm" variant="secondary" onClick={() => setActing({ r, act: 'clear' })}>
                       Clear flag
