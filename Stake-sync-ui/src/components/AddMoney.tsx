@@ -108,7 +108,11 @@ function FromLocal({ onDone, onSuccess, compact }: { onDone?: (usdc: number) => 
   async function toPartner() {
     setOpening(true)
     try {
-      await openOnramp('buy', { fiat: code, amount: value })
+      const r = await openOnramp('buy', { fiat: code, amount: value })
+      if (!r) return // left for the partner's page
+      if (r.paid) return window.location.assign('/wallet?onramp=buy')
+      setOpening(false)
+      toast({ tone: 'info', title: 'Payment not finished', body: 'Nothing was charged. You can try again whenever you’re ready.', inbox: false })
     } catch (err) {
       setOpening(false)
       toast({ tone: 'error', title: 'Couldn’t open the payment page', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
@@ -182,7 +186,7 @@ function FromLocal({ onDone, onSuccess, compact }: { onDone?: (usdc: number) => 
     <div ref={root}>
       {!compact && (
         <p className="text-slate">
-          Pay in your own currency. Onramper, our payment partner, converts it to USDC, a digital dollar that follows the US
+          Pay in your own currency. LocalRamp, our payment partner, converts it to USDC, a digital dollar that follows the US
           dollar rather than the naira.
         </p>
       )}
@@ -211,7 +215,7 @@ function FromLocal({ onDone, onSuccess, compact }: { onDone?: (usdc: number) => 
 
       {live ? (
         <p className="mt-4 rounded-2xl bg-ground p-4 text-[15px] text-slate">
-          Next, Onramper shows the exact rate, the fee and how much USDC you’ll get. Nothing is charged until you
+          Next, LocalRamp shows the exact rate, its fee and how much USDC you’ll get. Nothing is charged until you
           confirm there. The USDC goes straight to your own wallet.
         </p>
       ) : (
@@ -237,7 +241,7 @@ function FromLocal({ onDone, onSuccess, compact }: { onDone?: (usdc: number) => 
         </dl>
       )}
       <ul className="mt-3 space-y-1 text-sm text-slate">
-        <li>Onramper and the provider it picks set the rate and fee, and show the final amount before you pay. Cashing out to your bank later costs a similar fee.</li>
+        <li>LocalRamp sets the rate and its fee, and shows the final amount before you pay. Cashing out to your bank later costs a similar fee.</li>
         <li>
           USDC is issued by Circle and isn’t a bank deposit.{' '}
           <Link to="/terms#risks" target="_blank" className="font-semibold text-cobalt hover:underline">
@@ -280,7 +284,7 @@ function FromLocal({ onDone, onSuccess, compact }: { onDone?: (usdc: number) => 
       )}
 
       <p className="mt-4 text-sm text-slate">
-        Payments are handled by Onramper and the licensed provider it routes you to (such as Yellow Card), who may ask you to verify your identity the first time.
+        Payments are handled by LocalRamp, which may ask you to verify your identity the first time.
       </p>
       {live ? (
         <Button className="mt-5 w-full" onClick={() => void toPartner()} disabled={!valid} busy={opening}>

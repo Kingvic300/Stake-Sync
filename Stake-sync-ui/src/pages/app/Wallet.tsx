@@ -47,8 +47,8 @@ export function Wallet() {
     announced.current = true
     toast(
       returned === 'buy'
-        ? { title: 'Payment sent to Onramper', body: 'Your USDC usually arrives in your wallet within a few minutes. Your balance updates when it does.' }
-        : { title: 'Cash-out started', body: 'Onramper pays your bank once your USDC reaches it, usually within a few hours.' },
+        ? { title: 'Payment received', body: 'Your USDC usually arrives in your wallet within a few minutes. Your balance updates when it does.' }
+        : { title: 'Cash-out started', body: 'Our payment partner pays your bank once your USDC reaches it, usually within a few hours.' },
     )
     setParams({}, { replace: true })
     refresh()
@@ -317,7 +317,11 @@ function LiveWithdrawSheet({ onClose }: { onClose: () => void }) {
   async function toBank() {
     setOpening(true)
     try {
-      await openOnramp('sell', { amount: value })
+      const r = await openOnramp('sell', { amount: value })
+      if (!r) return // left for the partner's page
+      setOpening(false)
+      onClose()
+      toast({ title: 'Cash-out with LocalRamp', body: 'If you sent your USDC, LocalRamp pays your bank once it arrives. It shows in your history when it’s done.' })
     } catch (err) {
       setOpening(false)
       toast({ tone: 'error', title: 'Couldn’t open the payment page', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
@@ -363,7 +367,7 @@ function LiveWithdrawSheet({ onClose }: { onClose: () => void }) {
             <div className="mt-2 grid grid-cols-2 gap-2">
               {(
                 [
-                  ['bank', 'Bank account', 'Paid in naira through Onramper'],
+                  ['bank', 'Bank account', 'Paid in naira through LocalRamp'],
                   ['wallet', 'Another wallet', 'Any Solana address you choose'],
                 ] as const
               ).map(([k, t, sub]) => (
@@ -382,7 +386,7 @@ function LiveWithdrawSheet({ onClose }: { onClose: () => void }) {
           </fieldset>
           {to === 'bank' ? (
             <p className="rounded-2xl bg-ground p-4 text-[15px] text-slate">
-              Next, Onramper asks for your bank details and shows the exact rate, the fee (typically 1% to 4%) and
+              Next, LocalRamp asks for your bank details and shows the exact rate, its fee and
               what you’ll receive. Nothing leaves your wallet until you confirm there.
             </p>
           ) : (

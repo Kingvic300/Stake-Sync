@@ -184,8 +184,8 @@ const terms: LegalSection[] = [
         <p>You can add money in two ways:</p>
         <ul>
           <li>
-            <strong>Local currency.</strong> Payments by bank transfer or card go through Onramper, which routes
-            them to a licensed provider (such as Yellow Card) that converts them to USDC. Their terms also apply, and they may
+            <strong>Local currency.</strong> Payments by bank transfer or card go through our payment partner
+            (currently LocalRamp), which converts them to USDC. Their terms also apply, and they may
             ask you to verify your identity.
           </li>
           <li>
@@ -194,8 +194,7 @@ const terms: LegalSection[] = [
           </li>
         </ul>
         <p>
-          <strong>Converting costs money.</strong> Our partners set the exchange rate and charge a fee, typically between 1%
-          and 4% each way (when you add money and again when you cash out to your bank). The exact rate, fee and the amount
+          <strong>Converting costs money.</strong> Our partner sets the exchange rate and charges a fee each way (when you add money and again when you cash out to your bank). The exact rate, fee and the amount
           you’ll receive are shown before you pay. Stake-Sync doesn’t set or receive these fees. Rates move, so converting
           back later can give you more or less local currency than you paid.
         </p>
@@ -441,7 +440,7 @@ const privacy: LegalSection[] = [
       <>
         <ul>
           <li>
-            <strong>Payment partners</strong> (Onramper and the licensed providers it routes to) that convert local currency and process withdrawals, and may verify identity.
+            <strong>Payment partners</strong> (currently LocalRamp) that convert local currency and process withdrawals, and may verify identity.
           </li>
           <li>
             <strong>Verification providers</strong> you connect, to the extent needed to read your activity.

@@ -64,11 +64,11 @@ export function HowItWorks() {
               },
               {
                 q: 'Do I need to understand crypto?',
-                a: 'No. You can add money in naira or your local currency and Onramper, our payment partner, converts it to USDC, a digital dollar. If you already have a Solana wallet, you can connect it instead.',
+                a: 'No. You can add money in naira or your local currency and LocalRamp, our payment partner, converts it to USDC, a digital dollar. If you already have a Solana wallet, you can connect it instead.',
               },
               {
                 q: 'Why USDC, and what does converting cost?',
-                a: 'USDC follows the US dollar, so your balance isn’t eaten by naira inflation during a challenge (it still moves with the dollar and the exchange rate). It’s issued by Circle and isn’t a bank deposit. Onramper and the provider it uses charge a fee each way, typically 1% to 4%, and shows the exact rate and amount before you pay.',
+                a: 'USDC follows the US dollar, so your balance isn’t eaten by naira inflation during a challenge (it still moves with the dollar and the exchange rate). It’s issued by Circle and isn’t a bank deposit. LocalRamp, our payment partner, charges a fee each way and shows the exact rate and amount before you pay.',
               },
               {
                 q: 'Are there challenges without a stake?',
