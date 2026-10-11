@@ -1,28 +1,69 @@
+import { useEffect, useSyncExternalStore } from 'react'
 import { useAuth } from '../auth/context'
-import { orgsData, type OrgInfo, type OrgRole } from '../data/mock'
+import type { OrgRole, Person } from '../data/types'
+import { api } from './api'
 
-export type MyOrg = OrgInfo & { role: OrgRole }
+/** An organization as GET /orgs/:slug and GET /me/orgs return it. */
+export interface ApiOrg {
+  slug: string
+  name: string
+  kind: string
+  person: Person
+  about: string
+  website?: string | null
+  verification?: string
+  members: number
+  /** Your role, or null if you're not a member */
+  role: OrgRole | null
+  /** Only for members */
+  inviteCode?: string
+  challenges: string[]
+  featured?: { id: string; title: string; startsAt: string; status: string }[]
+  sponsored: number
+}
 
-/** Organizations you belong to, including ones joined from an invite this session. */
+export type MyOrg = ApiOrg & { role: OrgRole }
+
+// One copy shared by every screen, so joining or creating shows up everywhere at once.
+let orgs: MyOrg[] | null = null
+let loading: Promise<void> | null = null
+const listeners = new Set<() => void>()
+const emit = () => listeners.forEach((l) => l())
+
+/** Re-reads GET /me/orgs, e.g. after creating or joining one. */
+export function refreshMyOrgs() {
+  loading ??= api<MyOrg[]>('/me/orgs')
+    .then((list) => {
+      orgs = list
+      emit()
+    })
+    .catch(() => {
+      // Keep what we have; menus just show fewer links.
+    })
+    .finally(() => {
+      loading = null
+    })
+  return loading
+}
+
+function subscribe(l: () => void) {
+  listeners.add(l)
+  return () => listeners.delete(l)
+}
+
+/** Organizations you belong to. Empty until loaded. */
 export function useMyOrgs(): MyOrg[] {
-  const { session } = useAuth()
-  const joined = session?.joinedOrgs ?? []
-  const created: MyOrg[] = (session?.createdOrgs ?? []).map((c) => ({
-    slug: c.slug,
-    name: c.name,
-    person: { name: c.name, handle: c.slug, hue: 230 },
-    about: c.about,
-    members: 1,
-    inviteCode: `${c.slug.slice(0, 6).toUpperCase()}-${c.slug.length}${c.name.length}`,
-    role: 'Owner',
-    challenges: [],
-    sponsored: 0,
-    stats: { active: 0, onTrack: 0, atRisk: 0, out: 0, dailyCompletion: [] },
-  }))
-  return [
-    ...orgsData.map((o) => (o.role ? o : joined.includes(o.slug) ? { ...o, role: 'Member' as const } : o)).filter((o): o is MyOrg => o.role !== null),
-    ...created,
-  ]
+  const { live, session } = useAuth()
+  const list = useSyncExternalStore(subscribe, () => orgs)
+  const who = session?.username
+  useEffect(() => {
+    if (!live) {
+      orgs = null
+      return
+    }
+    void refreshMyOrgs()
+  }, [live, who])
+  return live ? (list ?? []) : []
 }
 
 export function canManage(role: OrgRole) {

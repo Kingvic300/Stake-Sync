@@ -1,6 +1,8 @@
 import { Check, Smartphone } from 'lucide-react'
 import { useState } from 'react'
 import type { Challenge } from '../data/types'
+import { api, ApiError } from '../lib/api'
+import { useToast } from '../toast/context'
 import { cx } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import { ImageDrop, type EvidenceImage } from './ImageDrop'
@@ -12,6 +14,25 @@ export function PhotoProofSheet({ c, onClose, onSubmitted }: { c: Challenge; onC
   const [images, setImages] = useState<EvidenceImage[]>([])
   const [note, setNote] = useState('')
   const [sent, setSent] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const toast = useToast()
+
+  async function submit() {
+    setBusy(true)
+    const form = new FormData()
+    form.append('challengeId', c.id)
+    form.append('file', images[0].file)
+    if (note.trim()) form.append('note', note.trim())
+    try {
+      await api('/verification/proofs/photo', { method: 'POST', body: form })
+      setSent(true)
+      onSubmitted()
+    } catch (err) {
+      toast({ tone: 'error', title: 'Proof not sent', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
     <Sheet
@@ -29,10 +50,8 @@ export function PhotoProofSheet({ c, onClose, onSubmitted }: { c: Challenge; onC
           <Button
             className="w-full"
             disabled={!images.length}
-            onClick={() => {
-              setSent(true)
-              onSubmitted()
-            }}
+            busy={busy}
+            onClick={() => void submit()}
           >
             Submit for review
           </Button>
@@ -52,7 +71,7 @@ export function PhotoProofSheet({ c, onClose, onSubmitted }: { c: Challenge; onC
       ) : (
         <div className="space-y-5">
           <p className="text-[15px] text-slate">{c.requirement}. Take the photo today; older photos and edited images are rejected.</p>
-          <ImageDrop value={images} onChange={setImages} max={2} label="Photo" hint="PNG, JPG or WebP. Taken today." />
+          <ImageDrop value={images} onChange={setImages} max={1} label="Photo" hint="PNG, JPG or WebP. Taken today." />
           <label className="block">
             <span className="text-sm font-semibold">Note for reviewers</span>
             <span className="mt-0.5 block text-sm text-slate">Optional</span>

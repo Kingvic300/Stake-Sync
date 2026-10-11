@@ -1,31 +1,44 @@
-import { AlertTriangle, Check, Copy, Download, Mail, Megaphone, Pin, Plus, Search, ShieldAlert, UserPlus } from 'lucide-react'
+import { Check, Copy, Download, Megaphone, Pin, Plus, Search, UserPlus } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import { useAuth } from '../../auth/context'
+import { RetryPanel } from '../../components/RetryPanel'
 import { Strikes } from '../../components/DayGrid'
 import { Sheet } from '../../components/Sheet'
+import { AppPageSkeleton, PanelSkeleton } from '../../components/Skeleton'
 import { Tabs } from '../../components/Tabs'
 import { Avatar, Button, Field, Tag, Toggle } from '../../components/ui'
-import { announcements as seedAnnouncements, atRisk, getChallenge, getOrg, orgMembers, reports as seedReports, type OrgInfo, type OrgRole } from '../../data/mock'
-import { canManage, useMyOrgs } from '../../lib/useMyOrgs'
+import type { Challenge, OrgRole, Person } from '../../data/types'
+import { api, ApiError } from '../../lib/api'
+import { canManage, useMyOrgs, type ApiOrg } from '../../lib/useMyOrgs'
+import { useApiData } from '../../lib/useApiData'
 import { cx, usd } from '../../lib/format'
 import { gsap, prefersMotion, useMotion } from '../../lib/gsap'
 import { inputClass } from '../../lib/styles'
 import { useToast } from '../../toast/context'
 import { Select } from '../../components/Select'
 
-type Tab = 'overview' | 'challenges' | 'members' | 'announcements' | 'moderation'
+type Tab = 'overview' | 'challenges' | 'members' | 'announcements'
+
+/** GET /orgs/:slug/dashboard */
+interface Dashboard {
+  org: ApiOrg
+  stats: { active: number; onTrack: number; atRisk: number; out: number; dailyCompletion: number[] }
+  challenges: Challenge[]
+  atRisk: { person: Person; challengeId: string; strikesUsed: number; lastVerified: string | null }[]
+}
+
+const STATUS: Record<Challenge['status'], string> = { open: 'Open', live: 'Live', settling: 'Settling', ended: 'Ended' }
+const pct = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0)
 
 export function OrgDashboard() {
   const { slug = '' } = useParams()
-  const mine = useMyOrgs()
-  const managed = mine.filter((m) => canManage(m.role))
-  const membership = mine.find((m) => m.slug === slug)
-  const o = membership ?? getOrg(slug)
+  const managed = useMyOrgs().filter((m) => canManage(m.role))
+  const src = useApiData<Dashboard>(`/orgs/${encodeURIComponent(slug)}/dashboard`)
   const [tab, setTab] = useState<Tab>('overview')
   const [sheet, setSheet] = useState<'invite' | 'export' | null>(null)
-  const [reports, setReports] = useState(seedReports)
 
-  if (!o || !membership || !canManage(membership.role)) {
+  if (src.status === 403 || src.status === 404 || (src.data && !(src.data.org.role && canManage(src.data.org.role)))) {
     return (
       <div className="mx-auto max-w-xl px-4 py-24 text-center">
         <h1 className="text-4xl font-bold">You’re not an admin here</h1>
@@ -36,6 +49,17 @@ export function OrgDashboard() {
       </div>
     )
   }
+  if (src.error) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-24">
+        <RetryPanel onRetry={src.refresh} />
+      </div>
+    )
+  }
+  if (!src.data) return <AppPageSkeleton />
+  const d = src.data
+  const o = d.org
+  const role = o.role as OrgRole
 
   return (
     <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
@@ -47,10 +71,10 @@ export function OrgDashboard() {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <OrgSwitcher current={o} managed={managed} />
-              <Tag tone="cobalt">{membership.role}</Tag>
+              <Tag tone="cobalt">{role}</Tag>
             </div>
             <p className="mt-1 text-slate">
-              {o.members.toLocaleString('en-US')} members, {o.challenges.length} {o.challenges.length === 1 ? 'challenge' : 'challenges'}
+              {o.members.toLocaleString('en-US')} members, {d.challenges.length} {d.challenges.length === 1 ? 'challenge' : 'challenges'}
               {o.sponsored > 0 && `, ${usd(o.sponsored)} sponsored to date`}
             </p>
           </div>
@@ -59,7 +83,7 @@ export function OrgDashboard() {
           <Button to={`/create?host=${o.slug}`} className="col-span-2 sm:order-3">
             <Plus size={18} /> New challenge
           </Button>
-          <Button variant="secondary" onClick={() => setSheet('export')}>
+          <Button variant="secondary" onClick={() => setSheet('export')} disabled={!d.challenges.length}>
             <Download size={17} /> Export
           </Button>
           <Button variant="secondary" onClick={() => setSheet('invite')}>
@@ -72,40 +96,34 @@ export function OrgDashboard() {
         label="Organization sections"
         tabs={[
           { id: 'overview', label: 'Overview' },
-          { id: 'challenges', label: 'Challenges', count: o.challenges.length },
+          { id: 'challenges', label: 'Challenges', count: d.challenges.length },
           { id: 'members', label: 'Members', count: o.members },
           { id: 'announcements', label: 'Announcements' },
-          { id: 'moderation', label: 'Moderation', count: reports.length },
         ]}
         active={tab}
         onChange={setTab}
       />
       <div className="pt-6">
-        {tab === 'overview' && <Overview o={o} onModeration={() => setTab('moderation')} reports={reports.length} />}
-        {tab === 'challenges' && <Challenges o={o} />}
+        {tab === 'overview' && (d.challenges.length ? <OrgOverview d={d} /> : <FirstChallenge o={o} />)}
+        {tab === 'challenges' && <Challenges list={d.challenges} />}
         {tab === 'members' && <Members o={o} onInvite={() => setSheet('invite')} />}
-        {tab === 'announcements' && <Announcements o={o} />}
-        {tab === 'moderation' && <Moderation reports={reports} onResolve={(id) => setReports((r) => r.filter((x) => x.id !== id))} />}
+        {tab === 'announcements' && <Announcements o={o} list={d.challenges} />}
       </div>
 
       {sheet === 'invite' && <InviteSheet o={o} onClose={() => setSheet(null)} />}
-      {sheet === 'export' && <ExportSheet o={o} onClose={() => setSheet(null)} />}
+      {sheet === 'export' && <ExportSheet o={o} list={d.challenges} onClose={() => setSheet(null)} />}
     </div>
   )
 }
 
 /* -------------------------------------------------------------- Overview */
 
-function Overview(props: { o: OrgInfo; onModeration: () => void; reports: number }) {
-  return props.o.challenges.length ? <OrgOverview {...props} /> : <FirstChallenge o={props.o} />
-}
-
-function OrgOverview({ o, onModeration, reports }: { o: OrgInfo; onModeration: () => void; reports: number }) {
-  const [nudging, setNudging] = useState(false)
+function OrgOverview({ d }: { d: Dashboard }) {
   const root = useRef<HTMLDivElement>(null)
-  const s = o.stats
-  const c = getChallenge(o.challenges.find((id) => getChallenge(id)?.status !== 'ended') ?? o.challenges[0])!
-  const finishers = Math.round(s.onTrack * 0.9)
+  const s = d.stats
+  const c = d.challenges.find((x) => x.status === 'live') ?? d.challenges.find((x) => x.status !== 'ended') ?? d.challenges[0]
+  const day = Math.min(c.durationDays, Math.max(0, Math.floor((Date.now() - new Date(`${c.startsAt}T00:00:00`).getTime()) / 86_400_000) + 1))
+  const finishers = Math.max(1, s.onTrack)
 
   useMotion(() => {
     gsap.from('[data-bar]', { scaleY: 0, transformOrigin: 'center bottom', duration: 0.7, stagger: 0.06, ease: 'power3.out' })
@@ -116,7 +134,8 @@ function OrgOverview({ o, onModeration, reports }: { o: OrgInfo; onModeration: (
     <div ref={root} className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface px-5 py-3 ring-1 ring-line/70">
         <span className="text-[15px]">
-          Showing <span className="font-semibold">{c.title}</span>, day 6 of 30
+          Showing <span className="font-semibold">{c.title}</span>
+          {day > 0 ? `, day ${day} of ${c.durationDays}` : ', not started yet'}
         </span>
         <Link to={`/c/${c.id}`} className="text-sm font-semibold text-cobalt hover:underline">
           Open challenge page
@@ -125,8 +144,8 @@ function OrgOverview({ o, onModeration, reports }: { o: OrgInfo; onModeration: (
 
       <dl className="grid grid-cols-2 overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70 lg:grid-cols-4">
         {[
-          ['Participants', s.active.toLocaleString('en-US'), `of ${c.limit} spots`],
-          ['On track today', `${Math.round((s.onTrack / s.active) * 100)}%`, `${s.onTrack} builders`],
+          ['Participants', s.active.toLocaleString('en-US'), c.limit ? `of ${c.limit} spots in ${c.title}` : 'Across live challenges'],
+          ['On track today', `${pct(s.onTrack, s.active)}%`, `${s.onTrack} ${s.onTrack === 1 ? 'person' : 'people'}`],
           ['Sponsor pool', usd(c.sponsorPool), 'Held in escrow'],
           ['Est. per finisher', usd(c.sponsorPool / finishers, { cents: true }), `If ~${finishers} finish, from the sponsor pool`],
         ].map(([k, v, sub], i) => (
@@ -142,23 +161,16 @@ function OrgOverview({ o, onModeration, reports }: { o: OrgInfo; onModeration: (
         <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7">
           <div className="flex items-baseline justify-between gap-4">
             <h2 className="text-xl font-bold">Daily completion</h2>
-            <span className="text-sm text-slate">% of participants verified</span>
+            <span className="text-sm text-slate">% verified, last {s.dailyCompletion.length} days</span>
           </div>
           <div className="mt-6 flex h-52 items-end gap-2 sm:gap-4">
-            {s.dailyCompletion.map((d, i) => (
+            {s.dailyCompletion.map((v, i) => (
               <div key={i} className="flex h-full flex-1 flex-col items-center gap-2">
-                <span className="text-xs font-semibold tabular">{d}%</span>
+                <span className="text-xs font-semibold tabular">{v}%</span>
                 <span className="relative w-full flex-1">
-                  <span data-bar className="absolute inset-x-0 bottom-0 rounded-t-lg bg-cobalt" style={{ height: `${d}%` }} />
+                  <span data-bar className="absolute inset-x-0 bottom-0 rounded-t-lg bg-cobalt" style={{ height: `${v}%` }} />
                 </span>
-                <span className="text-xs text-slate">Day {i + 1}</span>
-              </div>
-            ))}
-            {Array.from({ length: 4 }, (_, i) => (
-              <div key={`f${i}`} className="hidden h-full flex-1 flex-col items-center gap-2 sm:flex">
-                <span className="text-xs text-transparent">0</span>
-                <span className="w-full flex-1 rounded-t-lg border-2 border-dashed border-line" />
-                <span className="text-xs text-slate/60">Day {s.dailyCompletion.length + i + 1}</span>
+                <span className="text-xs text-slate">{s.dailyCompletion.length - i === 1 ? 'Yesterday' : `${s.dailyCompletion.length - i}d ago`}</span>
               </div>
             ))}
           </div>
@@ -167,15 +179,15 @@ function OrgOverview({ o, onModeration, reports }: { o: OrgInfo; onModeration: (
         <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7">
           <h2 className="text-xl font-bold">Participant health</h2>
           <div data-health className="mt-5 flex h-3 overflow-hidden rounded-full bg-tile">
-            <span className="bg-cobalt" style={{ width: `${(s.onTrack / s.active) * 100}%` }} />
-            <span className="bg-gold" style={{ width: `${(s.atRisk / s.active) * 100}%` }} />
-            <span className="bg-miss" style={{ width: `${(s.out / s.active) * 100}%` }} />
+            <span className="bg-cobalt" style={{ width: `${pct(s.onTrack, s.active)}%` }} />
+            <span className="bg-gold" style={{ width: `${pct(s.atRisk, s.active)}%` }} />
+            <span className="bg-miss" style={{ width: `${pct(s.out, s.active)}%` }} />
           </div>
           <ul className="mt-5 space-y-3 text-[15px]">
             {(
               [
                 ['On track', s.onTrack, 'bg-cobalt'],
-                ['At risk, 2 or more strikes used', s.atRisk, 'bg-gold'],
+                ['At risk, close to running out of strikes', s.atRisk, 'bg-gold'],
                 ['Out of strikes', s.out, 'bg-miss'],
               ] as const
             ).map(([k, v, dot]) => (
@@ -191,60 +203,47 @@ function OrgOverview({ o, onModeration, reports }: { o: OrgInfo; onModeration: (
         </section>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
-        <section className="rounded-3xl bg-surface ring-1 ring-line/70">
-          <div className="flex items-center justify-between gap-4 p-5 sm:px-7">
-            <div>
-              <h2 className="text-xl font-bold">Needs a nudge</h2>
-              <p className="text-sm text-slate">Participants close to running out of strikes</p>
-            </div>
-            <Button size="sm" variant="secondary" onClick={() => setNudging(true)}>
-              <Mail size={15} /> Message all
-            </Button>
-          </div>
+      <section className="rounded-3xl bg-surface ring-1 ring-line/70">
+        <div className="p-5 sm:px-7">
+          <h2 className="text-xl font-bold">Needs a nudge</h2>
+          <p className="text-sm text-slate">Participants close to running out of strikes. Post an announcement to encourage them.</p>
+        </div>
+        {d.atRisk.length === 0 ? (
+          <p className="border-t border-line px-5 py-6 text-[15px] text-slate sm:px-7">Nobody is at risk right now.</p>
+        ) : (
           <ul className="divide-y divide-line border-t border-line">
-            {atRisk.map((r) => (
-              <li key={r.person.handle} className="flex items-center gap-3 px-5 py-3.5 sm:px-7">
-                <Avatar person={r.person} size={34} />
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">{r.person.name}</span>
-                  <span className="block text-sm text-slate">
-                    Last verified {new Date(r.lastVerified).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+            {d.atRisk.map((r) => {
+              const ch = d.challenges.find((x) => x.id === r.challengeId)
+              return (
+                <li key={`${r.person.handle}-${r.challengeId}`} className="flex items-center gap-3 px-5 py-3.5 sm:px-7">
+                  <Avatar person={r.person} size={34} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{r.person.name}</span>
+                    <span className="block text-sm text-slate">
+                      {ch?.title}
+                      {r.lastVerified ? `, last verified ${new Date(r.lastVerified).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ', no verified days yet'}
+                    </span>
                   </span>
-                </span>
-                <Strikes total={3} used={r.strikesUsed} size={16} />
-              </li>
-            ))}
+                  <Strikes total={ch?.freeStrikes ?? r.strikesUsed} used={r.strikesUsed} size={16} />
+                </li>
+              )
+            })}
           </ul>
-        </section>
-
-        <section className="flex flex-col rounded-3xl bg-ink p-5 text-white sm:p-7">
-          <ShieldAlert size={24} className="text-gold" />
-          <h2 className="mt-4 text-xl font-bold">{reports} items need review</h2>
-          <p className="mt-1 flex-1 text-white/65">Reported messages and accounts flagged by risk checks. Nothing is removed until a moderator decides.</p>
-          <Button variant="gold" className="mt-6 self-start" onClick={onModeration}>
-            Review queue
-          </Button>
-        </section>
-      </div>
-      {nudging && <NudgeSheet count={atRisk.length} onClose={() => setNudging(false)} />}
+        )}
+      </section>
     </div>
   )
 }
 
 /* ------------------------------------------------------------ Challenges */
 
-function Challenges({ o }: { o: OrgInfo }) {
-  const rows = o.challenges.map((id) => {
-    const c = getChallenge(id)!
-    const live = c.status === 'live'
-    return { c, live, completion: live ? '84%' : '71%' }
-  })
+function Challenges({ list }: { list: Challenge[] }) {
+  const rows = list.map((c) => ({ c, live: c.status === 'live' || c.status === 'open', label: STATUS[c.status] }))
   return (
     <>
       {/* Phones: one card per challenge so nothing is cut off */}
       <ul className="space-y-3 md:hidden">
-        {rows.map(({ c, live, completion }) => (
+        {rows.map(({ c, live, label }) => (
           <li key={c.id} className="rounded-3xl bg-surface p-5 ring-1 ring-line/70">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -255,16 +254,12 @@ function Challenges({ o }: { o: OrgInfo }) {
                   {c.durationDays} days, {c.providers.join(' + ')}
                 </div>
               </div>
-              <Tag tone={live ? 'cobalt' : 'plain'}>{live ? 'Live' : 'Ended'}</Tag>
+              <Tag tone={live ? 'cobalt' : 'plain'}>{label}</Tag>
             </div>
-            <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-4 text-sm">
+            <dl className="mt-4 grid grid-cols-2 gap-2 border-t border-line pt-4 text-sm">
               <div>
                 <dt className="text-slate">People</dt>
                 <dd className="font-display text-lg font-semibold tabular">{c.participants}</dd>
-              </div>
-              <div>
-                <dt className="text-slate">Completion</dt>
-                <dd className="font-display text-lg font-semibold tabular">{completion}</dd>
               </div>
               <div>
                 <dt className="text-slate">Pool</dt>
@@ -285,7 +280,6 @@ function Challenges({ o }: { o: OrgInfo }) {
               <th className="px-6 py-3 font-normal">Challenge</th>
               <th className="py-3 font-normal">Status</th>
               <th className="py-3 text-right font-normal">People</th>
-              <th className="py-3 text-right font-normal">Completion</th>
               <th className="py-3 text-right font-normal">Pool</th>
               <th className="px-6 py-3 text-right font-normal">
                 <span className="sr-only">Actions</span>
@@ -293,7 +287,7 @@ function Challenges({ o }: { o: OrgInfo }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {rows.map(({ c, live, completion }) => (
+            {rows.map(({ c, live, label }) => (
               <tr key={c.id}>
                 <td className="px-6 py-4">
                   <Link to={`/c/${c.id}`} className="font-semibold hover:text-cobalt">
@@ -304,10 +298,9 @@ function Challenges({ o }: { o: OrgInfo }) {
                   </div>
                 </td>
                 <td className="py-4">
-                  <Tag tone={live ? 'cobalt' : 'plain'}>{live ? 'Live' : 'Ended'}</Tag>
+                  <Tag tone={live ? 'cobalt' : 'plain'}>{label}</Tag>
                 </td>
                 <td className="py-4 text-right tabular">{c.participants}</td>
-                <td className="py-4 text-right tabular">{completion}</td>
                 <td className="py-4 text-right font-display font-semibold text-gold-ink tabular">{usd(c.sponsorPool)}</td>
                 <td className="px-6 py-4 text-right">
                   <Button size="sm" variant="ghost" to={`/c/${c.id}`}>
@@ -325,11 +318,33 @@ function Challenges({ o }: { o: OrgInfo }) {
 
 /* --------------------------------------------------------------- Members */
 
-function Members({ o, onInvite }: { o: OrgInfo; onInvite: () => void }) {
+interface Member {
+  person: Person
+  role: OrgRole
+  joined: string
+  challenges: number
+  completion: number | null
+}
+
+function Members({ o, onInvite }: { o: ApiOrg; onInvite: () => void }) {
   const [q, setQ] = useState('')
   const toast = useToast()
-  const [roles, setRoles] = useState<Record<string, OrgRole>>(Object.fromEntries(orgMembers.map((m) => [m.person.handle, m.role])))
-  const list = orgMembers.filter((m) => m.person.name.toLowerCase().includes(q.toLowerCase()))
+  const { session } = useAuth()
+  const src = useApiData<Member[]>(`/orgs/${encodeURIComponent(o.slug)}/members`)
+  if (!src.data) return src.error ? <RetryPanel onRetry={src.refresh} /> : <PanelSkeleton rows={5} />
+  const list = src.data.filter((m) => `${m.person.name} ${m.person.handle}`.toLowerCase().includes(q.toLowerCase()))
+
+  async function changeRole(m: Member, role: OrgRole) {
+    const before = m.role
+    src.setData((all) => all?.map((x) => (x.person.handle === m.person.handle ? { ...x, role } : x)) ?? null)
+    try {
+      await api(`/orgs/${encodeURIComponent(o.slug)}/members/${encodeURIComponent(m.person.handle)}`, { method: 'PATCH', body: { role } })
+      toast({ title: 'Role updated', body: `${m.person.name} is now ${role === 'Admin' ? 'an' : 'a'} ${role.toLowerCase()}.` })
+    } catch (err) {
+      src.setData((all) => all?.map((x) => (x.person.handle === m.person.handle ? { ...x, role: before } : x)) ?? null)
+      toast({ tone: 'error', title: 'Role not changed', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+    }
+  }
 
   return (
     <div>
@@ -355,42 +370,42 @@ function Members({ o, onInvite }: { o: OrgInfo; onInvite: () => void }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {list.map((m) => (
-              <tr key={m.person.handle}>
-                <td className="px-4 py-3.5 sm:px-6">
-                  <span className="flex items-center gap-3">
-                    <Avatar person={m.person} size={34} />
-                    <span>
-                      <span className="block font-semibold">{m.person.handle === 'ladipo' ? `${m.person.name} (you)` : m.person.name}</span>
-                      <span className="block text-sm text-slate">@{m.person.handle}</span>
+            {list.map((m) => {
+              const you = m.person.handle === session?.username
+              return (
+                <tr key={m.person.handle}>
+                  <td className="px-4 py-3.5 sm:px-6">
+                    <span className="flex items-center gap-3">
+                      <Avatar person={m.person} size={34} />
+                      <span>
+                        <span className="block font-semibold">{you ? `${m.person.name} (you)` : m.person.name}</span>
+                        <span className="block text-sm text-slate">@{m.person.handle}</span>
+                      </span>
                     </span>
-                  </span>
-                </td>
-                <td className="py-3.5">
-                  {m.role === 'Owner' ? (
-                    <Tag tone="ink">Owner</Tag>
-                  ) : (
-                    <Select
-                      look="compact"
-                      label={`Role for ${m.person.name}`}
-                      value={roles[m.person.handle]}
-                      onChange={(v) => {
-                        setRoles({ ...roles, [m.person.handle]: v })
-                        toast({ title: 'Role updated', body: `${m.person.name} is now ${v === 'Admin' ? 'an' : 'a'} ${v.toLowerCase()}.` })
-                      }}
-                      options={(['Admin', 'Moderator', 'Member'] as const).map((r) => ({ value: r, label: r }))}
-                    />
-                  )}
-                </td>
-                <td className="hidden py-3.5 text-right tabular md:table-cell">{m.challenges}</td>
-                <td className="hidden py-3.5 text-right tabular sm:table-cell">{m.completion}%</td>
-                <td className="hidden px-6 py-3.5 text-right text-slate lg:table-cell">{new Date(m.joined).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</td>
-              </tr>
-            ))}
+                  </td>
+                  <td className="py-3.5">
+                    {m.role === 'Owner' || you ? (
+                      <Tag tone="ink">{m.role}</Tag>
+                    ) : (
+                      <Select
+                        look="compact"
+                        label={`Role for ${m.person.name}`}
+                        value={m.role}
+                        onChange={(v) => void changeRole(m, v)}
+                        options={(['Admin', 'Moderator', 'Member'] as const).map((r) => ({ value: r, label: r }))}
+                      />
+                    )}
+                  </td>
+                  <td className="hidden py-3.5 text-right tabular md:table-cell">{m.challenges}</td>
+                  <td className="hidden py-3.5 text-right tabular sm:table-cell">{m.completion === null ? 'None yet' : `${m.completion}%`}</td>
+                  <td className="hidden px-6 py-3.5 text-right text-slate lg:table-cell">{new Date(m.joined).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</td>
+                </tr>
+              )
+            })}
           </tbody>
         </table>
         <p className="border-t border-line px-6 py-3 text-sm text-slate">
-          Showing {list.length} of {o.members.toLocaleString('en-US')} members
+          Showing {list.length} of {src.data.length.toLocaleString('en-US')} members
         </p>
       </div>
     </div>
@@ -399,38 +414,61 @@ function Members({ o, onInvite }: { o: OrgInfo; onInvite: () => void }) {
 
 /* --------------------------------------------------------- Announcements */
 
-function Announcements({ o }: { o: OrgInfo }) {
-  const [items, setItems] = useState(() => seedAnnouncements.filter((a) => o.challenges.includes(a.challengeId)))
+interface Announcement {
+  id: string
+  challengeId: string | null
+  body: string
+  at: string
+  pinned: boolean
+  reach: number
+}
+
+const EVERYONE = 'all'
+
+function Announcements({ o, list: challenges }: { o: ApiOrg; list: Challenge[] }) {
+  const src = useApiData<Announcement[]>(`/orgs/${encodeURIComponent(o.slug)}/announcements`)
   const [body, setBody] = useState('')
   const [pin, setPin] = useState(false)
+  const [busy, setBusy] = useState(false)
   const toast = useToast()
-  const [target, setTarget] = useState(o.challenges[0])
+  const [target, setTarget] = useState(challenges.find((c) => c.status !== 'ended')?.id ?? EVERYONE)
   const list = useRef<HTMLUListElement>(null)
 
-  function post() {
-    if (!body.trim()) return
-    setItems((v) => [{ id: `an${v.length + 1}`, challengeId: target, body: body.trim(), at: new Date().toISOString(), pinned: pin, reach: 0 }, ...v])
-    setBody('')
-    setPin(false)
-    toast({ title: 'Announcement posted', body: 'Everyone in the challenge has been notified.' })
-    requestAnimationFrame(() => {
-      const first = list.current?.firstElementChild
-      if (first && prefersMotion()) gsap.from(first, { y: -10, autoAlpha: 0, duration: 0.4, ease: 'power2.out' })
-    })
+  async function post() {
+    if (!body.trim() || busy) return
+    setBusy(true)
+    const challengeId = target === EVERYONE ? undefined : target
+    try {
+      const r = await api<{ id: string; reach: number }>(`/orgs/${encodeURIComponent(o.slug)}/announcements`, { method: 'POST', body: { body: body.trim(), challengeId, pinned: pin } })
+      src.setData((v) => [{ id: r.id, challengeId: challengeId ?? null, body: body.trim(), at: new Date().toISOString(), pinned: pin, reach: r.reach }, ...(v ?? [])])
+      setBody('')
+      setPin(false)
+      toast({ title: 'Announcement posted', body: `${r.reach} ${r.reach === 1 ? 'person has' : 'people have'} been notified.` })
+      requestAnimationFrame(() => {
+        const first = list.current?.firstElementChild
+        if (first && prefersMotion()) gsap.from(first, { y: -10, autoAlpha: 0, duration: 0.4, ease: 'power2.out' })
+      })
+    } catch (err) {
+      toast({ tone: 'error', title: 'Announcement not posted', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+    } finally {
+      setBusy(false)
+    }
   }
+
+  const title = (id: string | null) => (id ? (challenges.find((c) => c.id === id)?.title ?? 'A challenge') : `Everyone in ${o.name}`)
 
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_1.2fr]">
       <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7 lg:self-start">
         <h2 className="text-xl font-bold">New announcement</h2>
-        <p className="mt-1 text-sm text-slate">Posts to the challenge chat and notifies every participant.</p>
+        <p className="mt-1 text-sm text-slate">Notifies everyone in the challenge you pick, or every member.</p>
         <div className="mt-5 space-y-4">
-          <Field label="Challenge">
+          <Field label="Send to">
             <Select
-              label="Challenge"
+              label="Send to"
               value={target}
               onChange={setTarget}
-              options={o.challenges.map((id) => ({ value: id, label: getChallenge(id)?.title ?? id }))}
+              options={[{ value: EVERYONE, label: `Everyone in ${o.name}` }, ...challenges.filter((c) => c.status !== 'ended').map((c) => ({ value: c.id, label: c.title }))]}
             />
           </Field>
           <Field label="Message">
@@ -438,121 +476,71 @@ function Announcements({ o }: { o: OrgInfo }) {
           </Field>
           <div className="flex items-center justify-between gap-4">
             <span className="inline-flex items-center gap-2 text-[15px] font-semibold">
-              <Pin size={16} /> Pin to the top of chat
+              <Pin size={16} /> Pin it
             </span>
-            <Toggle checked={pin} onChange={setPin} label="Pin to the top of chat" />
+            <Toggle checked={pin} onChange={setPin} label="Pin it" />
           </div>
-          <Button className="w-full" onClick={post} disabled={!body.trim()}>
+          <Button className="w-full" onClick={() => void post()} disabled={!body.trim()} busy={busy}>
             <Megaphone size={17} /> Post announcement
           </Button>
         </div>
       </section>
-      <ul ref={list} className="space-y-3">
-        {items.map((a) => (
-          <li key={a.id} className="rounded-3xl bg-surface p-5 ring-1 ring-line/70">
-            <div className="flex flex-wrap items-center gap-2 text-sm text-slate">
-              <span className="font-semibold text-ink">{getChallenge(a.challengeId)?.title}</span>
-              {a.pinned && (
-                <Tag tone="gold">
-                  <Pin size={11} /> Pinned
-                </Tag>
-              )}
-              <span className="ml-auto">{new Date(a.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
-            </div>
-            <p className="mt-2 text-[15px]">{a.body}</p>
-            <p className="mt-3 text-sm text-slate">{a.reach ? `Seen by ${a.reach} participants` : 'Just posted'}</p>
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-
-/* ------------------------------------------------------------ Moderation */
-
-function Moderation({ reports, onResolve }: { reports: typeof seedReports; onResolve: (id: string) => void }) {
-  const [done, setDone] = useState<string[]>([])
-  const toast = useToast()
-
-  if (!reports.length) {
-    return (
-      <div className="rounded-3xl bg-surface px-6 py-16 text-center ring-1 ring-line/70">
-        <span className="mx-auto grid size-12 place-items-center rounded-full bg-calm-soft text-calm">
-          <Check size={22} strokeWidth={3} />
-        </span>
-        <h2 className="mt-4 text-2xl font-bold">The queue is clear</h2>
-        <p className="mt-1 text-slate">New reports and risk flags will show up here.</p>
-      </div>
-    )
-  }
-
-  const act = (id: string, label: string) => {
-    toast({ title: label })
-    setDone((d) => [...d, `${label}`])
-    onResolve(id)
-  }
-
-  return (
-    <div>
-      {done.length > 0 && (
-        <p role="status" className="mb-4 text-sm text-slate">
-          {done[done.length - 1]}
-        </p>
-      )}
-      <ul className="space-y-3">
-        {reports.map((r) => (
-          <li key={r.id} className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-6">
-            <div className="flex flex-wrap items-start gap-4">
-              <span className={cx('grid size-10 shrink-0 place-items-center rounded-xl', r.kind === 'account' ? 'bg-gold-soft text-gold-ink' : 'bg-miss-soft text-miss')}>
-                {r.kind === 'account' ? <AlertTriangle size={18} /> : <Megaphone size={18} />}
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">{r.reason}</span>
-                  <Tag>{r.source}</Tag>
-                </div>
-                <p className="mt-1 text-[15px]">
-                  <span className="font-semibold">@{r.subject.handle}</span>: {r.detail}
-                </p>
-                <p className="mt-1 text-sm text-slate">{new Date(r.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</p>
+      {!src.data ? (
+        src.error ? <RetryPanel onRetry={src.refresh} /> : <PanelSkeleton rows={3} />
+      ) : src.data.length === 0 ? (
+        <p className="rounded-3xl bg-surface p-6 text-center text-slate ring-1 ring-line/70">Announcements you post show up here.</p>
+      ) : (
+        <ul ref={list} className="space-y-3">
+          {src.data.map((a) => (
+            <li key={a.id} className="rounded-3xl bg-surface p-5 ring-1 ring-line/70">
+              <div className="flex flex-wrap items-center gap-2 text-sm text-slate">
+                <span className="font-semibold text-ink">{title(a.challengeId)}</span>
+                {a.pinned && (
+                  <Tag tone="gold">
+                    <Pin size={11} /> Pinned
+                  </Tag>
+                )}
+                <span className="ml-auto">{new Date(a.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
               </div>
-            </div>
-            <div className="mt-4 flex flex-wrap gap-2 sm:pl-14">
-              {r.kind === 'message' ? (
-                <Button size="sm" variant="ink" onClick={() => act(r.id, `Message from @${r.subject.handle} removed.`)}>
-                  Remove message
-                </Button>
-              ) : (
-                <Button size="sm" variant="ink" onClick={() => act(r.id, `@${r.subject.handle} sent to the Stake-Sync safety team for review.`)}>
-                  Escalate to Stake-Sync
-                </Button>
-              )}
-              <Button size="sm" variant="secondary" onClick={() => act(r.id, `Report on @${r.subject.handle} dismissed.`)}>
-                Dismiss
-              </Button>
-            </div>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-4 text-sm text-slate">Moderators can remove messages and escalate accounts. Only Stake-Sync can restrict an account’s funds, and only through a dispute.</p>
+              <p className="mt-2 text-[15px]">{a.body}</p>
+              <p className="mt-3 text-sm text-slate">Sent to {a.reach} {a.reach === 1 ? 'person' : 'people'}</p>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }
 
 /* ---------------------------------------------------------------- Sheets */
 
-function InviteSheet({ o, onClose }: { o: OrgInfo; onClose: () => void }) {
-  const link = `${window.location.origin}/join/${o.inviteCode}`
-  const code = o.inviteCode
+function InviteSheet({ o, onClose }: { o: ApiOrg; onClose: () => void }) {
+  const code = o.inviteCode ?? ''
+  const link = `${window.location.origin}/join/${code}`
   const [copied, setCopied] = useState<'link' | 'code' | null>(null)
   const [emails, setEmails] = useState('')
   const [sent, setSent] = useState(0)
+  const [busy, setBusy] = useState(false)
   const toast = useToast()
   const valid = emails.split(/[\s,]+/).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
 
   const copy = (what: 'link' | 'code', text: string) => {
     void navigator.clipboard?.writeText(text)
     setCopied(what)
+  }
+
+  async function send() {
+    setBusy(true)
+    try {
+      const r = await api<{ invited: number }>(`/orgs/${encodeURIComponent(o.slug)}/invitations`, { method: 'POST', body: { emails: valid } })
+      setSent(r.invited)
+      toast({ title: `${r.invited} ${r.invited === 1 ? 'invite' : 'invites'} sent` })
+      setEmails('')
+    } catch (err) {
+      toast({ tone: 'error', title: 'Invites not sent', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -577,20 +565,12 @@ function InviteSheet({ o, onClose }: { o: OrgInfo; onClose: () => void }) {
         <Field label="Or invite by email" hint="Separate addresses with commas or new lines">
           <textarea rows={3} value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="ada@example.com, tunde@example.com" className={cx(inputClass, 'resize-y')} />
         </Field>
-        <Button
-          className="mt-4 w-full"
-          disabled={!valid.length}
-          onClick={() => {
-            setSent(valid.length)
-            toast({ title: `${valid.length} ${valid.length === 1 ? 'invite' : 'invites'} sent` })
-            setEmails('')
-          }}
-        >
+        <Button className="mt-4 w-full" disabled={!valid.length} busy={busy} onClick={() => void send()}>
           Send {valid.length || ''} {valid.length === 1 ? 'invite' : 'invites'}
         </Button>
         {sent > 0 && (
-          <p role="status" className="mt-3 text-sm text-calm">
-            {sent} {sent === 1 ? 'invite' : 'invites'} sent.
+          <p role="status" className="mt-3 inline-flex items-center gap-1.5 text-sm text-calm">
+            <Check size={15} strokeWidth={3} /> {sent} {sent === 1 ? 'invite' : 'invites'} sent.
           </p>
         )}
       </div>
@@ -598,31 +578,34 @@ function InviteSheet({ o, onClose }: { o: OrgInfo; onClose: () => void }) {
   )
 }
 
-function ExportSheet({ o, onClose }: { o: OrgInfo; onClose: () => void }) {
+function ExportSheet({ o, list, onClose }: { o: ApiOrg; list: Challenge[]; onClose: () => void }) {
   const toast = useToast()
-  const [target, setTarget] = useState(o.challenges[0])
-  const [fields, setFields] = useState({ progress: true, strikes: true, rewards: true, emails: false })
+  const { session } = useAuth()
+  const [target, setTarget] = useState(list[0]?.id ?? '')
+  const [busy, setBusy] = useState(false)
 
-  function download() {
-    const c = getChallenge(target)!
-    const header = ['name', 'username', ...(fields.emails ? ['email'] : []), ...(fields.progress ? ['completion_pct'] : []), ...(fields.strikes ? ['strikes_used'] : []), ...(fields.rewards ? ['reward_usdc'] : [])]
-    const rows = orgMembers.map((m, i) => [
-      m.person.name,
-      m.person.handle,
-      ...(fields.emails ? [`${m.person.handle}@example.com`] : []),
-      ...(fields.progress ? [String(m.completion)] : []),
-      ...(fields.strikes ? [String(i % 3)] : []),
-      ...(fields.rewards ? [m.completion === 100 ? (c.sponsorPool / 400).toFixed(2) : '0.00'] : []),
-    ])
-    const csv = [header, ...rows].map((r) => r.map((v) => `"${v.replace(/"/g, '""')}"`).join(',')).join('\n')
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${c.id}-results.csv`
-    a.click()
-    URL.revokeObjectURL(url)
-    toast({ title: 'Results downloaded', body: `${c.id}-results.csv` })
-    onClose()
+  async function download() {
+    setBusy(true)
+    try {
+      const base = import.meta.env.VITE_API_URL?.replace(/\/$/, '')
+      const res = await fetch(`${base}/orgs/${encodeURIComponent(o.slug)}/challenges/${encodeURIComponent(target)}/export`, {
+        headers: session?.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : {},
+      })
+      if (!res.ok) throw new Error(String(res.status))
+      const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? `${target}-results.csv`
+      const url = URL.createObjectURL(await res.blob())
+      const a = document.createElement('a')
+      a.href = url
+      a.download = name
+      a.click()
+      URL.revokeObjectURL(url)
+      toast({ title: 'Results downloaded', body: name })
+      onClose()
+    } catch {
+      toast({ tone: 'error', title: 'Couldn’t download the results', body: 'Please try again.', inbox: false })
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -630,48 +613,23 @@ function ExportSheet({ o, onClose }: { o: OrgInfo; onClose: () => void }) {
       title="Export results"
       onClose={onClose}
       footer={
-        <Button className="w-full" onClick={download}>
+        <Button className="w-full" onClick={() => void download()} disabled={!target} busy={busy}>
           <Download size={17} /> Download CSV
         </Button>
       }
     >
       <div className="space-y-5">
         <Field label="Challenge">
-          <Select
-            label="Challenge"
-            value={target}
-            onChange={setTarget}
-            options={o.challenges.map((id) => ({ value: id, label: getChallenge(id)?.title ?? id }))}
-          />
+          <Select label="Challenge" value={target} onChange={setTarget} options={list.map((c) => ({ value: c.id, label: c.title }))} />
         </Field>
-        <fieldset>
-          <legend className="text-sm font-semibold">Include</legend>
-          <ul className="mt-2 divide-y divide-line rounded-2xl bg-ground px-4">
-            {(
-              [
-                ['progress', 'Verified progress', 'Completion percentage per person'],
-                ['strikes', 'Strikes used', 'How many free strikes each person used'],
-                ['rewards', 'Rewards', 'USDC paid out from the sponsor pool'],
-                ['emails', 'Email addresses', 'Only for members who allowed it'],
-              ] as const
-            ).map(([k, t, s]) => (
-              <li key={k} className="flex items-center justify-between gap-4 py-3">
-                <span>
-                  <span className="block font-semibold">{t}</span>
-                  <span className="text-sm text-slate">{s}</span>
-                </span>
-                <Toggle checked={fields[k]} onChange={(v) => setFields({ ...fields, [k]: v })} label={t} />
-              </li>
-            ))}
-          </ul>
-        </fieldset>
+        <p className="text-[15px] text-slate">One row per participant: rank, verified and missed days, progress, stake, penalty and payout.</p>
       </div>
     </Sheet>
   )
 }
 
 /** Switch between organizations you manage. */
-function OrgSwitcher({ current, managed }: { current: OrgInfo; managed: OrgInfo[] }) {
+function OrgSwitcher({ current, managed }: { current: ApiOrg; managed: ApiOrg[] }) {
   const navigate = useNavigate()
   if (managed.length < 2) return <h1 className="text-2xl font-bold sm:text-4xl">{current.name}</h1>
   return (
@@ -686,7 +644,7 @@ function OrgSwitcher({ current, managed }: { current: OrgInfo; managed: OrgInfo[
 }
 
 /** A brand-new organization: one clear next step instead of empty charts. */
-function FirstChallenge({ o }: { o: OrgInfo }) {
+function FirstChallenge({ o }: { o: ApiOrg }) {
   return (
     <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
       <div className="rounded-3xl bg-surface p-8 ring-1 ring-line/70">
@@ -704,31 +662,5 @@ function FirstChallenge({ o }: { o: OrgInfo }) {
         <div className="mt-5 font-display text-3xl font-bold tracking-wider">{o.inviteCode}</div>
       </div>
     </div>
-  )
-}
-
-function NudgeSheet({ count, onClose }: { count: number; onClose: () => void }) {
-  const toast = useToast()
-  const [body, setBody] = useState('You’re close to running out of strikes. Two more verified days and you’re back on track. You’ve got this, and office hours are Friday at 5 pm if you’re stuck.')
-  return (
-    <Sheet
-      title={`Message ${count} participants`}
-      onClose={onClose}
-      footer={
-        <Button
-          className="w-full"
-          disabled={body.trim().length < 10}
-          onClick={() => {
-            toast({ title: `Message sent to ${count} participants`, body: 'They’ll get it as a notification and in their inbox.' })
-            onClose()
-          }}
-        >
-          Send message
-        </Button>
-      }
-    >
-      <p className="text-[15px] text-slate">Sent privately to everyone who has used two or more strikes. Encouragement works better than warnings.</p>
-      <textarea rows={5} value={body} onChange={(e) => setBody(e.target.value)} className={cx(inputClass, 'mt-4 resize-y')} aria-label="Message" />
-    </Sheet>
   )
 }

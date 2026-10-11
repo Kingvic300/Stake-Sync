@@ -14,15 +14,22 @@ export function JoinCodeForm({ autoFocus, onDone }: { autoFocus?: boolean; onDon
   const [error, setError] = useFieldError()
   const navigate = useNavigate()
 
-  function submit(e: FormEvent) {
+  const [busy, setBusy] = useState(false)
+
+  async function submit(e: FormEvent) {
     e.preventDefault()
-    const to = inviteTarget(code)
-    if (!to) {
-      setError('That code doesn’t match an open challenge or organization. Check it with whoever invited you.')
-      return
+    if (busy) return
+    setBusy(true)
+    try {
+      const to = await inviteTarget(code)
+      if (!to) return setError('That code doesn’t match an open challenge or organization. Check it with whoever invited you.')
+      onDone?.()
+      navigate(to)
+    } catch {
+      setError('Couldn’t check that code right now. Please try again.')
+    } finally {
+      setBusy(false)
     }
-    onDone?.()
-    navigate(to)
   }
 
   return (
@@ -57,7 +64,7 @@ export function JoinCodeForm({ autoFocus, onDone }: { autoFocus?: boolean; onDon
           </button>
         )}
       </div>
-      <Button type="submit" className="mt-5 w-full" disabled={code.trim().length < 3}>
+      <Button type="submit" className="mt-5 w-full" disabled={code.trim().length < 3} busy={busy}>
         Continue
       </Button>
     </form>

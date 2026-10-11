@@ -1,16 +1,19 @@
 import { Check, Lock, Users } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useAuth } from '../../auth/context'
 import { Strikes } from '../../components/DayGrid'
 import { Avatar, Button, Providers, Tag } from '../../components/ui'
-import { challengeByInvite, getChallenge, orgByInvite, people } from '../../data/mock'
+import { PanelSkeleton } from '../../components/Skeleton'
+import type { Challenge } from '../../data/types'
+import { api, ApiError } from '../../lib/api'
+import { resolveInvite, type InviteInfo } from '../../lib/invite'
+import { useApiData } from '../../lib/useApiData'
 import { shortDate, usd } from '../../lib/format'
 import { gsap, motionOK, useGSAP } from '../../lib/gsap'
 import { rememberNext } from '../../lib/next'
 import { stakeLabel } from '../../lib/styles'
-import { canManage, useMyOrgs } from '../../lib/useMyOrgs'
-import { useLedger } from '../../state/ledger-context'
+import { canManage, refreshMyOrgs, type ApiOrg } from '../../lib/useMyOrgs'
 import { useToast } from '../../toast/context'
 
 function useEntrance() {
@@ -41,6 +44,34 @@ function NotFound({ kind }: { kind: 'challenge' | 'organization' }) {
   )
 }
 
+/** Resolves the code in the URL; `undefined` while checking, null if it doesn't match. */
+function useInvite(code: string) {
+  const [info, setInfo] = useState<{ code: string; value: InviteInfo | null } | null>(null)
+  const toast = useToast()
+  useEffect(() => {
+    let alive = true
+    resolveInvite(code)
+      .then((v) => alive && setInfo({ code, value: v }))
+      .catch((e) => {
+        if (!alive) return
+        if (e instanceof ApiError && e.status === 404) return setInfo({ code, value: null })
+        toast({ tone: 'error', title: 'Couldn’t open this invite', body: e instanceof ApiError ? e.message : 'Please try again.', inbox: false })
+      })
+    return () => {
+      alive = false
+    }
+  }, [code, toast])
+  return info?.code === code ? info.value : undefined
+}
+
+function Loading() {
+  return (
+    <div className="mx-auto max-w-xl px-4 py-12 sm:py-20">
+      <PanelSkeleton rows={5} />
+    </div>
+  )
+}
+
 /** Shown to logged-out visitors: create an account or log in, then come straight back. */
 function AuthChoice({ next, verb }: { next: string; verb: string }) {
   const navigate = useNavigate()
@@ -62,14 +93,22 @@ function AuthChoice({ next, verb }: { next: string; verb: string }) {
 
 export function ChallengeInvite() {
   const { code = '' } = useParams()
-  const c = challengeByInvite(code)
+  const info = useInvite(code)
+  const id = info?.kind === 'challenge' ? info.id : null
+  const src = useApiData<Challenge & { joined?: boolean }>(id ? `/challenges/${encodeURIComponent(id)}?code=${encodeURIComponent(code)}` : null)
+  if (info === null || (info && info.kind !== 'challenge') || src.status === 404) return <NotFound kind="challenge" />
+  if (!src.data) return <Loading />
+  return <ChallengeInviteCard c={src.data} code={code.toUpperCase()} />
+}
+
+function ChallengeInviteCard({ c, code }: { c: Challenge & { joined?: boolean }; code: string }) {
   const { session } = useAuth()
-  const { joined } = useLedger()
   const root = useEntrance()
 
-  if (!c || c.status === 'ended') return <NotFound kind="challenge" />
+  if (c.status === 'ended') return <NotFound kind="challenge" />
   const inviter = c.org ? { ...c.creator, name: c.org.name } : c.creator
-  const isIn = joined.includes(c.id)
+  const isIn = Boolean(c.joined)
+  const open = `/c/${c.id}?code=${encodeURIComponent(code)}`
   const spots = c.limit ? c.limit - c.participants : null
 
   return (
@@ -123,13 +162,13 @@ export function ChallengeInvite() {
 
         <div className="mt-6">
           {!session ? (
-            <AuthChoice next={`/c/${c.id}?join=1`} verb="join" />
+            <AuthChoice next={`${open}&join=1`} verb="join" />
           ) : isIn ? (
-            <Button to={`/c/${c.id}`} size="lg" className="w-full">
+            <Button to={open} size="lg" className="w-full">
               <Check size={18} strokeWidth={3} /> You’re in. Open the challenge
             </Button>
           ) : (
-            <Button to={`/c/${c.id}?join=1`} size="lg" className="w-full">
+            <Button to={`${open}&join=1`} size="lg" className="w-full">
               Review the rules and join
             </Button>
           )}
@@ -142,15 +181,35 @@ export function ChallengeInvite() {
 
 export function OrgInvite() {
   const { code = '' } = useParams()
-  const o = orgByInvite(code)
-  const { session, joinOrg } = useAuth()
-  const mine = useMyOrgs()
+  const info = useInvite(code)
+  const slug = info?.kind === 'org' ? info.slug : null
+  const src = useApiData<ApiOrg>(slug ? `/orgs/${encodeURIComponent(slug)}` : null)
+  if (info === null || (info && info.kind !== 'org') || src.status === 404) return <NotFound kind="organization" />
+  if (!src.data) return <Loading />
+  return <OrgInviteCard o={src.data} code={code.toUpperCase()} onJoined={(o) => src.setData(() => o)} />
+}
+
+function OrgInviteCard({ o, code, onJoined }: { o: ApiOrg; code: string; onJoined: (o: ApiOrg) => void }) {
+  const { session } = useAuth()
   const [justJoined, setJustJoined] = useState(false)
+  const [joining, setJoining] = useState(false)
   const toast = useToast()
   const root = useEntrance()
+  const role = o.role
 
-  if (!o) return <NotFound kind="organization" />
-  const membership = mine.find((m) => m.slug === o.slug)
+  async function join() {
+    setJoining(true)
+    try {
+      onJoined(await api<ApiOrg>('/orgs/join', { method: 'POST', body: { code } }))
+      void refreshMyOrgs()
+      toast({ title: `Welcome to ${o.name}` })
+      setJustJoined(true)
+    } catch (err) {
+      toast({ tone: 'error', title: 'Couldn’t join', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+    } finally {
+      setJoining(false)
+    }
+  }
 
   return (
     <div ref={root} className="mx-auto max-w-xl px-4 py-12 sm:py-20">
@@ -162,28 +221,17 @@ export function OrgInvite() {
         <h1 className="mt-1 text-4xl font-bold sm:text-5xl">{o.name}</h1>
         <p className="mx-auto mt-3 max-w-md text-lg text-slate">{o.about}</p>
         <p className="mt-4 inline-flex items-center gap-2 text-[15px] text-slate">
-          <span className="flex -space-x-2">
-            {[people.hailey, people.tobi, people.amara].map((p) => (
-              <span key={p.handle} className="rounded-full ring-2 ring-ground">
-                <Avatar person={p} size={26} />
-              </span>
-            ))}
-          </span>
-          {o.members.toLocaleString('en-US')} members
+          <Users size={16} /> {o.members.toLocaleString('en-US')} {o.members === 1 ? 'member' : 'members'}
         </p>
 
-        {o.challenges.length > 0 && (
+        {(o.featured ?? []).some((c) => c.status !== 'ended') && (
           <ul className="mt-8 space-y-2 text-left">
-            {o.challenges
-              .map((id) => getChallenge(id))
-              .filter((c) => c && c.status !== 'ended')
+            {(o.featured ?? [])
+              .filter((c) => c.status !== 'ended')
               .map((c) => (
-                <li key={c!.id} className="flex items-center justify-between gap-4 rounded-2xl bg-surface px-5 py-4 ring-1 ring-line/70">
-                  <span>
-                    <span className="block font-semibold">{c!.title}</span>
-                    <span className="text-sm text-slate">{c!.summary}</span>
-                  </span>
-                  <span className="shrink-0 font-display font-semibold tabular">{stakeLabel(c!)}</span>
+                <li key={c.id} className="flex items-center justify-between gap-4 rounded-2xl bg-surface px-5 py-4 ring-1 ring-line/70">
+                  <span className="font-semibold">{c.title}</span>
+                  <span className="shrink-0 text-sm text-slate">Starts {shortDate(c.startsAt)}</span>
                 </li>
               ))}
           </ul>
@@ -191,26 +239,18 @@ export function OrgInvite() {
 
         <div className="mt-8 text-left">
           {!session ? (
-            <AuthChoice next={`/join/${o.inviteCode}`} verb="join" />
-          ) : membership ? (
+            <AuthChoice next={`/join/${code}`} verb="join" />
+          ) : role ? (
             <div className="space-y-3">
               <p className="flex items-center justify-center gap-2 rounded-2xl bg-calm-soft px-4 py-3 font-semibold text-calm">
-                <Check size={18} strokeWidth={3} /> {justJoined ? `Welcome to ${o.name}` : `You’re a ${membership.role.toLowerCase()} of ${o.name}`}
+                <Check size={18} strokeWidth={3} /> {justJoined ? `Welcome to ${o.name}` : `You’re a ${role.toLowerCase()} of ${o.name}`}
               </p>
-              <Button to={canManage(membership.role) ? `/org/${o.slug}` : '/explore'} size="lg" className="w-full">
-                {canManage(membership.role) ? 'Open organization dashboard' : 'See its challenges'}
+              <Button to={canManage(role) ? `/org/${o.slug}` : '/explore'} size="lg" className="w-full">
+                {canManage(role) ? 'Open organization dashboard' : 'See its challenges'}
               </Button>
             </div>
           ) : (
-            <Button
-              size="lg"
-              className="w-full"
-              onClick={() => {
-                joinOrg(o.slug)
-                toast({ title: `Welcome to ${o.name}` })
-                setJustJoined(true)
-              }}
-            >
+            <Button size="lg" className="w-full" busy={joining} onClick={() => void join()}>
               Join {o.name}
             </Button>
           )}

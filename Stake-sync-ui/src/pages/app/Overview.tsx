@@ -6,7 +6,6 @@ import { Strikes } from '../../components/DayGrid'
 import { AddMoneySheet } from '../../components/AddMoneySheet'
 import { JoinCodeSheet } from '../../components/JoinCode'
 import { Button, Panel, ProviderMark } from '../../components/ui'
-import { challenges, feed, profile } from '../../data/mock'
 import type { Challenge, Notice, Participation } from '../../data/types'
 import { useMine, type MineItem } from '../../data/useMine'
 import { RetryPanel } from '../../components/RetryPanel'
@@ -14,11 +13,10 @@ import { AppPageSkeleton } from '../../components/Skeleton'
 import { useApiData } from '../../lib/useApiData'
 import { useInbox } from '../../notifications/context'
 import { cx, usd, usdShort } from '../../lib/format'
-import { gsap, prefersMotion, useMotion } from '../../lib/gsap'
+import { gsap, useMotion } from '../../lib/gsap'
 import { stakeLabel, tileClass } from '../../lib/styles'
 import { useCountdown } from '../../lib/useCountdown'
 import { useLedger } from '../../state/ledger-context'
-import { useToast } from '../../toast/context'
 
 const DAYS = ['Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu']
 
@@ -211,33 +209,13 @@ function TodayRow({ p, c }: { p: Participation; c: Challenge }) {
 function Balance() {
   const ledger = useLedger()
   const card = useRef<HTMLDivElement>(null)
-  const toast = useToast()
-  const [claimed, setClaimed] = useState<number | null>(null)
   const [adding, setAdding] = useState(false)
 
   const navigate = useNavigate()
 
   function claim() {
     // Each claim is a transaction the person's wallet signs; the wallet page lists them.
-    if (ledger.live) return navigate('/wallet#claims')
-    if (!navigator.onLine) return toast({ tone: 'error', title: 'Couldn’t claim right now', body: 'You’re offline. Your money is safe in escrow; try again when you’re back online.' })
-    if (ledger.claimable <= 0) return toast({ tone: 'info', title: 'Nothing to claim yet', body: 'Rewards become claimable when a challenge settles.' })
-    const before = ledger.available
-    const amount = ledger.claim()
-    toast({ title: 'Money claimed', body: `${usd(amount, { cents: true })} is now in your available balance.` })
-    setClaimed(amount)
-    if (!prefersMotion()) return
-    const el = card.current?.querySelector<HTMLElement>('[data-available]')
-    const n = { v: before }
-    gsap.to(n, {
-      v: before + amount,
-      duration: 0.9,
-      ease: 'power2.out',
-      onUpdate: () => {
-        if (el) el.textContent = usd(n.v, { cents: true })
-      },
-    })
-    gsap.fromTo(card.current!.querySelector('[data-claim-flash]'), { autoAlpha: 1, scale: 0.6 }, { autoAlpha: 0, scale: 1.4, duration: 0.8, ease: 'power2.out' })
+    navigate('/wallet#claims')
   }
 
   return (
@@ -270,7 +248,7 @@ function Balance() {
             </Button>
           ) : (
             <Button variant="secondary" className="ring-0" to="/wallet">
-              {claimed ? 'Claimed' : 'Nothing to claim'}
+              Nothing to claim
             </Button>
           )}
           <Button variant="ghost" className="text-white ring-1 ring-white/20 hover:bg-white/10" onClick={() => setAdding(true)}>
@@ -278,11 +256,6 @@ function Balance() {
           </Button>
         </div>
         {adding && <AddMoneySheet onClose={() => setAdding(false)} />}
-        {claimed !== null && (
-          <p role="status" className="mt-3 text-sm text-white/70">
-            {usd(claimed, { cents: true })} moved to your available balance.
-          </p>
-        )}
       </div>
     </div>
   )
@@ -295,7 +268,6 @@ function Stats({ active }: { active: number }) {
   const ledger = useLedger()
   const me = useApiData<{ score: number; entered: number; completed: number; completionRate: number | null }>(
     session?.username ? `/users/${encodeURIComponent(session.username)}` : null,
-    () => ({ score: profile.score, entered: profile.entered, completed: profile.completed, completionRate: (profile.completed / profile.entered) * 100 }),
   ).data
   const score = me?.score ?? 0
   const rate = me?.completionRate ?? 0
@@ -385,12 +357,6 @@ function ThisWeek({ items }: { items: MineItem[] }) {
 
 /* --------------------------------------------------------------- Activity */
 
-const activity = [
-  { id: 'a1', icon: Check, tone: 'bg-cobalt-soft text-cobalt-deep', text: 'Day 18 verified in 30 Days of Code', at: '8h' },
-  { id: 'a2', icon: Clock, tone: 'bg-gold-soft text-gold-ink', text: 'Devnet deployment is still being checked', at: '9h' },
-  { id: 'a3', icon: TrendingUp, tone: 'bg-calm-soft text-calm', text: 'You moved up 4 places in 30 Days of Code', at: '1d' },
-  { id: 'a4', icon: Scale, tone: 'bg-gold-soft text-gold-ink', text: 'A moderator asked for evidence on your dispute', at: '1d' },
-]
 
 const KIND_ICON: Partial<Record<Notice['kind'], { icon: typeof Check; tone: string }>> = {
   verified: { icon: Check, tone: 'bg-cobalt-soft text-cobalt-deep' },
@@ -406,12 +372,9 @@ function ago(iso: string) {
 }
 
 function Activity() {
-  const { live } = useAuth()
   const inbox = useInbox()
-  // With the API, the latest notifications are the activity; the demo keeps its sample list.
-  const list = live
-    ? inbox.items.slice(0, 4).map((n) => ({ id: n.id, ...(KIND_ICON[n.kind] ?? { icon: Clock, tone: 'bg-tile text-slate' }), text: n.title, at: ago(n.at) }))
-    : activity
+  // The latest notifications are the activity.
+  const list = inbox.items.slice(0, 4).map((n) => ({ id: n.id, ...(KIND_ICON[n.kind] ?? { icon: Clock, tone: 'bg-tile text-slate' }), text: n.title, at: ago(n.at) }))
   return (
     <Panel>
       <h2 className="text-2xl font-bold">Activity</h2>
@@ -427,14 +390,6 @@ function Activity() {
           </li>
         ))}
       </ul>
-      <div className={cx('mt-6 border-t border-line pt-4', live && 'hidden')}>
-        <h3 className="font-sans text-sm font-semibold text-slate">From your challenges</h3>
-        <ul className="mt-2 space-y-1.5 text-[15px]">
-          {feed.slice(0, 3).map((f) => (
-            <li key={f.id}>{f.text}</li>
-          ))}
-        </ul>
-      </div>
     </Panel>
   )
 }
@@ -443,7 +398,7 @@ function Activity() {
 
 function Recommended() {
   const picks =
-    useApiData<Challenge[], { items: Challenge[] }>('/challenges?status=open&sort=trending&limit=3', () => challenges.filter((c) => c.status === 'open').slice(0, 3), (r) => r.items).data ?? []
+    useApiData<Challenge[], { items: Challenge[] }>('/challenges?status=open&sort=trending&limit=3', (r) => r.items).data ?? []
   if (!picks.length) return null
   return (
     <section className="mt-10">

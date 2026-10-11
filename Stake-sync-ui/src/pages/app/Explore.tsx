@@ -6,7 +6,7 @@ import { Sheet } from '../../components/Sheet'
 import { RetryPanel } from '../../components/RetryPanel'
 import { ChallengeRowsSkeleton } from '../../components/Skeleton'
 import { Button, ProviderMark } from '../../components/ui'
-import { categories, challenges } from '../../data/mock'
+import { categories } from '../../data/categories'
 import type { Category, Challenge, Difficulty, Privacy, Provider } from '../../data/types'
 import { cx } from '../../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
@@ -71,7 +71,7 @@ export function Explore() {
   const list = useRef<HTMLDivElement>(null)
 
   // Open and running challenges; filtering and sorting happen here so they respond instantly.
-  const source = useApiData('/challenges?limit=50', () => challenges, (r: { items: Challenge[] }) => r.items)
+  const source = useApiData('/challenges?limit=50', (r: { items: Challenge[] }) => r.items)
   const visible = useMemo(() => (source.data ?? []).filter((c) => c.status !== 'ended'), [source.data])
   const filtering = q !== '' || cat !== null || activeCount(filters) > 0
   const results = useMemo(() => {
@@ -232,7 +232,7 @@ export function Explore() {
         </>
       )}
 
-      {sheet === 'filters' && <FilterSheet value={filters} onApply={setFilters} onClose={() => setSheet(null)} />}
+      {sheet === 'filters' && <FilterSheet all={source.data ?? []} value={filters} onApply={setFilters} onClose={() => setSheet(null)} />}
       {sheet === 'code' && <JoinCodeSheet onClose={() => setSheet(null)} />}
     </div>
   )
@@ -282,10 +282,10 @@ function Group<T extends string>({ legend, options, value, onChange }: { legend:
   )
 }
 
-function FilterSheet({ value, onApply, onClose }: { value: Filters; onApply: (f: Filters) => void; onClose: () => void }) {
+function FilterSheet({ all, value, onApply, onClose }: { all: Challenge[]; value: Filters; onApply: (f: Filters) => void; onClose: () => void }) {
   const [f, setF] = useState(value)
   const toggle = <T,>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v])
-  const count = challenges.filter((c) => c.status !== 'ended' && matches(c, '', null, f)).length
+  const count = all.filter((c) => c.status !== 'ended' && matches(c, '', null, f)).length
 
   return (
     <Sheet

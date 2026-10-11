@@ -189,3 +189,42 @@ export interface Achievement {
   earned: string
   detail: string
 }
+
+export type OrgRole = 'Owner' | 'Admin' | 'Moderator' | 'Member'
+
+export interface OrgInfo {
+  slug: string
+  name: string
+  person: Person
+  about: string
+  members: number
+  inviteCode: string
+  /** Your role, or null if you're not a member yet */
+  role: OrgRole | null
+  challenges: string[]
+  sponsored: number
+  stats: { active: number; onTrack: number; atRisk: number; out: number; dailyCompletion: number[] }
+}
+
+
+export interface PersonRank {
+  person: Person
+  score: number
+  completed: number
+  rate: number
+  streak: number
+  top: Challenge['category']
+  org?: string
+  change: number
+}
+
+export interface OrgRank {
+  name: string
+  slug: string
+  person: Person
+  active: number
+  rate: number
+  challenges: number
+  sponsored: number
+  change: number
+}

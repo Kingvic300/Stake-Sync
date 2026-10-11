@@ -3,8 +3,9 @@ import { useRef, type RefObject } from 'react'
 import { DayGrid, Strikes } from '../../components/DayGrid'
 import { CtaBand, Faq, PageIntro, SectionHead } from '../../components/marketing'
 import { Button, ProviderMark, ProofChip } from '../../components/ui'
-import { getChallenge } from '../../data/mock'
-import type { DayRecord } from '../../data/types'
+import type { Challenge, DayRecord } from '../../data/types'
+import { useApiData } from '../../lib/useApiData'
+import { stakeLabel } from '../../lib/styles'
 import { cx, usd } from '../../lib/format'
 import { gsap, motionOK, useGSAP } from '../../lib/gsap'
 import { useReveal } from '../../lib/useReveal'
@@ -148,18 +149,28 @@ function LoopSection() {
 }
 
 function RulesSection() {
-  const c = getChallenge('30-days-of-code')!
-  const rules: [string, string][] = [
-    ['Requirement', c.requirement],
-    ['Duration', `${c.durationDays} days, starting Sep 21`],
-    ['Stake', `${usd(c.stake)} fixed`],
-    ['Sponsor reward', `${usd(c.sponsorPool)} pool`],
-    ['Reward split', c.distribution],
-    ['Strikes', `${c.freeStrikes} free, then ${c.penalties.join('%, ')}% of stake`],
-    ['Verification', 'GitHub, checked daily at 11:59 pm your time'],
-    ['Disputes', 'Open within 48 hours of a result'],
-    ['Eligibility', 'Verified user: GitHub account older than 90 days'],
-  ]
+  const c = useApiData<Challenge | undefined, { items: Challenge[] }>(
+    '/challenges?status=open&limit=1',
+    (r) => r.items[0],
+  ).data
+  const rules: [string, string][] = c
+    ? [
+        ['Requirement', c.requirement],
+        [
+          'Duration',
+          `${c.durationDays} days, starting ${new Date(c.startsAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`,
+        ],
+        ['Stake', stakeLabel(c)],
+        ...(c.sponsorPool > 0 ? [['Sponsor reward', `${usd(c.sponsorPool)} pool`] as [string, string]] : []),
+        ['Reward split', c.distribution],
+        [
+          'Strikes',
+          c.penalties.length ? `${c.freeStrikes} free, then ${c.penalties.join('%, ')}% of stake` : `${c.freeStrikes} free`,
+        ],
+        ['Verification', `${c.providers.join(' + ')}, checked daily`],
+        ['Disputes', 'Open within 48 hours of a result'],
+      ]
+    : []
   return (
     <section className="mx-auto grid max-w-[120rem] gap-12 px-4 py-20 sm:px-6 lg:px-12 2xl:px-16 lg:grid-cols-2 lg:items-center">
       <div>
@@ -178,28 +189,30 @@ function RulesSection() {
           ))}
         </ul>
       </div>
-      <div className="rounded-3xl bg-surface p-6 shadow-(--shadow-lift) ring-1 ring-line/70 sm:p-8">
-        <div className="flex items-center justify-between">
-          <h3 className="text-2xl font-bold">{c.title}</h3>
-          <span className="inline-flex items-center gap-1.5 text-sm text-slate">
-            <Lock size={14} /> Rules locked
-          </span>
+      {c && (
+        <div className="rounded-3xl bg-surface p-6 shadow-(--shadow-lift) ring-1 ring-line/70 sm:p-8">
+          <div className="flex items-center justify-between">
+            <h3 className="text-2xl font-bold">{c.title}</h3>
+            <span className="inline-flex items-center gap-1.5 text-sm text-slate">
+              <Lock size={14} /> Rules locked
+            </span>
+          </div>
+          <dl data-reveal-group className="mt-5 divide-y divide-line">
+            {rules.map(([k, v]) => (
+              <div key={k} className="grid grid-cols-[8.5rem_1fr] gap-4 py-3 text-[15px]">
+                <dt className="text-slate">{k}</dt>
+                <dd className="font-medium">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <label className="mt-5 flex items-center gap-3 rounded-2xl bg-ground p-4 text-[15px] font-semibold">
+            <span className="grid size-5 place-items-center rounded-md bg-cobalt text-white">
+              <Check size={14} strokeWidth={3} />
+            </span>
+            I’ve read and accept these rules
+          </label>
         </div>
-        <dl data-reveal-group className="mt-5 divide-y divide-line">
-          {rules.map(([k, v]) => (
-            <div key={k} className="grid grid-cols-[8.5rem_1fr] gap-4 py-3 text-[15px]">
-              <dt className="text-slate">{k}</dt>
-              <dd className="font-medium">{v}</dd>
-            </div>
-          ))}
-        </dl>
-        <label className="mt-5 flex items-center gap-3 rounded-2xl bg-ground p-4 text-[15px] font-semibold">
-          <span className="grid size-5 place-items-center rounded-md bg-cobalt text-white">
-            <Check size={14} strokeWidth={3} />
-          </span>
-          I’ve read and accept these rules
-        </label>
-      </div>
+      )}
     </section>
   )
 }

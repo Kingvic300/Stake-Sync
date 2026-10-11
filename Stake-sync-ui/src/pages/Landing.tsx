@@ -1,13 +1,15 @@
-import { CloudOff, RotateCcw, ShieldCheck } from 'lucide-react'
+import { CloudOff, ShieldCheck } from 'lucide-react'
 import { useRef, type RefObject } from 'react'
 import { Link } from 'react-router'
 import { ChallengeRow, ListHeader, SponsorTexture } from '../components/ChallengeItem'
-import { DayGrid, Strikes } from '../components/DayGrid'
+import { Strikes } from '../components/DayGrid'
 import { Avatar, Button, ProviderMark, ProofChip } from '../components/ui'
-import { achievements, challenges, people, profile } from '../data/mock'
-import type { DayRecord, Provider } from '../data/types'
+import type { Achievement, Challenge, OrgRank, PersonRank } from '../data/types'
+import { useApiData } from '../lib/useApiData'
+import { Bone } from '../components/Skeleton'
+import type { Provider } from '../data/types'
 import { cx, usd } from '../lib/format'
-import { buttonClass } from '../lib/styles'
+import { buttonClass, stakeLabel } from '../lib/styles'
 import { gsap, motionOK, useGSAP } from '../lib/gsap'
 import { color } from '../lib/tokens'
 
@@ -109,93 +111,21 @@ function useScrollStory(root: RefObject<HTMLDivElement | null>) {
 
 /* ------------------------------------------------------------------ Hero */
 
-const MISSED = [9, 21]
-const demoDays: DayRecord[] = Array.from({ length: 30 }, (_, i) => ({
-  day: i + 1,
-  state: MISSED.includes(i + 1) ? 'failed' : 'verified',
-}))
-
 function Hero() {
   const root = useRef<HTMLElement>(null)
-  const tl = useRef<gsap.core.Timeline | null>(null)
+  const challenge = useApiData<Challenge | null, { items: Challenge[] }>('/challenges?status=open&limit=1', (r) => r.items[0] ?? null).data
 
   useGSAP(
     () => {
-      const mm = gsap.matchMedia()
-      mm.add(motionOK, () => {
-        const step = 0.085
-        const counter = { d: 0, v: 0 }
-        const dayEl = root.current!.querySelector<HTMLElement>('[data-counter="day"]')!
-        const doneEl = root.current!.querySelector<HTMLElement>('[data-counter="done"]')!
-
-        const t = gsap.timeline({ delay: 0.35 })
-        t.from('[data-hero-line]', { yPercent: 40, autoAlpha: 0, duration: 0.7, stagger: 0.08, ease: 'power3.out' }, 0)
-          .from('[data-demo]', { y: 24, autoAlpha: 0, duration: 0.7, ease: 'power3.out' }, 0.15)
-          .set('[data-result]', { autoAlpha: 0 }, 0)
-          .addLabel('days', 0.75)
-          .fromTo(
-            '.day-tile',
-            { backgroundColor: color.tile, scale: 0.7 },
-            {
-              // GSAP can't blend oklch(), so tween between hex and hand back to the stylesheet after
-              backgroundColor: (_: number, el: HTMLElement) => (el.dataset.state === 'failed' ? color.miss : color.cobalt),
-              scale: 1,
-              duration: 0.32,
-              ease: 'back.out(2.2)',
-              stagger: step,
-              clearProps: 'backgroundColor,transform',
-            },
-            'days',
-          )
-          .to(
-            counter,
-            {
-              d: 30,
-              v: 28,
-              duration: step * 30,
-              ease: 'none',
-              onUpdate() {
-                const d = Math.max(1, Math.round(counter.d))
-                dayEl.textContent = String(d)
-                doneEl.textContent = String(d - MISSED.filter((m) => m <= d).length)
-              },
-            },
-            'days',
-          )
-
-        // Each miss costs a heart, never money: strikes absorb the first three.
-        MISSED.forEach((day, i) => {
-          const at = `days+=${(day - 1) * step + 0.12}`
-          t.fromTo(
-            `[data-heart="${2 - i}"]`,
-            { color: color.miss, fill: color.miss },
-            { color: color.line, fill: 'rgba(0,0,0,0)', duration: 0.25 },
-            at,
-          )
-            .fromTo(
-              `[data-heart="${2 - i}"]`,
-              { scale: 1.35 },
-              { scale: 1, duration: 0.5, ease: 'elastic.out(1, 0.4)', immediateRender: false },
-              at,
-            )
-        })
-
-        const pay = { v: 0 }
-        const payEl = root.current!.querySelector<HTMLElement>('[data-payout]')!
-        t.fromTo('[data-result]', { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.55, ease: 'power3.out' })
-          .to(pay, { v: 25.94, duration: 0.9, ease: 'power2.out', onUpdate: () => {
-            payEl.textContent = usd(pay.v, { cents: true })
-          } }, '<0.1')
-        tl.current = t
-      })
+      gsap.from('[data-hero-line]', { yPercent: 40, autoAlpha: 0, duration: 0.7, stagger: 0.08, ease: 'power3.out' })
+      if (challenge) gsap.from('[data-live-card]', { y: 24, autoAlpha: 0, duration: 0.7, delay: 0.15, ease: 'power3.out' })
     },
-    { scope: root },
+    { scope: root, dependencies: [challenge?.id] },
   )
-
 
   return (
     <section ref={root} className="relative overflow-hidden">
-      <div className="mx-auto grid max-w-[120rem] items-center gap-12 px-4 pt-12 pb-16 sm:px-6 lg:px-12 2xl:px-16 md:pt-20 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:pb-24">
+      <div className={cx('mx-auto grid max-w-[120rem] items-center gap-12 px-4 pt-12 pb-16 sm:px-6 lg:px-12 2xl:px-16 md:pt-20 lg:gap-16 lg:pb-24', challenge && 'lg:grid-cols-[1.05fr_1fr]')}>
         <div>
           <h1 className="text-[clamp(2.75rem,7vw,5.25rem)] leading-[0.98] font-extrabold tracking-[-0.035em]">
             <span data-hero-line className="block">Commit to it.</span>
@@ -207,12 +137,8 @@ function Hero() {
             confirm your progress automatically. Finish, and your stake comes back with a share of the sponsor rewards.
           </p>
           <div className="mt-8 grid gap-3 sm:flex">
-            <Button to="/signup" size="lg">
-              Get started
-            </Button>
-            <Button to="/how-it-works" size="lg" variant="secondary">
-              See how it works
-            </Button>
+            <Button to="/signup" size="lg">Get started</Button>
+            <Button to="/how-it-works" size="lg" variant="secondary">See how it works</Button>
           </div>
           <p className="mt-6 flex items-center gap-2 text-sm text-slate">
             <ShieldCheck size={16} className="text-calm" />
@@ -220,74 +146,24 @@ function Hero() {
           </p>
         </div>
 
-        <figure data-demo className="relative">
-          <div className="rounded-[28px] bg-surface p-5 shadow-(--shadow-lift) ring-1 ring-line/70 sm:p-7">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2 text-sm text-slate">
-                  <ProviderMark provider="GitHub" size={14} />
-                  30 Days of Code
-                </div>
-                <div className="mt-1 font-display text-3xl font-bold tabular sm:text-4xl">
-                  Day <span data-counter="day">30</span>
-                  <span className="text-slate/60"> / 30</span>
-                </div>
-              </div>
-              <div className="text-right">
-                <div className="text-sm text-slate">Strikes left</div>
-                <Strikes total={3} used={2} size={22} className="mt-1.5" />
-              </div>
+        {challenge && (
+          <Link data-live-card to={`/c/${challenge.id}`} className="block rounded-[28px] bg-surface p-6 shadow-(--shadow-lift) ring-1 ring-line/70 transition-shadow hover:shadow-(--shadow-sheet) sm:p-8">
+            <div className="flex items-center gap-2 text-sm font-semibold text-cobalt"><span className="size-2 rounded-full bg-cobalt" />Open for joining</div>
+            <div className="mt-4 flex items-center gap-2 text-sm text-slate">
+              {challenge.providers.map((provider) => <ProviderMark key={provider} provider={provider} size={16} />)}
+              <span>{challenge.category}</span>
             </div>
-
-            <DayGrid days={demoDays} size="lg" className="mt-6" />
-            <p className="mt-3 text-sm text-slate">Needs 25 of 30 days. Three free strikes.</p>
-
-            <dl className="mt-5 grid grid-cols-3 gap-4 border-t border-line pt-5">
-              <div>
-                <dt className="text-sm text-slate">Verified</dt>
-                <dd className="font-display text-2xl font-semibold tabular">
-                  <span data-counter="done">28</span>
-                  <span className="text-base font-medium text-slate"> days</span>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm text-slate">Your stake</dt>
-                <dd className="font-display text-2xl font-semibold tabular">$20</dd>
-              </div>
-              <div>
-                <dt className="text-sm text-slate">Penalties</dt>
-                <dd className="font-display text-2xl font-semibold tabular">$0</dd>
-              </div>
+            <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{challenge.title}</h2>
+            <p className="mt-3 text-[16px] text-slate">{challenge.summary}</p>
+            <dl className="mt-7 grid grid-cols-2 gap-4 border-t border-line pt-5 sm:grid-cols-4">
+              <div><dt className="text-sm text-slate">Stake</dt><dd className="mt-1 font-display text-xl font-semibold tabular">{stakeLabel(challenge)}</dd></div>
+              <div><dt className="text-sm text-slate">Length</dt><dd className="mt-1 font-display text-xl font-semibold tabular">{challenge.durationDays} days</dd></div>
+              <div><dt className="text-sm text-slate">People</dt><dd className="mt-1 font-display text-xl font-semibold tabular">{challenge.participants.toLocaleString('en-US')}</dd></div>
+              <div><dt className="text-sm text-slate">Sponsor pool</dt><dd className="mt-1 font-display text-xl font-semibold text-gold-ink tabular">{usd(challenge.sponsorPool)}</dd></div>
             </dl>
-          </div>
-
-          <div
-            data-result
-            className="relative z-10 mx-4 -mt-5 flex items-center justify-between gap-4 rounded-2xl bg-ink px-5 py-4 text-white shadow-(--shadow-sheet) sm:mx-8"
-          >
-            <div>
-              <div className="text-sm text-white/65">Challenge complete. Ready to claim</div>
-              <div className="font-display text-2xl font-bold tabular">
-                <span data-payout>$25.94</span>
-                <span className="block text-sm font-medium text-white/60 sm:ml-2 sm:inline sm:text-base">
-                  $20 stake + $5.94 reward
-                </span>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => tl.current?.restart(true, false)}
-              aria-label="Replay the demo"
-              className="grid size-10 shrink-0 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 motion-reduce:hidden"
-            >
-              <RotateCcw size={18} />
-            </button>
-          </div>
-          <figcaption className="sr-only">
-            Example: 30 Days of Code. 28 of 30 days verified, two misses covered by free strikes, $20 stake returned with
-            a $5.94 reward.
-          </figcaption>
-        </figure>
+            <span className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-cobalt">See challenge rules <span aria-hidden>→</span></span>
+          </Link>
+        )}
       </div>
     </section>
   )
@@ -296,7 +172,8 @@ function Hero() {
 /* ------------------------------------------------------------- Open now */
 
 function OpenNow() {
-  const list = challenges.filter((c) => c.status !== 'ended' && c.privacy === 'public').slice(0, 5)
+  const list = useApiData<Challenge[], { items: Challenge[] }>('/challenges?status=open&limit=5', (r) => r.items).data
+  if (list && !list.length) return null
   return (
     <section className="mx-auto max-w-[120rem] px-4 pt-4 pb-20 sm:px-6 lg:px-12 2xl:px-16">
       <div className="flex items-end justify-between gap-6">
@@ -313,9 +190,13 @@ function OpenNow() {
       <div className="mt-8">
         <ListHeader />
         <ul data-reveal="rows" className="divide-y divide-line">
-          {list.map((c) => (
-            <ChallengeRow key={c.id} c={c} />
-          ))}
+          {list
+            ? list.map((c) => <ChallengeRow key={c.id} c={c} />)
+            : Array.from({ length: 3 }, (_, i) => (
+                <li key={i} className="py-5">
+                  <Bone className="h-6 w-2/3" />
+                </li>
+              ))}
         </ul>
       </div>
       <Link to="/explore" className={buttonClass('secondary', 'md', 'mt-6 w-full sm:hidden')}>
@@ -328,10 +209,10 @@ function OpenNow() {
 /* ----------------------------------------------------------- Money path */
 
 const moneySteps = [
-  { title: 'You stake $20', body: 'USDC moves from your wallet into this challenge’s escrow when you join.', amount: '$20', tone: 'ink' },
-  { title: 'It’s locked, not ours', body: 'The escrow program holds it. Admins can’t withdraw it and the rules can’t change.', amount: '$20', tone: 'line' },
-  { title: 'Your days get verified', body: 'GitHub confirms each day. Misses use your free strikes before any penalty.', amount: '$20', tone: 'cobalt' },
-  { title: 'Settle and claim', body: 'Your stake comes back with your share of the $5,000 sponsor pool.', amount: '$25.94', tone: 'gold' },
+  { title: 'Choose your stake', body: 'USDC moves from your wallet into the challenge escrow when you join.', amount: 'Stake', tone: 'ink' },
+  { title: 'Funds stay locked', body: 'The escrow program holds them. Admins can’t withdraw them or change the rules.', amount: 'Locked', tone: 'line' },
+  { title: 'Progress is checked', body: 'Your chosen provider confirms progress against the challenge rules.', amount: 'Verified', tone: 'cobalt' },
+  { title: 'Settle and claim', body: 'Finish under the challenge rules and receive the stake and rewards due to you.', amount: 'Claim', tone: 'gold' },
 ] as const
 
 function MoneyPath() {
@@ -341,7 +222,7 @@ function MoneyPath() {
         <div className="max-w-2xl">
           <h2 className="text-3xl font-bold sm:text-4xl">You always know where your money is</h2>
           <p className="mt-3 text-lg text-slate">
-            Here’s the full path of a $20 stake in 30 Days of Code, from the moment you join to the moment you claim.
+            Here’s the path your stake follows, from joining a challenge through settlement.
           </p>
           <Link to="/how-it-works" className="mt-4 inline-block font-semibold text-cobalt hover:underline">
             Read how Stake-Sync works
@@ -522,6 +403,7 @@ function Verification() {
 /* -------------------------------------------------------- Organizations */
 
 function Organizations() {
+  const top = useApiData<OrgRank[]>('/leaderboards/orgs').data?.[0]
   return (
     <section className="mx-auto max-w-[120rem] px-4 py-20 sm:px-6 lg:px-12 2xl:px-16">
       <div className="relative overflow-hidden rounded-[32px] bg-ink px-6 py-10 text-white sm:px-10 sm:py-14">
@@ -558,51 +440,44 @@ function Organizations() {
             </div>
           </div>
 
-          <div className="rounded-3xl bg-white/[0.06] p-6 ring-1 ring-white/10">
-            <div className="flex items-center gap-3">
-              <Avatar person={people.superteam} size={40} />
-              <div>
-                <div className="font-semibold">Superteam Nigeria</div>
-                <div className="text-sm text-white/60">30-Day Solana Builder Challenge</div>
-              </div>
-            </div>
-            <dl className="mt-6 grid grid-cols-3 gap-3">
-              {(
-                [
-                  ['Builders', 488, 'int'],
-                  ['Commitment', 10, 'usd'],
-                  ['Sponsored', 10000, 'usd'],
-                ] as const
-              ).map(([k, v, f]) => (
-                <div key={k}>
-                  <dt className="text-sm text-white/55">{k}</dt>
-                  <dd className="font-display text-xl font-semibold tabular sm:text-2xl">
-                    <span data-count={v} data-format={f}>
-                      {f === 'usd' ? usd(v) : v}
-                    </span>
-                  </dd>
+          {top && (
+            <div className="rounded-3xl bg-white/[0.06] p-6 ring-1 ring-white/10">
+              <div className="flex items-center gap-3">
+                <Avatar person={top.person} size={40} />
+                <div>
+                  <div className="font-semibold">{top.name}</div>
+                  <div className="text-sm text-white/60">Top organization this month</div>
                 </div>
-              ))}
-            </dl>
-            <div className="mt-6">
-              <div className="flex justify-between text-sm text-white/60">
-                <span>On track today</span>
-                <span className="tabular">412 of 488</span>
               </div>
-              <div data-org-bar className="mt-2 flex h-2.5 overflow-hidden rounded-full bg-white/10">
-                <span className="bg-cobalt" style={{ width: '84.4%' }} />
-                <span className="bg-gold" style={{ width: '12.5%' }} />
-              </div>
-              <div className="mt-2 flex gap-4 text-xs text-white/55">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="size-2 rounded-full bg-cobalt" /> On track
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="size-2 rounded-full bg-gold" /> At risk
-                </span>
+              <dl className="mt-6 grid grid-cols-3 gap-3">
+                {(
+                  [
+                    ['Active', top.active, 'int'],
+                    ['Challenges', top.challenges, 'int'],
+                    ['Sponsored', top.sponsored, 'usd'],
+                  ] as const
+                ).map(([k, v, f]) => (
+                  <div key={k}>
+                    <dt className="text-sm text-white/55">{k}</dt>
+                    <dd className="font-display text-xl font-semibold tabular sm:text-2xl">
+                      <span data-count={v} data-format={f}>
+                        {f === 'usd' ? usd(v) : v}
+                      </span>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="mt-6">
+                <div className="flex justify-between text-sm text-white/60">
+                  <span>Completion rate</span>
+                  <span className="tabular">{Math.round(top.rate)}%</span>
+                </div>
+                <div data-org-bar className="mt-2 flex h-2.5 overflow-hidden rounded-full bg-white/10">
+                  <span className="bg-cobalt" style={{ width: `${Math.min(100, top.rate)}%` }} />
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </section>
@@ -612,7 +487,8 @@ function Organizations() {
 /* ----------------------------------------------------------- Reputation */
 
 function Reputation() {
-  const rate = ((profile.completed / profile.entered) * 100).toFixed(1)
+  const top = useApiData<PersonRank[]>('/leaderboards/people').data?.[0]
+  const achievements = useApiData<Achievement[], { achievements?: Achievement[] }>(top ? `/users/${encodeURIComponent(top.person.handle)}` : null, (r) => r.achievements ?? []).data ?? []
   return (
     <section className="mx-auto grid max-w-[120rem] gap-10 px-4 pb-20 sm:px-6 lg:px-12 2xl:px-16 lg:grid-cols-[1fr_1.1fr] lg:items-center">
       <div>
@@ -623,37 +499,41 @@ function Reputation() {
         </p>
       </div>
 
-      <div className="rounded-3xl bg-surface p-6 ring-1 ring-line/70 sm:p-8">
-        <div className="flex flex-wrap items-center gap-4">
-          <Avatar person={profile.person} size={56} />
-          <div className="min-w-0 flex-1">
-            <div className="text-lg font-semibold">{profile.person.name}</div>
-            <div className="text-sm text-slate">
-              {profile.completed} of {profile.entered} challenges completed, {rate}%
-            </div>
-          </div>
-          <div className="flex w-full items-baseline justify-between border-t border-line pt-4 sm:block sm:w-auto sm:border-0 sm:pt-0 sm:text-right">
-            <div className="order-2 font-display text-4xl font-bold text-cobalt tabular">
-              <span data-count={profile.score}>{profile.score}</span>
-            </div>
-            <div className="text-sm text-slate">Commitment score</div>
-          </div>
-        </div>
-        <ul data-reveal="achievements" className="mt-6 divide-y divide-line border-t border-line">
-          {achievements.slice(0, 3).map((a) => (
-            <li key={a.id} className="flex items-center gap-3 py-3.5">
-              <span className="grid size-9 place-items-center rounded-xl bg-ground">
-                <ProviderMark provider={a.provider} size={16} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="font-semibold">{a.title}</div>
-                <div className="truncate text-sm text-slate">{a.detail}</div>
+      {top && (
+        <div className="rounded-3xl bg-surface p-6 ring-1 ring-line/70 sm:p-8">
+          <div className="flex flex-wrap items-center gap-4">
+            <Avatar person={top.person} size={56} />
+            <div className="min-w-0 flex-1">
+              <div className="text-lg font-semibold">{top.person.name}</div>
+              <div className="text-sm text-slate">
+                {top.completed} challenges completed, {top.rate.toFixed(1)}%
               </div>
-              <span className="text-sm text-slate">{a.earned}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+            </div>
+            <div className="flex w-full items-baseline justify-between border-t border-line pt-4 sm:block sm:w-auto sm:border-0 sm:pt-0 sm:text-right">
+              <div className="order-2 font-display text-4xl font-bold text-cobalt tabular">
+                <span data-count={top.score}>{top.score}</span>
+              </div>
+              <div className="text-sm text-slate">Commitment score</div>
+            </div>
+          </div>
+          {achievements.length > 0 && (
+            <ul data-reveal="achievements" className="mt-6 divide-y divide-line border-t border-line">
+              {achievements.slice(0, 3).map((a) => (
+                <li key={a.id} className="flex items-center gap-3 py-3.5">
+                  <span className="grid size-9 place-items-center rounded-xl bg-ground">
+                    <ProviderMark provider={a.provider} size={16} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold">{a.title}</div>
+                    <div className="truncate text-sm text-slate">{a.detail}</div>
+                  </div>
+                  <span className="text-sm text-slate">{a.earned}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </section>
   )
 }
