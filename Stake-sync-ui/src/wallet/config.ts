@@ -1,14 +1,17 @@
 import { clusterApiUrl, PublicKey, type Cluster } from '@solana/web3.js'
+import { network } from '../lib/network'
 
-export const cluster = (import.meta.env.VITE_SOLANA_CLUSTER || 'mainnet-beta') as Cluster
-export const endpoint: string = import.meta.env.VITE_SOLANA_RPC || clusterApiUrl(cluster)
+export const cluster: Cluster = network.cluster
+export const endpoint: string = network.rpc || clusterApiUrl(cluster)
 
 // Circle's official USDC mints
 const USDC: Partial<Record<Cluster, string>> = {
   'mainnet-beta': 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
   devnet: '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU',
 }
-export const usdcMint = new PublicKey(import.meta.env.VITE_USDC_MINT || USDC[cluster] || USDC.devnet!)
+// VITE_USDC_MINT only overrides the network the single-network env vars point at.
+const override = import.meta.env.VITE_SOLANA_CLUSTER === cluster ? import.meta.env.VITE_USDC_MINT : ''
+export const usdcMint = new PublicKey(override || USDC[cluster] || USDC.devnet!)
 
 export function shortAddress(a: string) {
   return `${a.slice(0, 4)}…${a.slice(-4)}`

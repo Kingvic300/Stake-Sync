@@ -9,7 +9,7 @@ import { AppPageSkeleton, PanelSkeleton } from '../../components/Skeleton'
 import { Tabs } from '../../components/Tabs'
 import { Avatar, Button, Field, Tag, Toggle } from '../../components/ui'
 import type { Challenge, OrgRole, Person } from '../../data/types'
-import { api, ApiError } from '../../lib/api'
+import { api, ApiError, BASE } from '../../lib/api'
 import { canManage, useMyOrgs, type ApiOrg } from '../../lib/useMyOrgs'
 import { useApiData } from '../../lib/useApiData'
 import { cx, usd } from '../../lib/format'
@@ -588,8 +588,7 @@ function ExportSheet({ o, list, onClose }: { o: ApiOrg; list: Challenge[]; onClo
   async function download() {
     setBusy(true)
     try {
-      const base = import.meta.env.VITE_API_URL?.replace(/\/$/, '')
-      const res = await fetch(`${base}/orgs/${encodeURIComponent(o.slug)}/challenges/${encodeURIComponent(target)}/export`, {
+      const res = await fetch(`${BASE}/orgs/${encodeURIComponent(o.slug)}/challenges/${encodeURIComponent(target)}/export`, {
         headers: session?.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : {},
       })
       if (!res.ok) throw new Error(String(res.status))

@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api, apiEnabled, bindSession } from '../lib/api'
+import { network } from '../lib/network'
 import { reportError } from '../lib/report'
 import { AuthContext, type ApiUser, type AuthResult, type ProfileChanges, type Session, type WalletPath } from './context'
 
 // The session holds the API tokens plus a copy of the profile so screens render at once.
-const KEY = 'stakesync.session'
+// One session per network: each network has its own API and accounts.
+const KEY = `stakesync.session.${network.id}`
+const LEGACY = 'stakesync.session'
 
 function load(): Session | null {
   try {
-    const raw = localStorage.getItem(KEY) ?? sessionStorage.getItem(KEY)
+    // Sessions saved before networks existed belong to the devnet API.
+    const legacy = network.id === 'devnet' ? (localStorage.getItem(LEGACY) ?? sessionStorage.getItem(LEGACY)) : null
+    const raw = localStorage.getItem(KEY) ?? sessionStorage.getItem(KEY) ?? legacy
     const s = raw ? (JSON.parse(raw) as Session) : null
     // Sessions without tokens are from the old offline demo; they can't call the API.
     return s?.accessToken ? s : null
@@ -21,6 +26,8 @@ function save(s: Session | null) {
   try {
     localStorage.removeItem(KEY)
     sessionStorage.removeItem(KEY)
+    localStorage.removeItem(LEGACY)
+    sessionStorage.removeItem(LEGACY)
     // "Keep me logged in" unticked: forget the session when the tab closes.
     if (s) (s.remember === false ? sessionStorage : localStorage).setItem(KEY, JSON.stringify(s))
   } catch {

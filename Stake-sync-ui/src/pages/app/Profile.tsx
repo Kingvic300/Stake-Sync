@@ -9,7 +9,7 @@ import { Tabs } from '../../components/Tabs'
 import { Sheet } from '../../components/Sheet'
 import { Avatar, Button, ProviderMark, Tag, Toggle } from '../../components/ui'
 import { useMine, type PastItem } from '../../data/useMine'
-import { api, ApiError } from '../../lib/api'
+import { api, ApiError, BASE } from '../../lib/api'
 import { useApiData } from '../../lib/useApiData'
 import { RetryPanel } from '../../components/RetryPanel'
 import { ProfilePageSkeleton } from '../../components/Skeleton'
@@ -254,7 +254,7 @@ function Achievements({ list }: { list: Achievement[] }) {
           <button
             type="button"
             onClick={() => {
-              void navigator.clipboard?.writeText(`https://stakesync.app/a/${a.id}`)
+              void navigator.clipboard?.writeText(`${window.location.origin}/a/${a.id}`)
               setCopied(a.id)
             }}
             className="mt-5 inline-flex items-center gap-1.5 self-start text-sm font-semibold text-slate hover:text-ink"
@@ -422,7 +422,7 @@ function AccountSection() {
     setExporting(true)
     try {
       const token = session?.accessToken
-      const res = await fetch(`${import.meta.env.VITE_API_URL?.replace(/\/$/, '')}/me/export`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+      const res = await fetch(`${BASE}/me/export`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as { message?: string } | null
         throw new ApiError(body?.message ?? 'Couldn’t prepare your data. Please try again.', 'export_failed', res.status)

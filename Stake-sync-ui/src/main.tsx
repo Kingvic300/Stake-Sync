@@ -88,6 +88,20 @@ const router = createBrowserRouter([
   { path: '*', element: <PublicLayout />, errorElement: <RouteError />, children: [{ path: '*', element: <NotFound /> }] },
 ])
 
+// After a deploy, an open tab may ask for page files that no longer exist. Reload once to get the new ones.
+window.addEventListener('vite:preloadError', (e) => {
+  try {
+    if (sessionStorage.getItem('stakesync.reloaded')) return
+    sessionStorage.setItem('stakesync.reloaded', '1')
+  } catch {
+    return
+  }
+  e.preventDefault()
+  window.location.reload()
+})
+// A page that loaded fine clears the flag, so the next deploy can reload again.
+window.addEventListener('load', () => window.setTimeout(() => sessionStorage.removeItem('stakesync.reloaded'), 10_000))
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AuthProvider>

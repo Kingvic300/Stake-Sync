@@ -341,7 +341,7 @@ const terms: LegalSection[] = [
     title: 'Contact',
     body: (
       <p>
-        Questions about these Terms: <a href="mailto:legal@stakesync.app">legal@stakesync.app</a>.
+        Questions about these Terms: <a href="mailto:stakesync2@gmail.com">stakesync2@gmail.com</a>.
       </p>
     ),
   },
@@ -488,7 +488,7 @@ const privacy: LegalSection[] = [
         </ul>
         <p>
           You can disconnect a provider at any time in your profile. To exercise these rights, email{' '}
-          <a href="mailto:privacy@stakesync.app">privacy@stakesync.app</a>.
+          <a href="mailto:stakesync2@gmail.com">stakesync2@gmail.com</a>.
         </p>
       </>
     ),
@@ -538,7 +538,7 @@ const privacy: LegalSection[] = [
     title: 'Contact',
     body: (
       <p>
-        Privacy questions or requests: <a href="mailto:privacy@stakesync.app">privacy@stakesync.app</a>.
+        Privacy questions or requests: <a href="mailto:stakesync2@gmail.com">stakesync2@gmail.com</a>.
       </p>
     ),
   },

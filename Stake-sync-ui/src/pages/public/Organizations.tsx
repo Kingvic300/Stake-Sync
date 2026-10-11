@@ -48,7 +48,7 @@ export function Organizations() {
         <Button to="/signup" size="lg">
           Set up your organization
         </Button>
-        <Button href="mailto:partners@stakesync.app" size="lg" variant="secondary">
+        <Button href="mailto:stakesync2@gmail.com" size="lg" variant="secondary">
           Talk to us
         </Button>
       </PageIntro>
@@ -181,7 +181,7 @@ export function Organizations() {
                 </ul>
                 <Button
                   to={p.name === 'Community' ? '/signup' : undefined}
-                  href={p.name === 'Community' ? undefined : 'mailto:partners@stakesync.app'}
+                  href={p.name === 'Community' ? undefined : 'mailto:stakesync2@gmail.com'}
                   variant={p.featured ? 'gold' : 'secondary'}
                   className="mt-8 w-full"
                 >

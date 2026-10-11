@@ -1,6 +1,7 @@
-// Talks to the Stake-Sync API at VITE_API_URL.
+// Talks to the Stake-Sync API of the selected network (see ./network).
+import { network } from './network'
 
-const BASE = import.meta.env.VITE_API_URL?.replace(/\/$/, '')
+export const BASE = network.api
 export const apiEnabled = Boolean(BASE)
 
 export class ApiError extends Error {

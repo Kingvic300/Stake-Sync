@@ -126,8 +126,8 @@ export function RouteError() {
       </div>
       <p className="mt-8 text-sm text-slate">
         Still stuck? Email{' '}
-        <a href="mailto:help@stakesync.app" className="font-semibold text-cobalt hover:underline">
-          help@stakesync.app
+        <a href="mailto:stakesync2@gmail.com" className="font-semibold text-cobalt hover:underline">
+          stakesync2@gmail.com
         </a>
       </p>
     </Frame>

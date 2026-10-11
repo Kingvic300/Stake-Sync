@@ -106,8 +106,8 @@ export function LegalPage({
           ))}
           <div className="border-t border-line pt-8 text-[15px] text-slate">
             Questions about this document? Email{' '}
-            <a href="mailto:legal@stakesync.app" className="font-semibold text-cobalt hover:underline">
-              legal@stakesync.app
+            <a href="mailto:stakesync2@gmail.com" className="font-semibold text-cobalt hover:underline">
+              stakesync2@gmail.com
             </a>
             . See also our{' '}
             <Link to={other.to} className="font-semibold text-cobalt hover:underline">

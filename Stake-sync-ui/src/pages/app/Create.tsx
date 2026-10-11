@@ -824,7 +824,7 @@ function Published({ d, root, created }: { d: Draft; root: RefObject<HTMLDivElem
   const code = created ? (created.inviteCode ?? '') : (d.title.replace(/[^a-z]/gi, '').slice(0, 4) || 'JOIN').toUpperCase() + '-' + String(d.duration).padStart(2, '0')
   const link = created
     ? `${window.location.origin}/${d.privacy === 'public' ? `c/${created.id}` : `i/${created.inviteCode}`}`
-    : `https://stakesync.app/c/${d.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'new-challenge'}`
+    : `${window.location.origin}/c/${d.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'new-challenge'}`
 
   useGSAP(
     () => {

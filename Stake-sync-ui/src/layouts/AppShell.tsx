@@ -4,6 +4,7 @@ import { Logo } from '../components/Logo'
 import { ScrollToTop } from '../components/ScrollToTop'
 import { cx, usd, usdShort } from '../lib/format'
 import { useLedger } from '../state/ledger-context'
+import { NetworkSwitcher } from '../components/NetworkSwitcher'
 import { AccountMenu } from './AccountMenu'
 import { NotificationsMenu } from './NotificationsMenu'
 
@@ -46,6 +47,7 @@ export function AppShell() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
+            <NetworkSwitcher />
             <Link
               to="/wallet"
               aria-label={`Balance ${usd(available, { cents: true })} USDC. Open wallet`}
