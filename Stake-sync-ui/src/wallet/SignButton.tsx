@@ -61,7 +61,7 @@ function useRun(onSign: SignButtonProps['onSign']) {
 }
 
 function AdapterSign({ label, busyLabel, disabled, className, onSign, primary }: SignButtonProps & { primary?: string }) {
-  const { publicKey, signTransaction, connecting } = useWallet()
+  const { publicKey, signTransaction, connecting, wallet } = useWallet()
   const { openModal } = useWalletUi()
   const { busy, run } = useRun(onSign)
   const cls = cx('w-full', className)
@@ -80,7 +80,7 @@ function AdapterSign({ label, busyLabel, disabled, className, onSign, primary }:
     )
   }
   return (
-    <Button className={cls} disabled={disabled || !signTransaction} busy={busy} onClick={() => signTransaction && void run(adapterSigner(signTransaction))}>
+    <Button className={cls} disabled={disabled || !signTransaction} busy={busy} onClick={() => signTransaction && void run(adapterSigner(signTransaction, wallet?.adapter, publicKey.toBase58()))}>
       {busy ? (busyLabel ?? 'Waiting for your wallet') : label}
     </Button>
   )

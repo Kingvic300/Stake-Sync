@@ -1,17 +1,38 @@
 import { Connection, Transaction } from '@solana/web3.js'
-import { api } from '../lib/api'
-import { endpoint } from './config'
+import { api, ApiError } from '../lib/api'
+import { cluster, endpoint } from './config'
 
 const fromBase64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
 
 /** Signs a serialized transaction with the person's wallet and returns the signed bytes. */
 export type SignBytes = (transaction: Uint8Array) => Promise<Uint8Array>
 
-/** For wallet-adapter wallets (Phantom, Solflare, Backpack). */
-export const adapterSigner =
-  (signTransaction: (tx: Transaction) => Promise<Transaction>): SignBytes =>
-  async (bytes) =>
-    (await signTransaction(Transaction.from(bytes))).serialize()
+type StandardSign = {
+  signTransaction: (...inputs: { account: unknown; chain: string; transaction: Uint8Array }[]) => Promise<{ signedTransaction: Uint8Array }[]>
+}
+type StandardWallet = { name?: string; accounts: { address: string; chains?: readonly string[] }[]; features: Record<string, unknown> }
+
+/**
+ * For wallet-adapter wallets (Phantom, Solflare, Backpack, MetaMask). Wallet Standard wallets are
+ * told which network the transaction is for; the adapter's own signTransaction doesn't pass it, so
+ * wallets like MetaMask would simulate a devnet transaction on mainnet and reject it.
+ */
+export function adapterSigner(signTransaction: (tx: Transaction) => Promise<Transaction>, adapter?: unknown, address?: string): SignBytes {
+  const std = (adapter as { wallet?: StandardWallet } | undefined)?.wallet
+  const feature = std?.features['solana:signTransaction'] as StandardSign | undefined
+  const account = std?.accounts.find((a) => a.address === address)
+  if (feature && account) {
+    const chain = cluster === 'mainnet-beta' ? 'solana:mainnet' : `solana:${cluster}`
+    return async (bytes) => {
+      if (account.chains?.length && !account.chains.includes(chain)) {
+        const net = chain === 'solana:mainnet' ? 'Solana Mainnet' : `Solana ${cluster[0].toUpperCase()}${cluster.slice(1)}`
+        throw new ApiError(`${std?.name ?? 'Your wallet'} isn’t set up for ${net}. Turn on test networks in its settings (in MetaMask: Settings, Advanced, Show test networks), switch to ${net}, then try again.`, 'wallet_network', 0)
+      }
+      return (await feature.signTransaction({ account, chain, transaction: bytes }))[0].signedTransaction
+    }
+  }
+  return async (bytes) => (await signTransaction(Transaction.from(bytes))).serialize()
+}
 
 /**
  * Sends USDC from the person's wallet to another wallet. The API prepares the transaction (the

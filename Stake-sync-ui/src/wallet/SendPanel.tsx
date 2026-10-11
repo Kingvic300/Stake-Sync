@@ -20,7 +20,7 @@ export default function SendPanel(props: { amount: number; amountOk: boolean; on
 }
 
 function SendBody({ amount, amountOk, onSent }: { amount: number; amountOk: boolean; onSent: (to: string) => void }) {
-  const { publicKey, signTransaction, connecting } = useWallet()
+  const { publicKey, signTransaction, connecting, wallet } = useWallet()
   const { openModal } = useWalletUi()
   const primary = useAuth().session?.wallets?.[0]
 
@@ -43,5 +43,5 @@ function SendBody({ amount, amountOk, onSent }: { amount: number; amountOk: bool
     </p>
   ) : undefined
 
-  return <SendForm amount={amount} amountOk={amountOk} sign={signTransaction ? adapterSigner(signTransaction) : null} blocked={blocked} onSent={onSent} />
+  return <SendForm amount={amount} amountOk={amountOk} sign={signTransaction && publicKey ? adapterSigner(signTransaction, wallet?.adapter, publicKey.toBase58()) : null} blocked={blocked} onSent={onSent} />
 }
