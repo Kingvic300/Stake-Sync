@@ -1,11 +1,13 @@
 import { createContext, useContext } from 'react'
 
 /**
- * The person's money as the app shows it, from GET /payments/wallet
- * (their own wallet's USDC plus what's in escrow).
+ * The person's money as the app shows it. With the API, the balances come from GET /payments/wallet
+ * (their own wallet's USDC plus what's in escrow); in the demo they're placeholders.
  */
 export interface Ledger {
-  /** False until the first read lands, so screens show a skeleton instead of a wrong number */
+  /** True when the numbers come from the API */
+  live: boolean
+  /** False until the first API read lands, so screens show a skeleton instead of a wrong number */
   ready: boolean
   /** Re-reads the balances, e.g. after money arrives or leaves */
   refresh: () => void
@@ -14,8 +16,11 @@ export interface Ledger {
   claimable: number
   forfeited: number
   lifetimeRewards: number
+  joined: string[]
   add: (usdc: number) => void
+  stake: (challengeId: string, usdc: number) => void
   fund: (usdc: number) => void
+  claim: () => number
 }
 
 export const LedgerContext = createContext<Ledger | null>(null)

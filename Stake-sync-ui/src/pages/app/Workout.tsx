@@ -4,10 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Bone } from '../../components/Skeleton'
 import { Button } from '../../components/ui'
-import type { Challenge } from '../../data/types'
-import { api, ApiError } from '../../lib/api'
-import { useApiData } from '../../lib/useApiData'
-import { AppPageSkeleton } from '../../components/Skeleton'
+import { getChallenge } from '../../data/mock'
 import type { Exercise } from '../../data/types'
 import { cx } from '../../lib/format'
 import { gsap, prefersMotion } from '../../lib/gsap'
@@ -30,12 +27,7 @@ const clock = () => performance.now()
 
 export function Workout() {
   const { id = '' } = useParams()
-  const src = useApiData<Challenge>(`/challenges/${encodeURIComponent(id)}`)
-  if (!src.data && !src.error) return <AppPageSkeleton />
-  return <WorkoutBody c={src.data} />
-}
-
-function WorkoutBody({ c }: { c: Challenge | null }) {
+  const c = getChallenge(id)
   const navigate = useNavigate()
   const [exercise, setExercise] = useState<Exercise>(c?.exercise ?? 'pushups')
   const [stage, setStage] = useState<Stage>('intro')
@@ -53,10 +45,6 @@ function WorkoutBody({ c }: { c: Challenge | null }) {
   const stream = useRef<MediaStream | null>(null)
   const raf = useRef(0)
   const state = useRef<CounterState>(initialCounter)
-  // Joint angles sampled about 10 times a second; the server checks they look like real reps.
-  const angles = useRef<number[]>([])
-  const lastSample = useRef(0)
-  const startedIso = useRef('')
 
   function stop() {
     cancelAnimationFrame(raf.current)
@@ -110,8 +98,6 @@ function WorkoutBody({ c }: { c: Challenge | null }) {
       state.current = initialCounter
       setCounter(initialCounter)
       setSnaps([])
-      angles.current = []
-      startedIso.current = new Date().toISOString()
       setStartedAt(clock())
       setElapsed(0)
       setStage('live')
@@ -139,10 +125,6 @@ function WorkoutBody({ c }: { c: Challenge | null }) {
       if (next.reps === 1 || next.reps % 10 === 0) snapshot()
       if (prefersMotion() && countEl.current) gsap.fromTo(countEl.current, { scale: 1.25 }, { scale: 1, duration: 0.4, ease: 'back.out(3)' })
     }
-    if (next.value !== null && now - lastSample.current >= 100) {
-      lastSample.current = now
-      angles.current.push(Math.round(next.value * 10) / 10)
-    }
     state.current = next
     setCounter(next)
     draw(cv, v, pose)
@@ -151,19 +133,10 @@ function WorkoutBody({ c }: { c: Challenge | null }) {
 
   function finish() {
     stop()
-    const reps = state.current.reps
+    if (state.current.reps > 0) snapshot()
+    setDoneToday((d) => d + state.current.reps)
+    if (state.current.reps > 0) toast({ title: `${state.current.reps} ${state.current.reps === 1 ? exerciseNames[exercise].one : exerciseNames[exercise].many} counted`, body: 'Added to today’s total.' })
     setStage('done')
-    if (reps <= 0 || !c) return
-    snapshot()
-    setDoneToday((d) => d + reps)
-    const names = exerciseNames[exercise]
-    const durationSec = Math.min(7200, Math.max(1, Math.round((clock() - startedAt) / 1000)))
-    api(`/verification/proofs/camera`, { method: 'POST', body: { challengeId: c.id, reps, durationSec, angles: angles.current, startedAt: startedIso.current } })
-      .then(() => toast({ title: `${reps} ${reps === 1 ? names.one : names.many} counted`, body: 'Sent for today’s check.' }))
-      .catch((err) => {
-        setDoneToday((d) => d - reps)
-        toast({ tone: 'error', title: 'Set not saved', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
-      })
   }
 
   if (!c) {

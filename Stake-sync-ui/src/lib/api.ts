@@ -1,4 +1,4 @@
-// Talks to the Stake-Sync API when VITE_API_URL is set; requests fail with a plain API error otherwise.
+// Talks to the Stake-Sync API when VITE_API_URL is set. Without it, screens use their demo data.
 
 const BASE = import.meta.env.VITE_API_URL?.replace(/\/$/, '')
 export const apiEnabled = Boolean(BASE)

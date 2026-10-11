@@ -1,17 +1,16 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api, apiEnabled, bindSession } from '../lib/api'
 import { reportError } from '../lib/report'
-import { AuthContext, type ApiUser, type AuthResult, type ProfileChanges, type Session, type WalletPath } from './context'
+import { AuthContext, type ApiUser, type AuthResult, type CreatedOrg, type ProfileChanges, type Session, type WalletPath } from './context'
 
-// The session holds the API tokens plus a copy of the profile so screens render at once.
+// With the API, the session holds the tokens plus a copy of the profile so screens render at once.
+// Without it (demo), it's a placeholder profile.
 const KEY = 'stakesync.session'
 
 function load(): Session | null {
   try {
     const raw = localStorage.getItem(KEY) ?? sessionStorage.getItem(KEY)
-    const s = raw ? (JSON.parse(raw) as Session) : null
-    // Discard legacy sessions without API tokens.
-    return s?.accessToken ? s : null
+    return raw ? (JSON.parse(raw) as Session) : null
   } catch {
     return null
   }
@@ -128,6 +127,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return {
       session,
       live,
+      signIn: (email: string) =>
+        update({
+          name: 'Ladipo Samuel',
+          username: 'ladipo',
+          email,
+          bio: 'Backend engineer in Lagos. Writing Solana programs after hours.',
+          onboarded: true,
+          walletPath: 'connect',
+        }),
+      signUp: (email: string) => update({ name: '', email, onboarded: false }),
       applyAuth: (r: AuthResult, opts: { remember?: boolean; blankName?: boolean } = {}) =>
         update({
           ...fromUser(r.user, { name: opts.blankName ? '' : undefined }),
@@ -141,14 +150,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       completeOnboarding: (walletPath: WalletPath) => {
         if (!session) return
         update({ ...session, onboarded: true, walletPath })
+        if (!live) return
         // If this doesn't land, the next sign-in simply offers onboarding again.
         api<ApiUser>('/me', { method: 'PATCH', body: { onboarded: true, fundingPreference: walletPath === 'connect' ? 'wallet' : 'local' } })
           .then(sync)
           .catch((e) => reportError(e, { where: 'complete onboarding' }))
       },
+      joinOrg: (slug: string) =>
+        session && update({ ...session, joinedOrgs: [...new Set([...(session.joinedOrgs ?? []), slug])] }),
+      createOrg: (org: CreatedOrg) => session && update({ ...session, createdOrgs: [...(session.createdOrgs ?? []), org] }),
       signOut: () => {
         // End the session on the server too, so a copied token stops working. Signing out never waits on it.
-        api('/auth/logout', { method: 'POST' }).catch(() => {})
+        if (live) api('/auth/logout', { method: 'POST' }).catch(() => {})
         update(null)
       },
     }

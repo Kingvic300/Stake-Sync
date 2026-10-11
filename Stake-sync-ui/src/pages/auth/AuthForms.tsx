@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { useAuth, type AuthResult } from '../../auth/context'
 import { Bone } from '../../components/Skeleton'
 import { Button, Field, ProviderMark } from '../../components/ui'
-import { api, ApiError } from '../../lib/api'
+import { api, apiEnabled, ApiError } from '../../lib/api'
 import { cx } from '../../lib/format'
 import { takeNext } from '../../lib/next'
 import { startOAuth } from '../../lib/oauth'
@@ -164,7 +164,7 @@ function AuthFrame({
 }
 
 export function Login() {
-  const { applyAuth } = useAuth()
+  const { signIn, applyAuth } = useAuth()
   const navigate = useNavigate()
   const from = (useLocation().state as { from?: string } | null)?.from
   const [email, setEmail] = useState('')
@@ -184,6 +184,10 @@ export function Login() {
     }
     setErrors(next)
     if (next.email || next.password) return fail((next.email ?? next.password)!)
+    if (!apiEnabled) {
+      signIn(email)
+      return navigate(from ?? takeNext() ?? '/overview', { replace: true })
+    }
     setBusy(true)
     try {
       const r = await api<AuthResult>('/auth/login', { method: 'POST', body: { email, password }, token: '' })
@@ -196,6 +200,10 @@ export function Login() {
   }
 
   async function pick(provider: 'google' | 'github') {
+    if (!apiEnabled) {
+      signIn(email || 'you@example.com')
+      return navigate(from ?? takeNext() ?? '/overview', { replace: true })
+    }
     setSocial(provider)
     try {
       await startOAuth(provider, 'login', { redirect: from ?? takeNext() ?? undefined })
@@ -255,7 +263,7 @@ export function Login() {
 }
 
 export function Signup() {
-  const { applyAuth } = useAuth()
+  const { signUp, applyAuth } = useAuth()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -276,6 +284,10 @@ export function Signup() {
     setErrors(next)
     if (next.email || next.password) return fail((next.email ?? next.password)!)
     if (next.agreed) return fail(TERMS_NEEDED)
+    if (!apiEnabled) {
+      signUp(email)
+      return navigate('/start', { replace: true })
+    }
     setBusy(true)
     try {
       // The API needs a name to create the account; the real one is chosen in onboarding.
@@ -302,6 +314,10 @@ export function Signup() {
     if (!agreed) {
       setErrors((e) => ({ ...e, agreed: true }))
       return fail(TERMS_NEEDED)
+    }
+    if (!apiEnabled) {
+      signUp(email || 'you@example.com')
+      return navigate('/start', { replace: true })
     }
     setSocial(provider)
     try {
@@ -387,7 +403,7 @@ export function Forgot() {
       return fail('Enter the email you signed up with.')
     }
     setError(false)
-    {
+    if (apiEnabled) {
       setBusy(true)
       try {
         // The answer is the same whether or not the account exists, so this can't be used to find accounts.
@@ -559,7 +575,7 @@ export function ResetPassword() {
       return fail('Use at least 8 characters.')
     }
     setError(false)
-    {
+    if (apiEnabled) {
       setBusy(true)
       try {
         await api('/auth/reset-password', { method: 'POST', body: { token, password }, token: '' })
@@ -602,11 +618,12 @@ export function VerifyEmail() {
   const { session, refreshUser } = useAuth()
   const navigate = useNavigate()
   const fail = useFail()
-  // Email confirmation always goes through the API.
-  const [done, setDone] = useState(false)
+  // Without the API (demo) there's nothing to check, so the link simply works.
+  const [done, setDone] = useState(Boolean(token) && !apiEnabled)
   const next = session ? (session.onboarded ? '/overview' : '/start') : '/login'
 
   useEffect(() => {
+    if (token && !apiEnabled) return
     let alive = true
     const run = token
       ? onceFor(`verify:${token}`, () => api('/auth/verify-email', { method: 'POST', body: { token }, token: '' }))

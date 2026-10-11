@@ -22,7 +22,7 @@ export function shortDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
-export function daysUntil(iso: string, from = new Date()) {
+export function daysUntil(iso: string, from = new Date('2026-10-08T09:00:00Z')) {
   return Math.ceil((new Date(iso).getTime() - from.getTime()) / 86_400_000)
 }
 

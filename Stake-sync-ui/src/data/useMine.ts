@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useApiData } from '../lib/useApiData'
+import { getChallenge, participations, pastChallenges } from './mock'
 import type { Challenge, Participation } from './types'
 
 /** Progress as the API sends it: the app's Participation plus settlement details. */
@@ -21,11 +22,19 @@ export interface PastItem {
 
 const month = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
 
-/** The challenges the signed-in person is in (GET /me/challenges), split into running and finished. */
+/**
+ * The challenges the signed-in person is in (GET /me/challenges), split into running and finished.
+ * The demo uses the sample participations.
+ */
 export function useMine() {
-  const src = useApiData<{ challenge: MineItem['c']; participation: MyParticipation }[]>('/me/challenges')
+  const src = useApiData<{ challenge: MineItem['c']; participation: MyParticipation }[]>('/me/challenges', () =>
+    participations.map((p) => ({ challenge: getChallenge(p.challengeId)!, participation: p })),
+  )
   const split = useMemo(() => {
     if (!src.data) return null
+    if (!src.live) {
+      return { active: src.data.map((x) => ({ c: x.challenge, p: x.participation })), finished: pastChallenges as PastItem[] }
+    }
     const active: MineItem[] = []
     const finished: PastItem[] = []
     for (const { challenge: c, participation: p } of src.data) {
@@ -43,6 +52,6 @@ export function useMine() {
       }
     }
     return { active, finished }
-  }, [src.data])
+  }, [src.data, src.live])
   return { ...src, mine: split }
 }

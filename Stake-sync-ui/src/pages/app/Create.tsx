@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type RefOb
 import { AddMoneySheet } from '../../components/AddMoneySheet'
 import { Strikes } from '../../components/DayGrid'
 import { Avatar, Button, Field, ProviderMark, Tag, Toggle } from '../../components/ui'
-import { categories } from '../../data/categories'
+import { categories, people } from '../../data/mock'
 import type { Category, Privacy, Provider } from '../../data/types'
 import { cx, usd } from '../../lib/format'
 import { feesText } from '../../lib/fees'
@@ -12,7 +12,7 @@ import { inputClass } from '../../lib/styles'
 import { canManage, useMyOrgs, type MyOrg } from '../../lib/useMyOrgs'
 import { useLedger } from '../../state/ledger-context'
 import { useSearchParams } from 'react-router'
-import { personOf, useAuth } from '../../auth/context'
+import { useAuth } from '../../auth/context'
 import { api, ApiError } from '../../lib/api'
 import { useToast } from '../../toast/context'
 import { signAndSubmit, type SignBytes } from '../../wallet/sendUsdc'
@@ -133,10 +133,6 @@ function verificationLevel(d: Draft) {
 
 export function Create() {
   const ledger = useLedger()
-  const [minStartDate] = useState(() => {
-    const today = new Date()
-    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
-  })
   const [params] = useSearchParams()
   const toast = useToast()
   const hosts = useMyOrgs().filter((o) => canManage(o.role))
@@ -157,6 +153,7 @@ export function Create() {
   }, [d])
   const [step, setStep] = useState<Step>('Basics')
   const [published, setPublished] = useState(false)
+  const { live } = useAuth()
   const [banner, setBanner] = useState<{ file: File; url: string } | null>(null)
   const [publishing, setPublishing] = useState(false)
   const [created, setCreated] = useState<{ id: string; inviteCode?: string } | null>(null)
@@ -237,7 +234,11 @@ export function Create() {
   }
 
   function publish() {
-    void publishLive()
+    if (live) return void publishLive()
+    if (d.pool > 0) ledger.fund(d.pool)
+    clearDraft()
+    setPublished(true)
+    toast({ title: 'Challenge published', body: d.pool > 0 ? `${usd(d.pool)} moved into the sponsor pool.` : undefined })
   }
 
   if (published) return <Published d={d} root={root} created={created} />
@@ -287,7 +288,7 @@ export function Create() {
         <div className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-8">
           <div data-create-step key={step}>
             {step === 'Basics' && <Basics d={d} set={set} hosts={hosts} banner={banner} onBanner={setBanner} />}
-            {step === 'Requirement' && <Requirement d={d} set={set} minStartDate={minStartDate} />}
+            {step === 'Requirement' && <Requirement d={d} set={set} />}
             {step === 'Stake' && <StakeStep d={d} set={set} />}
             {step === 'Strikes' && <StrikesStep d={d} set={set} />}
             {step === 'Rewards' && <Rewards d={d} set={set} available={ledger.available} onAddMoney={() => setTopUp(true)} />}
@@ -299,7 +300,7 @@ export function Create() {
             </Button>
             {step === 'Review' ? (
               <Button onClick={publish} disabled={!valid.Review} busy={publishing}>
-                {publishing ? 'Publishing' : 'Publish challenge'}
+                {publishing ? 'Publishing' : d.pool > 0 && !live ? `Fund ${usd(d.pool)} and publish` : 'Publish challenge'}
               </Button>
             ) : (
               <Button onClick={() => go(i + 1)} disabled={!valid[step]}>
@@ -346,8 +347,8 @@ function Choice({ on, onClick, children, className }: { on: boolean; onClick: ()
 function Basics({ d, set, hosts, banner, onBanner }: { d: Draft; set: SetFn; hosts: MyOrg[]; banner: { file: File; url: string } | null; onBanner: (b: { file: File; url: string } | null) => void }) {
   const hostOrg = hosts.find((h) => h.slug === d.host)
   const toast = useToast()
-  const { session } = useAuth()
-  const you = personOf(session)
+  const { session, live } = useAuth()
+  const you = live && session ? { name: session.name, handle: session.username ?? '', hue: 230 } : people.you
   function pickBanner(f: File | undefined) {
     if (!f) return
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(f.type)) return toast({ tone: 'error', title: 'Use a PNG, JPG or WebP image.', inbox: false })
@@ -486,7 +487,7 @@ function Basics({ d, set, hosts, banner, onBanner }: { d: Draft; set: SetFn; hos
   )
 }
 
-function Requirement({ d, set, minStartDate }: { d: Draft; set: SetFn; minStartDate: string }) {
+function Requirement({ d, set }: { d: Draft; set: SetFn }) {
   const t = templates[d.provider]
   return (
     <div className="space-y-6">
@@ -532,7 +533,7 @@ function Requirement({ d, set, minStartDate }: { d: Draft; set: SetFn; minStartD
           />
         </Field>
         <Field label="Starts">
-          <input type="date" value={d.start} min={minStartDate} onChange={(e) => set('start', e.target.value)} className={inputClass} />
+          <input type="date" value={d.start} min="2026-10-09" onChange={(e) => set('start', e.target.value)} className={inputClass} />
         </Field>
       </div>
       {d.mode === 'days' ? (
@@ -770,7 +771,6 @@ function Review({ d, available, agreed, onAgree }: { d: Draft; available: number
 }
 
 function Preview({ d, hosts }: { d: Draft; hosts: MyOrg[] }) {
-  const me = personOf(useAuth().session)
   const host = hosts.find((h) => h.slug === d.host)
   return (
     <aside className="lg:sticky lg:top-24 lg:self-start">
@@ -788,7 +788,7 @@ function Preview({ d, hosts }: { d: Draft; hosts: MyOrg[] }) {
         </div>
         <h3 className={cx('mt-2 text-xl font-semibold', !d.title && 'text-slate/50')}>{d.title || 'Your challenge name'}</h3>
         <p className="mt-1 flex items-center gap-1.5 text-sm text-slate">
-          <Avatar person={host?.person ?? me} size={18} /> by {host?.name ?? 'you'}
+          <Avatar person={host?.person ?? people.you} size={18} /> by {host?.name ?? 'you'}
         </p>
         <p className="mt-1 line-clamp-2 text-[15px] text-slate">{requirementText(d)}</p>
         <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-4 text-sm">

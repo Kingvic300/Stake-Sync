@@ -1,11 +1,11 @@
 import { ChevronRight, HelpCircle, KeyRound, LogOut, Plus, Scale, Settings, Trophy, User, Wallet } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { personOf, useAuth } from '../auth/context'
+import { useAuth } from '../auth/context'
 import { CreateOrgSheet } from '../components/CreateOrg'
 import { JoinCodeSheet } from '../components/JoinCode'
 import { Avatar } from '../components/ui'
-import { useApiData } from '../lib/useApiData'
+import { disputes, people, profile } from '../data/mock'
 import { cx, usd } from '../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../lib/gsap'
 import { canManage, useMyOrgs } from '../lib/useMyOrgs'
@@ -23,11 +23,9 @@ export function AccountMenu() {
   const { available } = useLedger()
   const navigate = useNavigate()
   const toast = useToast()
-  const handle = session?.username ?? ''
-  // Read when the menu opens, so closed menus cost nothing.
-  const score = useApiData<{ score: number }>(open && handle ? `/users/${encodeURIComponent(handle)}` : null).data?.score
-  const openDisputes = (useApiData<{ status: string }[]>(open ? '/disputes' : null).data ?? []).filter((d) => d.status === 'Under review' || d.status === 'Needs evidence').length
-  const me = personOf(session)
+  const handle = session?.username || 'ladipo'
+  const openDisputes = disputes.filter((d) => d.status === 'Under review' || d.status === 'Needs evidence').length
+  const me = { ...people.you, name: session?.name || people.you.name }
 
   useEffect(() => {
     if (!open) return
@@ -106,11 +104,9 @@ export function AccountMenu() {
               <span className="block truncate font-semibold">{me.name}</span>
               <span className="block truncate text-sm text-slate">{session?.email}</span>
             </span>
-            {score !== undefined && (
-              <span className="rounded-full bg-cobalt-soft px-2.5 py-1 font-display text-sm font-bold text-cobalt-deep tabular" title="Commitment score">
-                {score}
-              </span>
-            )}
+            <span className="rounded-full bg-cobalt-soft px-2.5 py-1 font-display text-sm font-bold text-cobalt-deep tabular" title="Commitment score">
+              {profile.score}
+            </span>
           </Link>
 
           <div className="border-t border-line p-1.5">
@@ -120,7 +116,7 @@ export function AccountMenu() {
             <Item to="/wallet" icon={<Wallet size={18} />} onClick={close} trail={<span className="text-sm text-slate tabular">{usd(available, { cents: true })}</span>}>
               Wallet
             </Item>
-            <Item to="/leaderboard" icon={<Trophy size={18} />} onClick={close}>
+            <Item to="/leaderboard" icon={<Trophy size={18} />} onClick={close} trail={<span className="text-sm text-slate">#6</span>}>
               Leaderboard
             </Item>
             <Item

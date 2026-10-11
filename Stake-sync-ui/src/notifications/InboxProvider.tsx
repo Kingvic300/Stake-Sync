@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useAuth } from '../auth/context'
+import { notices } from '../data/mock'
 import type { Notice } from '../data/types'
 import { api } from '../lib/api'
 import { InboxContext } from './context'
@@ -8,12 +9,12 @@ let seq = 0
 const newestFirst = (list: Notice[]) => [...list].sort((a, b) => b.at.localeCompare(a.at))
 
 /**
- * The bell's inbox, loaded from GET /notifications and re-read every minute.
- * In-app actions add local entries too.
+ * The bell's inbox. With the API it's loaded from GET /notifications (and re-read every minute);
+ * in the demo it's sample notices. In-app actions add local entries either way.
  */
 export function InboxProvider({ children }: { children: ReactNode }) {
   const { live } = useAuth()
-  const [items, setItems] = useState<Notice[]>([])
+  const [items, setItems] = useState<Notice[]>(() => (live ? [] : newestFirst(notices)))
 
   useEffect(() => {
     if (!live) return

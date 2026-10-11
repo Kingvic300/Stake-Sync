@@ -4,7 +4,9 @@ import { Link } from 'react-router'
 import { ImageDrop, type EvidenceImage } from '../../components/ImageDrop'
 import { Sheet } from '../../components/Sheet'
 import { Button, Field, PageHeader, ProofChip, ProviderMark } from '../../components/ui'
+import { disputes as seed, getChallenge } from '../../data/mock'
 import { useMine } from '../../data/useMine'
+import { useAuth } from '../../auth/context'
 import { api, ApiError } from '../../lib/api'
 import { useApiData } from '../../lib/useApiData'
 import { RetryPanel } from '../../components/RetryPanel'
@@ -23,7 +25,7 @@ type Status = Dispute['status']
 interface Case extends Dispute {
   evidence: string[]
   images: { name: string; url: string }[]
-  /** Challenge title, from the API */
+  /** Title from the API; the demo looks it up */
   challenge?: string
 }
 
@@ -36,6 +38,7 @@ const fromApi = (d: ApiDispute): Case => ({
   evidence: d.evidence.filter((e) => e.kind !== 'image').map((e) => e.value),
   images: d.evidence.filter((e) => e.kind === 'image').map((_, i) => ({ name: `Photo ${i + 1}`, url: '' })),
 })
+const demoCases = () => seed.map((d) => ({ ...d, evidence: d.id === 'd-1042' ? ['Note: both submissions were accepted before 11 pm on Oct 3'] : [], images: [] }))
 
 const statusStyle: Record<Status, string> = {
   'Under review': 'bg-gold-soft text-gold-ink',
@@ -47,7 +50,7 @@ const statusStyle: Record<Status, string> = {
 const fmt = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
 export function Disputes() {
-  const src = useApiData<Case[], ApiDispute[]>('/disputes', (r) => r.map(fromApi))
+  const src = useApiData<Case[], ApiDispute[]>('/disputes', demoCases, (r) => r.map(fromApi))
   const cases = src.data ?? []
   const setCases = (fn: (cs: Case[]) => Case[]) => src.setData((prev) => fn(prev ?? []))
   const [chosen, setSelected] = useState<string | null>(null)
@@ -120,6 +123,7 @@ export function Disputes() {
         <div className="mt-6 grid gap-5 lg:grid-cols-[22rem_1fr]">
           <ul className="space-y-2 lg:self-start" aria-label="Your disputes">
             {cases.map((d) => {
+              const c = getChallenge(d.challengeId)
               const on = d.id === selected
               return (
                 <li key={d.id}>
@@ -133,7 +137,7 @@ export function Disputes() {
                     )}
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold">{d.challenge}</span>
+                      <span className="block truncate font-semibold">{c?.title}</span>
                       <span className="block text-sm text-slate">
                         Day {d.day}, opened {new Date(d.opened).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                       </span>
@@ -185,7 +189,8 @@ export function Disputes() {
 /* ----------------------------------------------------------------- Detail */
 
 function CaseDetail({ d, onUpdate, onSent }: { d: Case; onUpdate: (fn: (c: Case) => Case) => void; onSent?: () => void }) {
-  const c = useMine().mine?.active.find((x) => x.c.id === d.challengeId)?.c
+  const c = getChallenge(d.challengeId)
+  const { live } = useAuth()
   const [sending, setSending] = useState(false)
   const [link, setLink] = useState('')
   const [note, setNote] = useState('')
@@ -198,7 +203,7 @@ function CaseDetail({ d, onUpdate, onSent }: { d: Case; onUpdate: (fn: (c: Case)
   async function submitEvidence() {
     const items = [link.trim(), note.trim()].filter(Boolean)
     if (!items.length && !images.length) return
-    {
+    if (live) {
       setSending(true)
       const form = new FormData()
       if (note.trim()) form.append('note', note.trim())
@@ -238,7 +243,7 @@ function CaseDetail({ d, onUpdate, onSent }: { d: Case; onUpdate: (fn: (c: Case)
             Dispute {d.id.toUpperCase()}
           </div>
           <h2 className="mt-1 text-2xl font-bold sm:text-3xl">
-            {d.challenge}, day {d.day}
+            {d.challenge ?? c?.title}, day {d.day}
           </h2>
         </div>
         <span className={cx('inline-flex h-8 items-center rounded-full px-3.5 text-sm font-semibold', statusStyle[d.status])}>{d.status}</span>
@@ -349,9 +354,25 @@ const reasons = [
 ] as const
 
 /** Builds a freshly opened dispute. Runs from the submit handler, never during render. */
+function newCase(challengeId: string, day: number, reason: string, stake: number, links: string[], images: EvidenceImage[]): Case {
+  const now = new Date().toISOString()
+  return {
+    id: `d-${1100 + Math.floor(Math.random() * 800)}`,
+    challengeId,
+    day,
+    opened: now,
+    status: 'Under review',
+    reason,
+    amountLocked: stake,
+    evidence: links.map((l) => l.trim()).filter(Boolean),
+    images: images.map(({ name, url }) => ({ name, url })),
+    timeline: [{ at: now, text: 'You opened the dispute' }],
+  }
+}
 
 function OpenSheet({ onClose, onSubmit }: { onClose: () => void; onSubmit: (d: Case) => void }) {
   const [step, setStep] = useState<'result' | 'why' | 'done'>('result')
+  const { live } = useAuth()
   const { mine } = useMine()
   const mineItems = mine?.active ?? []
   const [picked, setChallengeId] = useState<string | null>(null)
@@ -408,7 +429,10 @@ function OpenSheet({ onClose, onSubmit }: { onClose: () => void; onSubmit: (d: C
   }
 
   function submit() {
-    void submitLive()
+    if (live) return void submitLive()
+    toast({ title: 'Dispute opened', body: 'The affected money stays on hold until a moderator decides.' })
+    onSubmit(newCase(challengeId, event?.day ?? p.today, why(), p.stake, links, images))
+    setStep('done')
   }
 
   const footer =
@@ -421,7 +445,7 @@ function OpenSheet({ onClose, onSubmit }: { onClose: () => void; onSubmit: (d: C
         <Button variant="ghost" onClick={() => setStep('result')}>
           Back
         </Button>
-        {onChain ? (
+        {live && onChain ? (
           <div className="flex-1">
             <Suspense fallback={<Button className="w-full" busy>Open dispute</Button>}>
               <SignButton label="Open dispute" disabled={!reason || details.trim().length < 10} onSign={submitLive} />

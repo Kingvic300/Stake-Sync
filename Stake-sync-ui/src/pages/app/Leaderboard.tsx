@@ -3,8 +3,7 @@ import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Tabs } from '../../components/Tabs'
 import { Avatar, PageHeader } from '../../components/ui'
-import { categories } from '../../data/categories'
-import type { OrgRank, PersonRank } from '../../data/types'
+import { categories, orgBoard, peopleBoard, type OrgRank, type PersonRank } from '../../data/mock'
 import { useAuth } from '../../auth/context'
 import { RetryPanel } from '../../components/RetryPanel'
 import { PanelSkeleton } from '../../components/Skeleton'
@@ -39,9 +38,9 @@ export function Leaderboard() {
   const [cat, setCat] = useState<Category | 'all'>('all')
   const root = useRef<HTMLDivElement>(null)
 
-  // "All time" ranks by challenges completed; this month uses the score.
-  const people = useApiData<PersonRank[]>('/leaderboards/people')
-  const orgs = useApiData<OrgRank[]>('/leaderboards/orgs')
+  // Same people, slightly different order and scores for "all time": stands in for the API query.
+  const people = useApiData<PersonRank[]>('/leaderboards/people', () => peopleBoard)
+  const orgs = useApiData<OrgRank[]>('/leaderboards/orgs', () => orgBoard)
   const board = people.data ?? []
   const ranked: PersonRank[] = (period === 'all' ? [...board].sort((a, b) => b.completed - a.completed) : board).filter(
     (r) => cat === 'all' || r.top === cat,
@@ -136,9 +135,10 @@ export function Leaderboard() {
   )
 }
 
-/** The signed-in person's handle. */
+/** The signed-in person's handle (the demo's is "ladipo"). */
 function useMe() {
-  return useAuth().session?.username
+  const { live, session } = useAuth()
+  return live ? session?.username : 'ladipo'
 }
 
 function People({ rows }: { rows: PersonRank[] }) {

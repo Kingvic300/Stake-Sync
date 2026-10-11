@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
-import { api, ApiError } from '../lib/api'
-import { refreshMyOrgs } from '../lib/useMyOrgs'
+import { useAuth } from '../auth/context'
 import { cx } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import { useToast } from '../toast/context'
@@ -9,33 +8,24 @@ import { Sheet } from './Sheet'
 import { Button, Field } from './ui'
 
 const kinds = ['Community', 'University or school', 'Company or team', 'Brand or sponsor'] as const
-const API_KIND = { Community: 'Community', 'University or school': 'University', 'Company or team': 'Company', 'Brand or sponsor': 'Brand' } as const
 
 export function CreateOrgSheet({ onClose }: { onClose: () => void }) {
+  const { createOrg } = useAuth()
   const navigate = useNavigate()
   const toast = useToast()
   const [name, setName] = useState('')
   const [kind, setKind] = useState<(typeof kinds)[number]>('Community')
   const [about, setAbout] = useState('')
-  const [busy, setBusy] = useState(false)
   const slug = name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
   const ok = name.trim().length >= 3
 
-  async function submit(e: FormEvent) {
+  function submit(e: FormEvent) {
     e.preventDefault()
-    if (!ok || busy) return
-    setBusy(true)
-    try {
-      const org = await api<{ slug: string }>('/orgs', { method: 'POST', body: { name: name.trim(), kind: API_KIND[kind], about: about.trim() || `${kind} on Stake-Sync` } })
-      void refreshMyOrgs()
-      toast({ title: `${name.trim()} is set up`, body: 'Invite members and launch your first challenge.' })
-      onClose()
-      navigate(`/org/${org.slug}`)
-    } catch (err) {
-      toast({ tone: 'error', title: 'Organization not created', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
-    } finally {
-      setBusy(false)
-    }
+    if (!ok) return
+    createOrg({ slug, name: name.trim(), kind, about: about.trim() || `${kind} on Stake-Sync` })
+    toast({ title: `${name.trim()} is set up`, body: 'Invite members and launch your first challenge.' })
+    onClose()
+    navigate(`/org/${slug}`)
   }
 
   return (
@@ -43,7 +33,7 @@ export function CreateOrgSheet({ onClose }: { onClose: () => void }) {
       title="Create an organization"
       onClose={onClose}
       footer={
-        <Button type="submit" form="create-org" className="w-full" disabled={!ok} busy={busy}>
+        <Button type="submit" form="create-org" className="w-full" disabled={!ok}>
           Create organization
         </Button>
       }

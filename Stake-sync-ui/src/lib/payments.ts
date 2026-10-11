@@ -4,17 +4,6 @@ import { api } from './api'
 /** Privy is on when its app ID is set. Without it, people connect their own wallet instead. */
 export const embeddedWalletsEnabled = Boolean(import.meta.env.VITE_PRIVY_APP_ID)
 
-/** Paying in local currency and cashing out to a bank (LocalRamp). Off until the partner account is live. */
-export const onrampEnabled = import.meta.env.VITE_ONRAMP_ENABLED === 'true'
-
-/** What to show when someone picks bank or card while it's switched off. */
-export const ONRAMP_SOON = {
-  tone: 'info' as const,
-  title: 'Coming soon',
-  body: 'Paying in naira and cashing out to your bank are on the way. For now, use USDC from a crypto wallet or exchange.',
-  inbox: false,
-}
-
 type OnrampStart =
   | { provider: 'onramper'; url: string }
   | { provider: 'localramp'; reference: string; widget: { script: string; global: 'LocalRampBuy' | 'LocalRampSell'; options: Record<string, string> } }

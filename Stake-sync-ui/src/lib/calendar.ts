@@ -1,4 +1,5 @@
 import type { Challenge } from '../data/types'
+import { NOW } from '../data/mock'
 
 export interface ReminderPlan {
   challenge: Challenge
@@ -11,10 +12,10 @@ export interface ReminderPlan {
 const pad = (n: number) => String(n).padStart(2, '0')
 const ymd = (d: Date) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`
 
-/** Remaining days of a challenge from today. */
+/** Remaining days of a challenge from today (on the placeholder clock). */
 export function planFor(c: Challenge): ReminderPlan {
   const start = new Date(`${c.startsAt}T00:00:00`)
-  const today = new Date()
+  const today = new Date(NOW)
   today.setHours(0, 0, 0, 0)
   const first = start > today ? start : today
   const end = new Date(start)

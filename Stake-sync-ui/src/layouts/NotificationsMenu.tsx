@@ -36,7 +36,9 @@ const kindStyle: Record<NotificationKind, { icon: typeof Bell; tone: string }> =
 }
 
 function ago(n: { id: string; at: string }) {
-  const mins = Math.round((Date.now() - new Date(n.at).getTime()) / 60000)
+  // Seeded items are dated against the placeholder clock; ones created this session use the real one.
+  const now = n.id.startsWith('local-') ? Date.now() : new Date('2026-10-08T18:00:00Z').getTime()
+  const mins = Math.round((now - new Date(n.at).getTime()) / 60000)
   if (mins < 1) return 'now'
   if (mins < 60) return `${mins}m`
   if (mins < 60 * 24) return `${Math.round(mins / 60)}h`

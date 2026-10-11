@@ -5,6 +5,7 @@ import { Strikes } from '../../components/DayGrid'
 import { CalendarReminderSheet } from '../../components/CalendarReminder'
 import { HealthAppSheet, PhotoProofSheet } from '../../components/ProofSheets'
 import { AddMoneySheet } from '../../components/AddMoneySheet'
+import { JoinCodeSheet } from '../../components/JoinCode'
 import { ShareSheet } from '../../components/ShareSheet'
 import { Sheet } from '../../components/Sheet'
 import { Tabs } from '../../components/Tabs'
@@ -13,6 +14,7 @@ import { ConnectProviderSheet } from '../../components/ConnectProvider'
 import { RetryPanel } from '../../components/RetryPanel'
 import { DetailPageSkeleton, PanelSkeleton } from '../../components/Skeleton'
 import { Avatar, Button, Providers, ProviderMark, Tag } from '../../components/ui'
+import { chat as seedChat, feed, getChallenge, getParticipation, inviteCodeFor, leaderboard, people } from '../../data/mock'
 import type { Challenge, ChatMessage, FeedItem, LeaderRow, Participation, Provider } from '../../data/types'
 import { api, ApiError } from '../../lib/api'
 import { cx, daysUntil, shortDate, usd } from '../../lib/format'
@@ -21,6 +23,7 @@ import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
 import { howChecked, stakeLabel } from '../../lib/styles'
 import { useApiData } from '../../lib/useApiData'
 import { useCountdown } from '../../lib/useCountdown'
+import { useMyOrgs } from '../../lib/useMyOrgs'
 import { useLedger } from '../../state/ledger-context'
 import { useToast } from '../../toast/context'
 import { signAndSubmit, type SignBytes } from '../../wallet/sendUsdc'
@@ -42,9 +45,9 @@ export function ChallengeDetail() {
   const { id = '' } = useParams()
   const [params] = useSearchParams()
   const code = params.get('code')
-  const src = useApiData<ViewedChallenge | null>(`/challenges/${encodeURIComponent(id)}${code ? `?code=${encodeURIComponent(code)}` : ''}`)
-  if (!src.data && !src.error) return <DetailPageSkeleton />
-  if (src.error && src.status !== 404) {
+  const src = useApiData<ViewedChallenge | null>(`/challenges/${encodeURIComponent(id)}${code ? `?code=${encodeURIComponent(code)}` : ''}`, () => getChallenge(id) ?? null)
+  if (src.live && !src.data && !src.error) return <DetailPageSkeleton />
+  if (src.live && src.error && src.status !== 404) {
     return (
       <div className="mx-auto max-w-xl px-4 py-24">
         <RetryPanel onRetry={src.refresh} />
@@ -52,7 +55,7 @@ export function ChallengeDetail() {
     )
   }
   if (!src.data) return <NotAvailable />
-  return <ChallengeBody c={src.data} accessCode={code} onChanged={src.refresh} />
+  return <ChallengeBody c={src.data} live={src.live} accessCode={code} onChanged={src.refresh} />
 }
 
 function NotAvailable() {
@@ -67,14 +70,23 @@ function NotAvailable() {
   )
 }
 
-function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; accessCode: string | null; onChanged: () => void }) {
+function ChallengeBody({ c, live, accessCode, onChanged }: { c: ViewedChallenge; live: boolean; accessCode: string | null; onChanged: () => void }) {
+  const id = c.id
+  const ledger = useLedger()
   const [tab, setTab] = useState<Tab>('overview')
   const [params, setParams] = useSearchParams()
   // Invite links land here with ?join=1, which opens the join flow straight away.
-  const [joining, setJoining] = useState(() => params.get('join') === '1' && !c.joined)
+  const [joining, setJoining] = useState(() => params.get('join') === '1' && !(live ? c.joined : ledger.joined.includes(id)))
   const [sharing, setSharing] = useState(false)
+  const [code, setCode] = useState(false)
+  const myOrgs = useMyOrgs()
 
-  const joined = Boolean(c.joined)
+  const joined = live ? Boolean(c.joined) : ledger.joined.includes(c.id)
+  // Private challenges need an invite (links land with ?join=1); members-only need membership.
+  const invited = params.get('join') === '1'
+  const orgMember = !c.org || myOrgs.some((o) => o.name === c.org?.name)
+  // With the API, a challenge you can't join isn't shown at all, so there's nothing to gate here.
+  const gate: 'invite' | 'members' | null = live || joined ? null : c.privacy === 'private' && !invited ? 'invite' : c.privacy === 'org' && !orgMember ? 'members' : null
   const status = { open: 'Open for joining', live: 'In progress', settling: 'Settling', ended: 'Ended' }[c.status]
 
   return (
@@ -132,7 +144,7 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
               tabs={[
                 { id: 'overview', label: 'Rules' },
                 { id: 'leaderboard', label: 'Leaderboard' },
-                { id: 'chat', label: 'Chat', },
+                { id: 'chat', label: 'Chat', count: live ? undefined : 128 },
                 { id: 'progress', label: 'Progress' },
               ]}
               active={tab}
@@ -149,15 +161,17 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
 
         <aside className="lg:sticky lg:top-24 lg:self-start">
           {joined ? (
-            <InCard c={c} />
+            <InCard c={c} live={live} />
+          ) : gate ? (
+            <GateCard c={c} gate={gate} onCode={() => setCode(true)} />
           ) : (
             <JoinCard c={c} onJoin={() => setJoining(true)} />
           )}
         </aside>
       </div>
 
-      {!joined && c.status !== 'ended' && <div aria-hidden className="h-20 lg:hidden" />}
-      {!joined && c.status !== 'ended' && (
+      {!joined && !gate && c.status !== 'ended' && <div aria-hidden className="h-20 lg:hidden" />}
+      {!joined && !gate && c.status !== 'ended' && (
         <div className="fixed inset-x-0 bottom-16 z-20 border-t border-line bg-surface/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden">
           <div className="flex items-center justify-between gap-4">
             <div>
@@ -182,6 +196,7 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
           }}
         />
       )}
+      {code && <JoinCodeSheet onClose={() => setCode(false)} />}
       {sharing && (
         <ShareSheet
           title={`Invite people to ${c.title}`}
@@ -190,8 +205,8 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
               ? 'Anyone with the link can see the rules and join.'
               : 'This challenge is invite only. People need this link or code to join.'
           }
-          link={c.inviteCode ? `${window.location.origin}/i/${c.inviteCode}` : `${window.location.origin}/c/${c.id}`}
-          code={c.inviteCode}
+          link={c.inviteCode ? `${window.location.origin}/i/${c.inviteCode}` : live ? `${window.location.origin}/c/${c.id}` : `${window.location.origin}/i/${inviteCodeFor(c.id)}`}
+          code={c.inviteCode ?? (live ? undefined : inviteCodeFor(c.id))}
           message={`Join me in ${c.title} on Stake-Sync. ${c.summary}`}
           onClose={() => setSharing(false)}
         />
@@ -277,7 +292,7 @@ function Rules({ c }: { c: RulesChallenge }) {
 /* ----------------------------------------------------------- Leaderboard */
 
 function Leaderboard({ id }: { id: string }) {
-  const src = useApiData<LeaderRow[]>(`/challenges/${encodeURIComponent(id)}/leaderboard`)
+  const src = useApiData<LeaderRow[]>(`/challenges/${encodeURIComponent(id)}/leaderboard`, () => leaderboard)
   if (!src.data) return src.error ? <RetryPanel onRetry={src.refresh} /> : <PanelSkeleton rows={5} />
   const rows = src.data
   if (!rows.length) return <p className="rounded-2xl bg-ground p-6 text-center text-slate">The leaderboard fills in once people start verifying days.</p>
@@ -327,19 +342,17 @@ function Leaderboard({ id }: { id: string }) {
 const byTime = (list: ChatMessage[]) => [...list].sort((a, b) => a.at.localeCompare(b.at))
 
 function Chat({ id, joined }: { id: string; joined: boolean }) {
-  const { session } = useAuth()
+  const { live, session } = useAuth()
   const toast = useToast()
+  const [local, setLocal] = useState<ChatMessage[]>(seedChat)
   // Only people in the challenge (and its hosts) can read the chat.
-  const src = useApiData<ChatMessage[], { items: ChatMessage[] }>(joined ? `/challenges/${encodeURIComponent(id)}/messages` : null, (r) => byTime(r.items))
-  const messages = src.data ?? []
-  const setMessages = (update: (ms: ChatMessage[]) => ChatMessage[]) => src.setData((prev) => update(prev ?? []))
-  const me = session?.username
+  const src = useApiData<ChatMessage[], { items: ChatMessage[] }>(joined ? `/challenges/${encodeURIComponent(id)}/messages` : null, () => seedChat, (r) => byTime(r.items))
+  const messages = live ? (src.data ?? []) : local
+  const setMessages = (update: (ms: ChatMessage[]) => ChatMessage[]) => (live ? src.setData((prev) => update(prev ?? [])) : setLocal(update))
+  const me = live ? session?.username : 'ladipo'
   const [draft, setDraft] = useState('')
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null)
   const list = useRef<HTMLDivElement>(null)
-  // Only messages arriving after the first load animate in.
-  const loaded = useRef(Infinity)
-  if (src.data && loaded.current === Infinity) loaded.current = src.data.length
   const pinned = messages.find((m) => m.pinned)
   const rest = messages.filter((m) => !m.pinned)
 
@@ -347,13 +360,13 @@ function Chat({ id, joined }: { id: string; joined: boolean }) {
     () => {
       if (!prefersMotion()) return
       const last = list.current?.querySelector('[data-msg]:last-child')
-      if (last && messages.length > loaded.current) gsap.from(last, { y: 12, autoAlpha: 0, duration: 0.35, ease: 'power2.out' })
+      if (last && messages.length > seedChat.length) gsap.from(last, { y: 12, autoAlpha: 0, duration: 0.35, ease: 'power2.out' })
     },
     { scope: list, dependencies: [messages.length] },
   )
 
   function react(id: string, emoji: string) {
-    {
+    if (live) {
       // Instant, then corrected from the API's count.
       void api<NonNullable<ChatMessage['reactions']>>(`/messages/${id}/reactions`, { method: 'POST', body: { emoji } })
         .then((reactions) => setMessages((ms) => ms.map((m) => (m.id === id ? { ...m, reactions } : m))))
@@ -378,10 +391,11 @@ function Chat({ id, joined }: { id: string; joined: boolean }) {
     if (!draft.trim()) return
     const body = draft.trim()
     const tempId = `pending-${Date.now()}`
-    const you = { name: session?.name ?? '', handle: session?.username ?? '', hue: 230 }
+    const you = live && session ? { name: session.name, handle: session.username ?? '', hue: 230 } : people.you
     setMessages((ms) => [...ms, { id: tempId, person: you, at: new Date().toISOString(), body, replyTo: replyTo?.id }])
     setDraft('')
     setReplyTo(null)
+    if (!live) return
     api<ChatMessage>(`/challenges/${encodeURIComponent(id)}/messages`, { method: 'POST', body: { body, replyTo: replyTo?.id } })
       .then((saved) => setMessages((ms) => ms.map((m) => (m.id === tempId ? saved : m))))
       .catch((err) => {
@@ -391,7 +405,7 @@ function Chat({ id, joined }: { id: string; joined: boolean }) {
       })
   }
 
-  if (joined && !src.data) return src.error ? <RetryPanel onRetry={src.refresh} /> : <PanelSkeleton rows={4} />
+  if (joined && live && !src.data) return src.error ? <RetryPanel onRetry={src.refresh} /> : <PanelSkeleton rows={4} />
 
   return (
     <div ref={list}>
@@ -506,7 +520,7 @@ function Chat({ id, joined }: { id: string; joined: boolean }) {
 /* -------------------------------------------------------------- Progress */
 
 function Progress({ id }: { id: string }) {
-  const src = useApiData<FeedItem[]>(`/challenges/${encodeURIComponent(id)}/feed`)
+  const src = useApiData<FeedItem[]>(`/challenges/${encodeURIComponent(id)}/feed`, () => feed)
   if (!src.data) return src.error ? <RetryPanel onRetry={src.refresh} /> : <PanelSkeleton rows={4} />
   if (!src.data.length) return <p className="rounded-2xl bg-ground p-6 text-center text-slate">Progress from everyone in the challenge shows up here.</p>
   return (
@@ -527,6 +541,26 @@ function Progress({ id }: { id: string }) {
 
 /* ----------------------------------------------------------- Side cards */
 
+function GateCard({ c, gate, onCode }: { c: Challenge; gate: 'invite' | 'members'; onCode: () => void }) {
+  return (
+    <div className="rounded-3xl bg-surface p-6 ring-1 ring-line/70">
+      <span className="grid size-11 place-items-center rounded-2xl bg-ground">
+        <Lock size={20} />
+      </span>
+      <h2 className="mt-4 text-xl font-bold">{gate === 'invite' ? 'Invite only' : `For ${c.org?.name} members`}</h2>
+      <p className="mt-1 text-[15px] text-slate">
+        {gate === 'invite'
+          ? 'You can read the rules, but joining needs the invite link or code from the organizer.'
+          : `Only members of ${c.org?.name} can join. Ask an admin for the organization’s invite link.`}
+      </p>
+      {gate === 'invite' && (
+        <Button className="mt-5 w-full" onClick={onCode}>
+          Enter invite code
+        </Button>
+      )}
+    </div>
+  )
+}
 
 function JoinCard({ c, onJoin }: { c: Challenge; onJoin: () => void }) {
   const ledger = useLedger()
@@ -565,8 +599,8 @@ function JoinCard({ c, onJoin }: { c: Challenge; onJoin: () => void }) {
   )
 }
 
-function InCard({ c }: { c: Challenge }) {
-  const src = useApiData<Participation | null>(`/challenges/${encodeURIComponent(c.id)}/progress`)
+function InCard({ c, live }: { c: Challenge; live: boolean }) {
+  const src = useApiData<Participation | null>(live ? `/challenges/${encodeURIComponent(c.id)}/progress` : null, () => getParticipation(c.id) ?? null)
   const p = src.data
   const [remind, setRemind] = useState(false)
   const [proof, setProof] = useState<'photo' | 'health' | null>(null)
@@ -636,11 +670,12 @@ type JoinStep = 'rules' | 'accounts' | 'stake' | 'done'
 function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessCode?: string | null; onJoined?: () => void; onClose: () => void }) {
   const ledger = useLedger()
   const toast = useToast()
-  const { session } = useAuth()
+  const { session, live } = useAuth()
   const steps: JoinStep[] = c.stakeMode === 'none' ? ['rules', 'accounts', 'done'] : ['rules', 'accounts', 'stake', 'done']
   const [step, setStep] = useState<JoinStep>('rules')
   const [accepted, setAccepted] = useState(false)
-  const [linked, setLinked] = useState<string[]>(session?.connected ?? [])
+  // The demo pretends GitHub is already linked.
+  const [linked, setLinked] = useState<string[]>(live ? (session?.connected ?? []) : ['GitHub'])
   const [amount, setAmount] = useState(c.stakeMode === 'range' ? (c.stakeRange?.[0] ?? c.stake) : c.stake)
   const [paying, setPaying] = useState(false)
   const [remind, setRemind] = useState(false)
@@ -714,6 +749,14 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
   }
 
   // Optimistic: you're in immediately; the escrow transaction confirms in the background.
+  function pay() {
+    setPaying(true)
+    ledger.stake(c.id, c.stakeMode !== 'none' ? amount : 0)
+    if (fee > 0) ledger.fund(fee)
+    toast({ title: `You’re in ${c.title}`, body: c.stakeMode === 'none' ? 'No stake needed. Good luck.' : `${usd(amount)} is going into escrow, plus a ${usd(fee, { cents: true })} joining fee.` })
+    setStep('done')
+    window.setTimeout(() => setPaying(false), 2200)
+  }
 
   const footer =
     step === 'rules' ? (
@@ -721,14 +764,20 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
         Continue
       </Button>
     ) : step === 'accounts' ? (
-      <Button className="w-full" disabled={!allLinked} busy={paying} onClick={() => (c.stakeMode === 'none' ? void joinFree() : setStep('stake'))}>
+      <Button className="w-full" disabled={!allLinked} busy={paying} onClick={() => (c.stakeMode === 'none' ? (live ? void joinFree() : pay()) : setStep('stake'))}>
         {c.stakeMode === 'none' ? 'Join challenge' : 'Continue'}
       </Button>
     ) : step === 'stake' ? (
       enough ? (
-        <Suspense fallback={<Button className="w-full" busy>Pay {usd(total, { cents: true })} and join</Button>}>
-          <SignButton label={`Pay ${usd(total, { cents: true })} and join`} busyLabel="Waiting for your wallet" onSign={joinLive} />
-        </Suspense>
+        live ? (
+          <Suspense fallback={<Button className="w-full" busy>Pay {usd(total, { cents: true })} and join</Button>}>
+            <SignButton label={`Pay ${usd(total, { cents: true })} and join`} busyLabel="Waiting for your wallet" onSign={joinLive} />
+          </Suspense>
+        ) : (
+          <Button className="w-full" onClick={pay}>
+            Pay {usd(total, { cents: true })} and join
+          </Button>
+        )
       ) : (
         <Button className="w-full" onClick={() => setTopUp(true)}>
           Add {usd(total - ledger.available, { cents: true })} to continue
