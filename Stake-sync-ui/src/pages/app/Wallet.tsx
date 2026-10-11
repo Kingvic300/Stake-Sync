@@ -1,4 +1,5 @@
 import { ArrowDownLeft, ArrowUpRight, Landmark, Lock, Plus, Trophy, Wallet as WalletIcon } from 'lucide-react'
+import { LinkedWallets } from '../../wallet/LinkedWallets'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../../auth/context'
@@ -232,6 +233,8 @@ export function Wallet() {
           )}
         </div>
       </section>
+
+      <LinkedWallets onAdd={() => setSheet('add')} />
 
       {sheet === 'add' && <AddMoneySheet onClose={() => setSheet(null)} />}
       {sheet === 'withdraw' && <WithdrawSheet onClose={() => setSheet(null)} />}

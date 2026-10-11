@@ -5,6 +5,7 @@ import { useAuth } from '../auth/context'
 import { Button } from '../components/ui'
 import { ApiError } from '../lib/api'
 import { linkWallet } from '../lib/payments'
+import { makeMainWallet } from './walletApi'
 import { useLedger } from '../state/ledger-context'
 import { useToast } from '../toast/context'
 import { cluster, shortAddress } from './config'
@@ -70,6 +71,16 @@ function WalletBody({ onDone, onSuccess, compact }: { onDone?: (usdc: number) =>
         </span>
         <span className="flex items-center gap-3">
           <CopyAddress address={publicKey.toBase58()} />
+          <button
+            type="button"
+            onClick={() => {
+              // Let go of this one, then pick another from the list.
+              void disconnect().finally(openModal)
+            }}
+            className="font-semibold text-slate hover:text-ink"
+          >
+            Switch
+          </button>
           <button type="button" onClick={() => disconnect()} className="font-semibold text-slate hover:text-ink">
             Disconnect
           </button>
@@ -77,6 +88,7 @@ function WalletBody({ onDone, onSuccess, compact }: { onDone?: (usdc: number) =>
       </div>
 
       <LinkWallet address={publicKey.toBase58()} />
+      <NotMainWallet address={publicKey.toBase58()} />
 
       <dl className="mt-5 grid grid-cols-2 gap-3">
         <div className="rounded-2xl bg-surface p-4 ring-1 ring-line">
@@ -132,6 +144,42 @@ function WalletBody({ onDone, onSuccess, compact }: { onDone?: (usdc: number) =>
  * With the API, a connected wallet must also be linked to the account before money can be added to
  * it or sent from it. Signing a message proves it's theirs; it's free and moves no money.
  */
+/** A linked wallet that isn't the main one: stakes and payouts would use a different address. */
+function NotMainWallet({ address }: { address: string }) {
+  const { session, refreshUser } = useAuth()
+  const ledger = useLedger()
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const main = session?.wallets?.[0]
+  if (!main || main === address || !session?.wallets?.includes(address)) return null
+
+  async function switchMain() {
+    setBusy(true)
+    try {
+      await makeMainWallet(address)
+      await refreshUser()
+      ledger.refresh()
+      toast({ title: 'Main wallet changed', body: `${shortAddress(address)} now holds your balance and is used for new stakes.` })
+    } catch (err) {
+      toast({ tone: 'error', title: 'Main wallet not changed', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="mt-4 rounded-2xl bg-gold-soft p-4 text-gold-ink">
+      <p className="font-semibold">This isn’t your main wallet</p>
+      <p className="mt-1 text-[15px]">
+        Your balance and new stakes use {shortAddress(main)}. Make {shortAddress(address)} your main wallet to use it instead. Money already in challenges stays where it is.
+      </p>
+      <Button className="mt-3 w-full" onClick={() => void switchMain()} busy={busy}>
+        Make this my main wallet
+      </Button>
+    </div>
+  )
+}
+
 function LinkWallet({ address }: { address: string }) {
   const { session, live, refreshUser } = useAuth()
   const ledger = useLedger()
@@ -147,9 +195,11 @@ function LinkWallet({ address }: { address: string }) {
     setBusy(true)
     try {
       await linkWallet(address, signMessage)
+      // You connected this wallet to use it, so it becomes the main one.
+      if (session?.wallets?.length) await makeMainWallet(address)
       await refreshUser()
       ledger.refresh()
-      toast({ title: 'Wallet linked', body: 'You can now add money to it and stake from it.' })
+      toast({ title: 'Wallet linked', body: 'It’s now your main wallet: your balance, stakes and payouts use it.' })
     } catch (err) {
       toast({
         tone: 'error',
