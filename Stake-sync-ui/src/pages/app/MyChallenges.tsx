@@ -1,23 +1,33 @@
 import { CalendarPlus, Check, ChevronDown, Hourglass, Plus, Snowflake, Trophy } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { DayGrid, GridLegend, Strikes } from '../../components/DayGrid'
 import { CalendarReminderSheet } from '../../components/CalendarReminder'
 import { Sheet } from '../../components/Sheet'
 import { Tabs } from '../../components/Tabs'
 import { Button, PageHeader, ProofChip, ProviderMark } from '../../components/ui'
-import { getChallenge, participations, pastChallenges } from '../../data/mock'
+import { useMine, type PastItem } from '../../data/useMine'
+import { RetryPanel } from '../../components/RetryPanel'
+import { PanelSkeleton } from '../../components/Skeleton'
 import type { Challenge, Participation } from '../../data/types'
 import { cx, usd } from '../../lib/format'
 import { gsap, useMotion } from '../../lib/gsap'
 import { color } from '../../lib/tokens'
 import { useCountdown } from '../../lib/useCountdown'
+import { useAuth } from '../../auth/context'
+import { api, ApiError } from '../../lib/api'
 import { useToast } from '../../toast/context'
+import { signAndSubmit, type SignBytes } from '../../wallet/sendUsdc'
+
+const SignButton = lazy(() => import('../../wallet/SignButton'))
 
 type Tab = 'active' | 'completed'
 
 export function MyChallenges() {
   const [tab, setTab] = useState<Tab>('active')
+  const { mine, error, refresh } = useMine()
+  const active = mine?.active ?? []
+  const finished = mine?.finished ?? []
   const root = useRef<HTMLDivElement>(null)
 
   useMotion(
@@ -59,26 +69,41 @@ export function MyChallenges() {
       <Tabs
         label="Challenges"
         tabs={[
-          { id: 'active', label: 'Active', count: participations.length },
-          { id: 'completed', label: 'Finished', count: pastChallenges.length },
+          { id: 'active', label: 'Active', count: mine ? active.length : undefined },
+          { id: 'completed', label: 'Finished', count: mine ? finished.length : undefined },
         ]}
         active={tab}
         onChange={setTab}
       />
-      {tab === 'active' ? (
-        <div className="mt-6 space-y-5">
-          {participations.map((p) => (
-            <ChallengeProgress key={p.challengeId} p={p} c={getChallenge(p.challengeId)!} />
-          ))}
-        </div>
+      {!mine ? (
+        error ? <RetryPanel className="mt-6" onRetry={refresh} /> : <PanelSkeleton className="mt-6" rows={4} />
+      ) : tab === 'active' ? (
+        active.length ? (
+          <div className="mt-6 space-y-5">
+            {active.map(({ c, p }) => (
+              <ChallengeProgress key={c.id} p={p} c={c} onChanged={refresh} />
+            ))}
+          </div>
+        ) : (
+          <div className="mt-6 rounded-3xl bg-surface px-6 py-14 text-center ring-1 ring-line/70">
+            <h2 className="text-2xl font-bold">You’re not in a challenge yet</h2>
+            <p className="mx-auto mt-2 max-w-md text-slate">Find one that fits, or start your own.</p>
+            <div className="mt-6 flex justify-center gap-2">
+              <Button to="/explore">Explore challenges</Button>
+              <Button to="/create" variant="secondary">
+                Create one
+              </Button>
+            </div>
+          </div>
+        )
       ) : (
-        <Finished />
+        <Finished items={finished} />
       )}
     </div>
   )
 }
 
-function ChallengeProgress({ p, c }: { p: Participation; c: Challenge }) {
+function ChallengeProgress({ p, c, onChanged }: { p: Participation; c: Challenge; onChanged?: () => void }) {
   const [freeze, setFreeze] = useState(false)
   const [frozen, setFrozen] = useState(p.freezeUsed)
   const toast = useToast()
@@ -239,6 +264,7 @@ function ChallengeProgress({ p, c }: { p: Participation; c: Challenge }) {
           onConfirm={() => {
             setFrozen(true)
             toast({ title: 'Freeze scheduled', body: `Days ${p.today + 1}–${p.today + c.freeze.days} of ${c.title} are paused.` })
+            onChanged?.()
           }}
         />
       )}
@@ -258,9 +284,33 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
 
 function FreezeSheet({ c, p, onClose, onConfirm }: { c: Challenge; p: Participation; onClose: () => void; onConfirm: () => void }) {
   const [done, setDone] = useState(false)
+  const { live } = useAuth()
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  // Challenges with money in escrow record the freeze on-chain, signed by the person's wallet.
+  const onChain = Boolean((c as { escrow?: unknown }).escrow)
   const missedToday = p.days[p.today - 1]?.state === 'failed'
   const from = p.today + 1
   const to = p.today + c.freeze.days
+
+  async function freezeLive(sign?: SignBytes) {
+    setBusy(true)
+    const path = `/challenges/${encodeURIComponent(c.id)}`
+    try {
+      const r = await api<{ status: string; transaction?: string }>(`${path}/freeze`, { method: 'POST', body: { day: from } })
+      if (r.status === 'needs_signature' && r.transaction && sign) {
+        const signature = await signAndSubmit(r.transaction, sign)
+        await api(`${path}/freeze/confirm`, { method: 'POST', body: { signature } })
+      }
+      onConfirm()
+      setDone(true)
+    } catch (err) {
+      const declined = /reject|declin|cancel/i.test(String(err))
+      toast({ tone: 'error', title: declined ? 'Freeze cancelled' : 'Couldn’t freeze', body: err instanceof ApiError ? err.message : declined ? 'Nothing changed.' : 'Please try again.', inbox: false })
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
     <Sheet
@@ -276,16 +326,26 @@ function FreezeSheet({ c, p, onClose, onConfirm }: { c: Challenge; p: Participat
             <Button variant="secondary" className="flex-1" onClick={onClose}>
               Not now
             </Button>
-            <Button
-              className="flex-1"
-              disabled={missedToday}
-              onClick={() => {
-                onConfirm()
-                setDone(true)
-              }}
-            >
-              Freeze days {from}–{to}
-            </Button>
+            {live && onChain ? (
+              <div className="flex-1">
+                <Suspense fallback={<Button className="w-full" busy>Freeze days {from}–{to}</Button>}>
+                  <SignButton label={`Freeze days ${from}–${to}`} disabled={missedToday} onSign={(sign) => freezeLive(sign)} />
+                </Suspense>
+              </div>
+            ) : (
+              <Button
+                className="flex-1"
+                disabled={missedToday}
+                busy={busy}
+                onClick={() => {
+                  if (live) return void freezeLive()
+                  onConfirm()
+                  setDone(true)
+                }}
+              >
+                Freeze days {from}–{to}
+              </Button>
+            )}
           </div>
         )
       }
@@ -322,10 +382,11 @@ function FreezeSheet({ c, p, onClose, onConfirm }: { c: Challenge; p: Participat
   )
 }
 
-function Finished() {
+function Finished({ items }: { items: PastItem[] }) {
+  if (!items.length) return <p className="mt-6 rounded-3xl bg-surface px-6 py-12 text-center text-slate ring-1 ring-line/70">Finished challenges and what you earned show up here.</p>
   return (
     <ul className="mt-6 divide-y divide-line overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70">
-      {pastChallenges.map((h) => {
+      {items.map((h) => {
         const ok = h.result === 'Completed'
         return (
           <li key={h.id} className="flex items-center gap-4 px-5 py-4 sm:px-7">

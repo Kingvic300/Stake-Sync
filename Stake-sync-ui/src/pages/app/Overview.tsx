@@ -1,13 +1,18 @@
 import { ArrowUpRight, Check, Clock, Hourglass, KeyRound, Plus, Scale, TrendingUp } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../../auth/context'
 import { Strikes } from '../../components/DayGrid'
 import { AddMoneySheet } from '../../components/AddMoneySheet'
 import { JoinCodeSheet } from '../../components/JoinCode'
 import { Button, Panel, ProviderMark } from '../../components/ui'
-import { challenges, feed, getChallenge, participations, profile, wallet } from '../../data/mock'
-import type { Participation } from '../../data/types'
+import { challenges, feed, profile } from '../../data/mock'
+import type { Challenge, Notice, Participation } from '../../data/types'
+import { useMine, type MineItem } from '../../data/useMine'
+import { RetryPanel } from '../../components/RetryPanel'
+import { AppPageSkeleton } from '../../components/Skeleton'
+import { useApiData } from '../../lib/useApiData'
+import { useInbox } from '../../notifications/context'
 import { cx, usd, usdShort } from '../../lib/format'
 import { gsap, prefersMotion, useMotion } from '../../lib/gsap'
 import { stakeLabel, tileClass } from '../../lib/styles'
@@ -22,6 +27,14 @@ export function Overview() {
   const root = useRef<HTMLDivElement>(null)
   const first = session?.name.split(' ')[0] || 'there'
   const [code, setCode] = useState(false)
+  // Read the clock once per visit, not on every render.
+  const [today] = useState(() => {
+    const now = new Date()
+    const h = now.getHours()
+    return { date: now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }), greeting: h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening' }
+  })
+  const { mine, error, refresh } = useMine()
+  const items = mine?.active ?? []
 
   // One load moment: this week's tiles fill in, then the headline numbers count up.
   useMotion(() => {
@@ -45,8 +58,10 @@ export function Overview() {
     <div ref={root} className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
       <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-slate">Thursday, October 8</p>
-          <h1 className="mt-1 text-4xl font-bold sm:text-5xl">Good evening, {first}</h1>
+          <p className="text-slate">{today.date}</p>
+          <h1 className="mt-1 text-4xl font-bold sm:text-5xl">
+            {today.greeting}, {first}
+          </h1>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="ghost" onClick={() => setCode(true)}>
@@ -61,17 +76,23 @@ export function Overview() {
         </div>
       </header>
 
-      <div className="mt-8 grid gap-5 lg:grid-cols-[1.55fr_1fr]">
-        <Today />
-        <Balance />
-      </div>
+      {!mine ? (
+        error ? <RetryPanel className="mt-8" onRetry={refresh} /> : <AppPageSkeleton />
+      ) : (
+        <>
+          <div className="mt-8 grid gap-5 lg:grid-cols-[1.55fr_1fr]">
+            <Today items={items} />
+            <Balance />
+          </div>
 
-      <Stats />
+          <Stats active={items.length} />
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-[1.55fr_1fr]">
-        <ThisWeek />
-        <Activity />
-      </div>
+          <div className="mt-5 grid gap-5 lg:grid-cols-[1.55fr_1fr]">
+            <ThisWeek items={items} />
+            <Activity />
+          </div>
+        </>
+      )}
 
       <Recommended />
       {code && <JoinCodeSheet onClose={() => setCode(false)} />}
@@ -81,22 +102,33 @@ export function Overview() {
 
 /* ------------------------------------------------------------------ Today */
 
-function Today() {
-  const done = participations.filter((p) => p.days[p.today - 1]?.state === 'verified').length
+function Today({ items }: { items: MineItem[] }) {
+  const done = items.filter(({ p }) => p.days[p.today - 1]?.state === 'verified').length
+  if (!items.length) {
+    return (
+      <Panel>
+        <h2 className="text-2xl font-bold">Today</h2>
+        <p className="mt-2 text-slate">You’re not in a challenge yet. Pick one and your daily checklist shows up here.</p>
+        <Button to="/explore" className="mt-5">
+          Find a challenge
+        </Button>
+      </Panel>
+    )
+  }
   return (
     <Panel flush>
       <div className="flex items-center justify-between gap-4 px-5 pt-5 sm:px-7 sm:pt-7">
         <div>
           <h2 className="text-2xl font-bold">Today</h2>
           <p className="text-slate">
-            {done} of {participations.length} challenges done today
+            {done} of {items.length} challenges done today
           </p>
         </div>
-        <Ring value={done} total={participations.length} />
+        <Ring value={done} total={items.length} />
       </div>
       <ul className="mt-4 divide-y divide-line">
-        {participations.map((p) => (
-          <TodayRow key={p.challengeId} p={p} />
+        {items.map(({ c, p }) => (
+          <TodayRow key={c.id} p={p} c={c} />
         ))}
       </ul>
       <div className="border-t border-line px-5 py-3.5 sm:px-7">
@@ -129,8 +161,7 @@ function Ring({ value, total }: { value: number; total: number }) {
   )
 }
 
-function TodayRow({ p }: { p: Participation }) {
-  const c = getChallenge(p.challengeId)!
+function TodayRow({ p, c }: { p: Participation; c: Challenge }) {
   const today = p.days[p.today - 1]?.state
   const left = useCountdown(p.nextDeadline)
   const count = c.mode === 'count'
@@ -184,7 +215,11 @@ function Balance() {
   const [claimed, setClaimed] = useState<number | null>(null)
   const [adding, setAdding] = useState(false)
 
+  const navigate = useNavigate()
+
   function claim() {
+    // Each claim is a transaction the person's wallet signs; the wallet page lists them.
+    if (ledger.live) return navigate('/wallet#claims')
     if (!navigator.onLine) return toast({ tone: 'error', title: 'Couldn’t claim right now', body: 'You’re offline. Your money is safe in escrow; try again when you’re back online.' })
     if (ledger.claimable <= 0) return toast({ tone: 'info', title: 'Nothing to claim yet', body: 'Rewards become claimable when a challenge settles.' })
     const before = ledger.available
@@ -255,13 +290,20 @@ function Balance() {
 
 /* ------------------------------------------------------------------ Stats */
 
-function Stats() {
-  const rate = (profile.completed / profile.entered) * 100
+function Stats({ active }: { active: number }) {
+  const { session } = useAuth()
+  const ledger = useLedger()
+  const me = useApiData<{ score: number; entered: number; completed: number; completionRate: number | null }>(
+    session?.username ? `/users/${encodeURIComponent(session.username)}` : null,
+    () => ({ score: profile.score, entered: profile.entered, completed: profile.completed, completionRate: (profile.completed / profile.entered) * 100 }),
+  ).data
+  const score = me?.score ?? 0
+  const rate = me?.completionRate ?? 0
   const items = [
-    { label: 'Commitment score', count: profile.score, digits: 0, text: String(profile.score), sub: '+12 this month', up: true },
-    { label: 'Completion rate', count: rate, digits: 1, suffix: '%', text: `${rate.toFixed(1)}%`, sub: `${profile.completed} of ${profile.entered} challenges` },
-    { label: 'Active challenges', count: participations.length, digits: 0, text: String(participations.length), sub: `${usd(wallet.locked)} staked` },
-    { label: 'Rewards earned', count: wallet.lifetimeRewards, digits: 2, prefix: '$', text: usd(wallet.lifetimeRewards, { cents: true }), sub: 'Lifetime' },
+    { label: 'Commitment score', count: score, digits: 0, text: String(score), sub: me?.entered ? 'Grows as you finish challenges' : 'Finish a challenge to start building it', up: false },
+    { label: 'Completion rate', count: rate, digits: 1, suffix: '%', text: me?.completionRate === null ? '—' : `${rate.toFixed(1)}%`, sub: `${me?.completed ?? 0} of ${me?.entered ?? 0} challenges` },
+    { label: 'Active challenges', count: active, digits: 0, text: String(active), sub: `${usd(ledger.locked)} staked` },
+    { label: 'Rewards earned', count: ledger.lifetimeRewards, digits: 2, prefix: '$', text: usd(ledger.lifetimeRewards, { cents: true }), sub: 'Lifetime' },
   ]
   return (
     <dl className="mt-5 grid grid-cols-2 overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70 lg:grid-cols-4">
@@ -288,9 +330,8 @@ function Stats() {
 
 /* -------------------------------------------------------------- This week */
 
-function ThisWeek() {
-  const rows = participations.map((p) => {
-    const c = getChallenge(p.challengeId)!
+function ThisWeek({ items }: { items: MineItem[] }) {
+  const rows = items.map(({ c, p }) => {
     const start = Math.max(0, p.today - 7)
     const week = p.days.slice(start, p.today)
     const pad = Array.from({ length: 7 - week.length }, (_, i) => ({ day: -i, state: 'upcoming' as const }))
@@ -351,12 +392,32 @@ const activity = [
   { id: 'a4', icon: Scale, tone: 'bg-gold-soft text-gold-ink', text: 'A moderator asked for evidence on your dispute', at: '1d' },
 ]
 
+const KIND_ICON: Partial<Record<Notice['kind'], { icon: typeof Check; tone: string }>> = {
+  verified: { icon: Check, tone: 'bg-cobalt-soft text-cobalt-deep' },
+  completed: { icon: Check, tone: 'bg-calm-soft text-calm' },
+  leaderboard: { icon: TrendingUp, tone: 'bg-calm-soft text-calm' },
+  dispute: { icon: Scale, tone: 'bg-gold-soft text-gold-ink' },
+  reward: { icon: TrendingUp, tone: 'bg-gold-soft text-gold-ink' },
+}
+
+function ago(iso: string) {
+  const m = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60_000))
+  return m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`
+}
+
 function Activity() {
+  const { live } = useAuth()
+  const inbox = useInbox()
+  // With the API, the latest notifications are the activity; the demo keeps its sample list.
+  const list = live
+    ? inbox.items.slice(0, 4).map((n) => ({ id: n.id, ...(KIND_ICON[n.kind] ?? { icon: Clock, tone: 'bg-tile text-slate' }), text: n.title, at: ago(n.at) }))
+    : activity
   return (
     <Panel>
       <h2 className="text-2xl font-bold">Activity</h2>
+      {list.length === 0 && <p className="mt-4 text-slate">Verified days, rank changes and rewards show up here.</p>}
       <ul className="mt-5 space-y-4">
-        {activity.map((a) => (
+        {list.map((a) => (
           <li key={a.id} className="flex items-start gap-3">
             <span className={cx('grid size-9 shrink-0 place-items-center rounded-xl', a.tone)}>
               <a.icon size={16} strokeWidth={2.5} />
@@ -366,7 +427,7 @@ function Activity() {
           </li>
         ))}
       </ul>
-      <div className="mt-6 border-t border-line pt-4">
+      <div className={cx('mt-6 border-t border-line pt-4', live && 'hidden')}>
         <h3 className="font-sans text-sm font-semibold text-slate">From your challenges</h3>
         <ul className="mt-2 space-y-1.5 text-[15px]">
           {feed.slice(0, 3).map((f) => (
@@ -381,13 +442,15 @@ function Activity() {
 /* ------------------------------------------------------------ Recommended */
 
 function Recommended() {
-  const picks = challenges.filter((c) => c.status === 'open').slice(0, 3)
+  const picks =
+    useApiData<Challenge[], { items: Challenge[] }>('/challenges?status=open&sort=trending&limit=3', () => challenges.filter((c) => c.status === 'open').slice(0, 3), (r) => r.items).data ?? []
+  if (!picks.length) return null
   return (
     <section className="mt-10">
       <div className="flex items-end justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold">Recommended for you</h2>
-          <p className="text-slate">Based on your GitHub and Solana activity</p>
+          <p className="text-slate">Popular challenges you can still join</p>
         </div>
         <Link to="/explore" className="hidden text-[15px] font-semibold text-cobalt hover:underline sm:block">
           Explore all
