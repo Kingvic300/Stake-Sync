@@ -5,8 +5,9 @@ export interface AdminSession {
   name: string
   email: string
   role: AdminRole
-  accessToken: string
-  refreshToken: string
+  /** Present when signed in against the real API. */
+  accessToken?: string
+  refreshToken?: string
 }
 
 export interface AdminAuth {

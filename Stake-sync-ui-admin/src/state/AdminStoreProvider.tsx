@@ -1,126 +1,83 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useAdminAuth } from '../auth/context'
-import type {
-  AdminDispute,
-  AdminHealthResponse,
-  AdminReport,
-  Approval,
-  AuditEntry,
-  DisputeStatus,
-  ProofReview,
-  ProviderHealth,
-  ProviderStatus,
-  RiskFlag,
-} from '../data/admin'
-import type { Provider } from '../data/types'
-import { api, apiEnabled } from '../lib/api'
-import { providerKey } from '../lib/providers'
-import { AdminStoreContext } from './context'
-import { useToast } from '../toast/context'
+import { audit as seedAudit, disputes as seedDisputes, proofReviews, providerHealth, riskFlags, reports } from '../data/admin'
+import { AdminStoreContext, type Approval, type Outage } from './context'
 
-const CAN_REVIEW = ['Super admin', 'Moderator', 'Support']
-const CAN_MODERATE = ['Super admin', 'Moderator']
+let seq = 100
 
+/**
+ * Admin actions in one place. Every action needs a reason and lands in the audit log;
+ * high-impact ones go to a second admin for approval (four-eyes rule).
+ */
 export function AdminStoreProvider({ children }: { children: ReactNode }) {
   const { session } = useAdminAuth()
-  const toast = useToast()
-  const [disputes, setDisputes] = useState<AdminDispute[]>([])
-  const [reviews, setReviews] = useState<ProofReview[]>([])
-  const [risks, setRisks] = useState<RiskFlag[]>([])
-  const [reports, setReports] = useState<AdminReport[]>([])
-  const [approvals, setApprovals] = useState<Approval[]>([])
-  const [audit, setAudit] = useState<AuditEntry[]>([])
-  const [providers, setProviders] = useState<ProviderHealth[]>([])
-  const [outages, setOutages] = useState<AdminHealthResponse['incidents']>([])
-  const [loading, setLoading] = useState(false)
+  const actor = session?.name ?? 'Unknown admin'
+  const [disputes, setDisputes] = useState(seedDisputes)
+  const [reviews, setReviews] = useState(proofReviews)
+  const [risks, setRisks] = useState(riskFlags)
+  const [reportIds, setReportIds] = useState(reports.map((r) => r.id))
+  const [audit, setAudit] = useState(seedAudit)
+  const [outages, setOutages] = useState<Outage[]>([])
+  const [health, setHealth] = useState<Record<string, (typeof providerHealth)[number]['status']>>(() =>
+    Object.fromEntries(providerHealth.map((p) => [p.provider, p.status])),
+  )
+  const [approvals, setApprovals] = useState<Approval[]>([
+    { id: 'ap-1', action: 'Restrict account', target: '@builder_4472', reason: 'Linked to a 3-account funding cluster', requestedBy: 'Tunde Bakare', at: '2026-10-08T16:20:00Z' },
+  ])
 
-  const refresh = useCallback(async () => {
-    if (!apiEnabled || !session?.accessToken) return
-    setLoading(true)
-    const role = session.role
-    const jobs: Promise<void>[] = [
-      api<AdminDispute[]>('/admin/disputes').then(setDisputes).catch((e) => toast({ tone: 'error', title: 'Couldn’t load disputes', body: e instanceof Error ? e.message : 'Try again.' })),
-      api<RiskFlag[]>('/admin/risk')
-        .then(async (active) => setRisks([...active, ...(await api<RiskFlag[]>('/admin/risk?status=cleared'))]))
-        .catch((e) => toast({ tone: 'error', title: 'Couldn’t load risk cases', body: e instanceof Error ? e.message : 'Try again.' })),
-      api<Approval[]>('/admin/approvals').then(setApprovals).catch((e) => toast({ tone: 'error', title: 'Couldn’t load approvals', body: e instanceof Error ? e.message : 'Try again.' })),
-      api<AdminHealthResponse>('/admin/health').then((r) => { setProviders(r.providers); setOutages(r.incidents) }).catch((e) => toast({ tone: 'error', title: 'Couldn’t load provider health', body: e instanceof Error ? e.message : 'Try again.' })),
-      api<AuditEntry[]>('/admin/audit').then(setAudit).catch((e) => toast({ tone: 'error', title: 'Couldn’t load audit log', body: e instanceof Error ? e.message : 'Try again.' })),
-    ]
-    if (CAN_REVIEW.includes(role)) jobs.push(api<ProofReview[]>('/admin/reviews').then(setReviews).catch((e) => toast({ tone: 'error', title: 'Couldn’t load proof reviews', body: e instanceof Error ? e.message : 'Try again.' })))
-    else setReviews([])
-    if (CAN_MODERATE.includes(role)) jobs.push(api<AdminReport[]>('/admin/reports').then(setReports).catch((e) => toast({ tone: 'error', title: 'Couldn’t load reports', body: e instanceof Error ? e.message : 'Try again.' })))
-    else setReports([])
-    await Promise.all(jobs)
-    setLoading(false)
-  }, [session?.accessToken, session?.role, toast])
+  const log = useCallback(
+    (action: string, target: string, reason: string) => {
+      seq += 1
+      setAudit((a) => [{ id: `a-${seq}`, at: new Date().toISOString(), actor, action, target, reason }, ...a])
+    },
+    [actor],
+  )
 
-  useEffect(() => {
-    void refresh()
-  }, [refresh])
-
-  const perform = useCallback(async (request: () => Promise<unknown>) => {
-    try {
-      await request()
-      return true
-    } catch (e) {
-      toast({ tone: 'error', title: 'Couldn’t save changes', body: e instanceof Error ? e.message : 'Try again.' })
-      return false
-    }
-  }, [toast])
-
-  const setDispute = useCallback(async (id: string, status: DisputeStatus, reason: string) => {
-    const ok = await perform(async () => {
-      if (status === 'In review') return api(`/admin/disputes/${id}/review`, { method: 'POST' })
-      if (status === 'Waiting on user') return api(`/admin/disputes/${id}/request-evidence`, { method: 'POST', body: { message: reason } })
-      return api(`/admin/disputes/${id}/decide`, { method: 'POST', body: { upheld: status === 'Approved', reason } })
-    })
-    if (ok) await refresh()
-    return ok
-  }, [perform, refresh])
-
-  const resolveReview = useCallback(async (id: string, approved: boolean, reason: string) => {
-    const ok = await perform(() => api(`/admin/reviews/${id}`, { method: 'POST', body: { approve: approved, reason } }))
-    if (ok) await refresh()
-    return ok
-  }, [perform, refresh])
-
-  const setRisk = useCallback(async (id: string, status: RiskFlag['status'], reason: string) => {
-    const ok = await perform(() => api(`/admin/risk/${id}`, { method: 'POST', body: { status: status.toLowerCase(), reason } }))
-    if (ok) await refresh()
-    return ok
-  }, [perform, refresh])
-
-  const resolveReport = useCallback(async (id: string, action: string, reason: string) => {
-    const backendAction = action === 'Dismissed report' ? 'dismiss' : action === 'Muted user' ? 'mute' : 'remove'
-    const ok = await perform(() => api(`/admin/reports/${id}`, { method: 'POST', body: { action: backendAction, reason } }))
-    if (ok) await refresh()
-    return ok
-  }, [perform, refresh])
-
-  const decideApproval = useCallback(async (id: string, approve: boolean) => {
-    const ok = await perform(() => api(`/admin/approvals/${id}`, { method: 'POST', body: { approve } }))
-    if (ok) await refresh()
-    return ok
-  }, [perform, refresh])
-
-  const declareOutage = useCallback(async (o: { provider: Provider; from: string; to: string; reason: string }) => {
-    const ok = await perform(() => api('/admin/outages', { method: 'POST', body: { ...o, provider: providerKey(o.provider) } }))
-    if (ok) await refresh()
-    return ok
-  }, [perform, refresh])
-
-  const endOutage = useCallback(async (id: string, reason: string) => {
-    const ok = await perform(() => api(`/admin/outages/${id}/end`, { method: 'POST', body: { reason } }))
-    if (ok) await refresh()
-    return ok
-  }, [perform, refresh])
-
-  const health = useMemo(() => Object.fromEntries(providers.map((p) => [p.provider, p.status])) as Record<string, ProviderStatus>, [providers])
-  const value = useMemo(() => ({
-    disputes, reviews, risks, reports, approvals, audit, providers, health, outages, loading,
-    refresh, setDispute, resolveReview, setRisk, resolveReport, decideApproval, declareOutage, endOutage,
-  }), [disputes, reviews, risks, reports, approvals, audit, providers, health, outages, loading, refresh, setDispute, resolveReview, setRisk, resolveReport, decideApproval, declareOutage, endOutage])
+  const value = useMemo(
+    () => ({
+      disputes,
+      reviews,
+      risks,
+      reportIds,
+      audit,
+      approvals,
+      outages,
+      health,
+      log,
+      setDispute: (id: string, status: (typeof disputes)[number]['status'], reason: string) => {
+        setDisputes((d) => d.map((x) => (x.id === id ? { ...x, status, locked: status === 'Approved' ? 0 : x.locked } : x)))
+        log(status === 'Approved' ? 'Approved completion' : status === 'Failure confirmed' ? 'Confirmed failure' : `Set dispute to ${status}`, `Dispute ${id.toUpperCase()}`, reason)
+      },
+      resolveReview: (id: string, approved: boolean, reason: string) => {
+        setReviews((r) => r.filter((x) => x.id !== id))
+        log(approved ? 'Approved proof' : 'Rejected proof', `Review ${id}`, reason)
+      },
+      setRisk: (id: string, status: (typeof risks)[number]['status'], reason: string) => {
+        setRisks((r) => r.map((x) => (x.id === id ? { ...x, status } : x)))
+        log(`Marked ${status.toLowerCase()}`, `Risk flag ${id}`, reason)
+      },
+      resolveReport: (id: string, action: string, reason: string) => {
+        setReportIds((r) => r.filter((x) => x !== id))
+        log(action, `Report ${id}`, reason)
+      },
+      requestApproval: (action: string, target: string, reason: string) => {
+        seq += 1
+        setApprovals((a) => [{ id: `ap-${seq}`, action, target, reason, requestedBy: actor, at: new Date().toISOString() }, ...a])
+        log(`Requested approval: ${action}`, target, reason)
+      },
+      decideApproval: (id: string, approve: boolean) => {
+        const item = approvals.find((a) => a.id === id)
+        setApprovals((a) => a.filter((x) => x.id !== id))
+        if (item) log(approve ? `Approved: ${item.action}` : `Declined: ${item.action}`, item.target, `Second approver for request by ${item.requestedBy}`)
+      },
+      declareOutage: (o: Outage, reason: string) => {
+        setOutages((all) => [o, ...all])
+        setHealth((h) => ({ ...h, [o.provider]: 'outage' }))
+        log('Declared outage', `${o.provider}, ${o.from} to ${o.to}`, `${reason}. ${o.protected} checks protected from penalties`)
+      },
+    }),
+    [disputes, reviews, risks, reportIds, audit, approvals, outages, health, log, actor],
+  )
 
   return <AdminStoreContext.Provider value={value}>{children}</AdminStoreContext.Provider>
 }

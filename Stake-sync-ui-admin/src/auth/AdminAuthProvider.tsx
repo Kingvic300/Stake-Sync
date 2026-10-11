@@ -8,8 +8,7 @@ const KEY = 'stakesync.admin'
 function load(): AdminSession | null {
   try {
     const raw = sessionStorage.getItem(KEY)
-    const session = raw ? (JSON.parse(raw) as AdminSession) : null
-    return session?.accessToken ? session : null
+    return raw ? (JSON.parse(raw) as AdminSession) : null
   } catch {
     return null
   }

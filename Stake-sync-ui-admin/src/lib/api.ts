@@ -1,4 +1,4 @@
-// Talks to the Stake-Sync API when VITE_API_URL is set; screens use empty states otherwise.
+// Talks to the Stake-Sync API when VITE_API_URL is set. Without it, pages use their demo data.
 
 const BASE = import.meta.env.VITE_API_URL?.replace(/\/$/, '')
 export const apiEnabled = Boolean(BASE)
@@ -80,26 +80,4 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
     throw new ApiError(data?.message ?? 'Something went wrong. Please try again.', data?.code ?? 'error', res.status)
   }
   return data as T
-}
-
-/** Authenticated file response, used for review evidence that must not be public. */
-export async function apiFile(path: string, signal?: AbortSignal): Promise<Blob> {
-  if (!BASE) throw new ApiError('The admin API isn’t configured.', 'not_configured', 0)
-  let token = binding?.get()?.accessToken
-  let res: Response
-  try {
-    res = await fetch(`${BASE}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal })
-    if (res.status === 401 && (await refresh())) {
-      token = binding?.get()?.accessToken
-      res = await fetch(`${BASE}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal })
-    }
-  } catch (e) {
-    if (e instanceof DOMException && e.name === 'AbortError') throw e
-    throw new ApiError('We can’t reach the server. Check your connection and try again.', 'network', 0)
-  }
-  if (!res.ok) {
-    const data = (await res.json().catch(() => null)) as { message?: string; code?: string } | null
-    throw new ApiError(data?.message ?? 'Something went wrong. Please try again.', data?.code ?? 'error', res.status)
-  }
-  return res.blob()
 }

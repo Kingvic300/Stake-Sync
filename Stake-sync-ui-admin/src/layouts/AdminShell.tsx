@@ -25,10 +25,11 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useAdminAuth } from '../auth/context'
-import { FINANCE_ROLES, LOG_ROLES, REPORT_ROLES, REVIEW_ROLES } from '../auth/roles'
+import { FINANCE_ROLES, LOG_ROLES } from '../auth/roles'
 import { Logo } from '../components/Logo'
 import { ScrollToTop } from '../components/ScrollToTop'
 import { Avatar } from '../components/ui'
+import { adminChallenges, adminUsers, reports } from '../data/admin'
 import { cx } from '../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../lib/gsap'
 import { useAdmin } from '../state/context'
@@ -45,12 +46,10 @@ interface NavItem {
 }
 
 function useNav(): { title: string; items: NavItem[] }[] {
-  const { disputes, reviews, risks, reports, approvals } = useAdmin()
+  const { disputes, reviews, risks, reportIds, approvals } = useAdmin()
   const { session } = useAdminAuth()
   const seesLogs = Boolean(session && LOG_ROLES.includes(session.role))
   const seesFinance = Boolean(session && FINANCE_ROLES.includes(session.role))
-  const seesReviews = Boolean(session && REVIEW_ROLES.includes(session.role))
-  const seesReports = Boolean(session && REPORT_ROLES.includes(session.role))
   const open = (s: string) => s !== 'Approved' && s !== 'Failure confirmed'
   return [
     { title: '', items: [{ to: '/', label: 'Overview', icon: Gauge }] },
@@ -58,9 +57,9 @@ function useNav(): { title: string; items: NavItem[] }[] {
       title: 'Queues',
       items: [
         { to: '/disputes', label: 'Disputes', icon: Scale, count: disputes.filter((d) => open(d.status)).length },
-        ...(seesReviews ? [{ to: '/reviews', label: 'Proof reviews', icon: Camera, count: reviews.length }] : []),
+        { to: '/reviews', label: 'Proof reviews', icon: Camera, count: reviews.length },
         { to: '/risk', label: 'Risk and Sybil', icon: ShieldAlert, count: risks.filter((r) => r.status === 'Open').length },
-        ...(seesReports ? [{ to: '/reports', label: 'Reports', icon: Flag, count: reports.length }] : []),
+        { to: '/reports', label: 'Reports', icon: Flag, count: reportIds.length },
         { to: '/approvals', label: 'Approvals', icon: KeyRound, count: approvals.length },
       ],
     },
@@ -76,7 +75,7 @@ function useNav(): { title: string; items: NavItem[] }[] {
     {
       title: 'Money',
       items: [
-        ...(seesFinance ? [{ to: '/escrow', label: 'Escrow and settlements', icon: Landmark }] : []),
+        { to: '/escrow', label: 'Escrow and settlements', icon: Landmark },
         ...(seesFinance ? [{ to: '/treasury', label: 'Treasury', icon: WalletIcon }] : []),
       ],
     },
@@ -157,8 +156,12 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
   const [i, setI] = useState(0)
   const root = useRef<HTMLDivElement>(null)
 
-  const items = groups.flatMap((g) => g.items.map((n) => ({ label: n.label, hint: 'Page', to: n.to })))
-    .filter((x) => `${x.label} ${x.hint}`.toLowerCase().includes(q.toLowerCase()))
+  const items = [
+    ...groups.flatMap((g) => g.items.map((n) => ({ label: n.label, hint: 'Page', to: n.to }))),
+    ...adminUsers.map((u) => ({ label: u.person.name, hint: `User @${u.person.handle}`, to: `/users?u=${u.person.handle}` })),
+    ...adminChallenges.map((c) => ({ label: c.title, hint: `Challenge, ${c.host}`, to: `/challenges?c=${c.id}` })),
+    ...reports.map((r) => ({ label: `Report on @${r.author.handle}`, hint: r.reason, to: '/reports' })),
+  ].filter((x) => `${x.label} ${x.hint}`.toLowerCase().includes(q.toLowerCase()))
   const shown = items.slice(0, 8)
 
   useGSAP(
@@ -204,7 +207,7 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
               if (e.key === 'Enter' && shown[i]) go(shown[i].to)
               if (e.key === 'Escape') onClose()
             }}
-            placeholder="Search pages"
+            placeholder="Search pages, users, challenges"
             aria-label="Search"
             className="h-14 flex-1 bg-transparent text-[16px] outline-none"
           />

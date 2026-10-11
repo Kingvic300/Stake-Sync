@@ -187,7 +187,9 @@ export function Treasury() {
         title="Treasury"
         intro="Stake-Sync’s revenue: the joining fee on every stake and the platform’s share of forfeits. The escrow program pays it straight to the treasury wallet when each challenge settles."
       />
-      {!apiEnabled ? <div className="rounded-3xl bg-surface px-5 py-12 text-center text-slate ring-1 ring-line/70">Treasury data appears here when the admin API is configured.</div> : !data ? (
+      {!apiEnabled && <p className="-mt-4 mb-6 rounded-2xl bg-gold-soft px-4 py-3 text-sm text-gold-ink">Showing sample numbers. Set VITE_API_URL to see the live treasury.</p>}
+
+      {!data ? (
         error ? (
           <div className="rounded-3xl bg-surface px-5 py-12 text-center ring-1 ring-line/70">
             <p className="font-semibold">The treasury didn’t load</p>

@@ -7,6 +7,7 @@ import { Bone } from '../components/Skeleton'
 import { Tabs } from '../components/Tabs'
 import { Button, PageHeader, Tag } from '../components/ui'
 import type { ErrorDetail, ErrorGroupRow } from '../data/logs'
+import { apiEnabled } from '../lib/api'
 import { compact, cx } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import { stamp, timeAgo } from '../lib/time'
@@ -200,6 +201,8 @@ export function ErrorLog() {
   return (
     <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16">
       <PageHeader title="Error log" intro="Problems grouped by cause, with how often they happen and who they affect. Resolve one when it’s fixed; it reopens if it happens again." />
+      {!apiEnabled && <p className="-mt-4 mb-6 rounded-2xl bg-gold-soft px-4 py-3 text-sm text-gold-ink">Showing sample errors. Set VITE_API_URL to see the live error log.</p>}
+
       <Tabs<StatusTab>
         label="Error status"
         active={tab}

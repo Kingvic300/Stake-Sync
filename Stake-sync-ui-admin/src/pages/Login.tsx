@@ -5,7 +5,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router'
 import { useAdminAuth, type AdminSession } from '../auth/context'
 import { Logo } from '../components/Logo'
 import { Button, Field } from '../components/ui'
-import type { AdminRole } from '../data/admin'
+import { admins, type AdminRole } from '../data/admin'
 import { api, apiEnabled, ApiError } from '../lib/api'
 import { cx } from '../lib/format'
 import { inputBase, inputClass } from '../lib/styles'
@@ -28,7 +28,7 @@ export function Login() {
   const navigate = useNavigate()
   const from = (useLocation().state as { from?: string } | null)?.from ?? '/'
   const [step, setStep] = useState<Step>('password')
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(apiEnabled ? '' : 'victor@stakesync.app')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
@@ -42,7 +42,6 @@ export function Login() {
   }, [step, enroll])
 
   if (session) return <Navigate to="/" replace />
-  if (!apiEnabled) return <main className="grid min-h-dvh place-items-center px-4"><div className="max-w-md rounded-3xl bg-surface p-8 text-center ring-1 ring-line/70"><Logo /><h1 className="mt-8 text-3xl font-bold">Admin API is not configured</h1><p className="mt-2 text-slate">Set VITE_API_URL to sign in to the admin console.</p></div></main>
 
   function finish(r: LoginResponse, accessToken = r.accessToken) {
     const s: AdminSession = { name: r.user.name, email: r.user.email, role: r.user.adminRole, accessToken, refreshToken: r.refreshToken }
@@ -79,8 +78,22 @@ export function Login() {
     }
   }
 
+  function submitDemo() {
+    if (step === 'password') {
+      const admin = admins.find((a) => a.email === email.trim().toLowerCase())
+      if (!admin || password.length < 8) return setError('That email and password don’t match an admin account.')
+      setError('')
+      return setStep('code')
+    }
+    if (!/^\d{6}$/.test(code)) return setError('Enter the 6-digit code from your authenticator app.')
+    const admin = admins.find((a) => a.email === email.trim().toLowerCase())!
+    signIn({ name: admin.person.name, email: admin.email, role: admin.role })
+    navigate(from, { replace: true })
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault()
+    if (!apiEnabled) return submitDemo()
     setBusy(true)
     setError('')
     try {

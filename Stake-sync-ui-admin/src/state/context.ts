@@ -1,37 +1,40 @@
 import { createContext, useContext } from 'react'
-import type {
-  AdminDispute,
-  AdminHealthResponse,
-  AdminReport,
-  Approval,
-  AuditEntry,
-  DisputeStatus,
-  ProofReview,
-  ProviderHealth,
-  ProviderStatus,
-  RiskFlag,
-} from '../data/admin'
+import type { AdminDispute, AuditEntry, DisputeStatus, ProofReview, ProviderStatus, RiskFlag } from '../data/admin'
 import type { Provider } from '../data/types'
+
+export interface Approval {
+  id: string
+  action: string
+  target: string
+  reason: string
+  requestedBy: string
+  at: string
+}
+
+export interface Outage {
+  provider: Provider
+  from: string
+  to: string
+  protected: number
+}
 
 export interface AdminStore {
   disputes: AdminDispute[]
   reviews: ProofReview[]
   risks: RiskFlag[]
-  reports: AdminReport[]
-  approvals: Approval[]
+  reportIds: string[]
   audit: AuditEntry[]
-  providers: ProviderHealth[]
+  approvals: Approval[]
+  outages: Outage[]
   health: Record<string, ProviderStatus>
-  outages: AdminHealthResponse['incidents']
-  loading: boolean
-  refresh: () => Promise<void>
-  setDispute: (id: string, status: DisputeStatus, reason: string) => Promise<boolean>
-  resolveReview: (id: string, approved: boolean, reason: string) => Promise<boolean>
-  setRisk: (id: string, status: RiskFlag['status'], reason: string) => Promise<boolean>
-  resolveReport: (id: string, action: string, reason: string) => Promise<boolean>
-  decideApproval: (id: string, approve: boolean) => Promise<boolean>
-  declareOutage: (o: { provider: Provider; from: string; to: string; reason: string }) => Promise<boolean>
-  endOutage: (id: string, reason: string) => Promise<boolean>
+  log: (action: string, target: string, reason: string) => void
+  setDispute: (id: string, status: DisputeStatus, reason: string) => void
+  resolveReview: (id: string, approved: boolean, reason: string) => void
+  setRisk: (id: string, status: RiskFlag['status'], reason: string) => void
+  resolveReport: (id: string, action: string, reason: string) => void
+  requestApproval: (action: string, target: string, reason: string) => void
+  decideApproval: (id: string, approve: boolean) => void
+  declareOutage: (o: Outage, reason: string) => void
 }
 
 export const AdminStoreContext = createContext<AdminStore | null>(null)
