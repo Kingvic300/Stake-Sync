@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, apiEnabled, bindSession } from '../lib/api'
 import { network } from '../lib/network'
 import { reportError } from '../lib/report'
@@ -67,17 +67,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(s)
   }, [])
 
-  // API requests read the latest tokens from storage and refresh them in place.
+  // API requests read the latest tokens from storage and refresh them in place. Bound during the
+  // first render, before any child's effects run, so their first requests already carry the token.
+  const updateRef = useRef(update)
   useEffect(() => {
+    updateRef.current = update
+  }, [update])
+  useState(() =>
     bindSession({
       get: load,
       update: (tokens) => {
         const s = load()
-        if (s) update({ ...s, ...tokens })
+        if (s) updateRef.current({ ...s, ...tokens })
       },
-      expire: () => update(null),
-    })
-  }, [update])
+      expire: () => updateRef.current(null),
+    }),
+  )
 
   /** Merges the API's view of the profile into whatever session is current now. */
   const sync = useCallback(
