@@ -18,7 +18,9 @@ import { stakeLabel, tileClass } from '../../lib/styles'
 import { useCountdown } from '../../lib/useCountdown'
 import { useLedger } from '../../state/ledger-context'
 
-const DAYS = ['Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu']
+/** Short weekday names for the last seven days, ending today. */
+const lastSevenDays = () =>
+  Array.from({ length: 7 }, (_, i) => new Date(Date.now() - (6 - i) * 86_400_000).toLocaleDateString('en-US', { weekday: 'short' }))
 
 export function Overview() {
   const { session } = useAuth()
@@ -303,6 +305,7 @@ function Stats({ active }: { active: number }) {
 /* -------------------------------------------------------------- This week */
 
 function ThisWeek({ items }: { items: MineItem[] }) {
+  const [days] = useState(lastSevenDays)
   const rows = items.map(({ c, p }) => {
     const start = Math.max(0, p.today - 7)
     const week = p.days.slice(start, p.today)
@@ -324,7 +327,7 @@ function ThisWeek({ items }: { items: MineItem[] }) {
               <th className="w-24 text-left text-sm font-normal text-slate sm:w-40">
                 <span className="sr-only">Challenge</span>
               </th>
-              {DAYS.map((d, i) => (
+              {days.map((d, i) => (
                 <th key={d} className={cx('pb-1 text-center text-sm font-normal', i === 6 ? 'font-semibold text-ink' : 'text-slate')}>
                   {d}
                 </th>
