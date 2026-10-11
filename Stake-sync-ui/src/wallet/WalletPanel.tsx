@@ -1,5 +1,6 @@
 import { useWallet } from '@solana/wallet-adapter-react'
 import { useEffect, useState } from 'react'
+import { CopyAddress } from '../components/CopyAddress'
 import { useAuth } from '../auth/context'
 import { Button } from '../components/ui'
 import { ApiError } from '../lib/api'
@@ -68,7 +69,7 @@ function WalletBody({ onDone, onSuccess, compact }: { onDone?: (usdc: number) =>
           <span className="truncate">{wallet?.adapter.name} connected</span>
         </span>
         <span className="flex items-center gap-3">
-          <span className="text-slate tabular">{shortAddress(publicKey.toBase58())}</span>
+          <CopyAddress address={publicKey.toBase58()} />
           <button type="button" onClick={() => disconnect()} className="font-semibold text-slate hover:text-ink">
             Disconnect
           </button>

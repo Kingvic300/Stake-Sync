@@ -1,4 +1,5 @@
 import { useCreateWallet, useExportWallet, useSignMessage } from '@privy-io/react-auth/solana'
+import { CopyAddress } from '../../components/CopyAddress'
 import { Check, KeyRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../auth/context'
@@ -85,7 +86,7 @@ function SetupBody({ onReady, onUnavailable }: { onReady?: () => void; onUnavail
     return (
       <div className="rounded-2xl bg-calm-soft p-4">
         <p className="flex items-center gap-2 font-semibold text-calm">
-          <Check size={17} strokeWidth={3} /> Your wallet {short(wallet.address)} is ready
+          <Check size={17} strokeWidth={3} /> Your wallet <CopyAddress address={wallet.address} className="text-calm" /> is ready
         </p>
         <p className="mt-1 text-[15px] text-slate">Only you can move what’s in it. You can take the key to any Solana wallet app.</p>
         <button
