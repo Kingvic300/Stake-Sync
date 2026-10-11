@@ -1,6 +1,7 @@
-import { Check, Clock, FileText, Keyboard, Link2, Lock, MessageSquare, Sparkles, X } from 'lucide-react'
+import { Check, Clock, FileText, Keyboard, Link2, Lock, MessageSquare, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ReasonSheet } from '../components/ReasonSheet'
+import { PanelSkeleton } from '../components/Skeleton'
 import { Tabs } from '../components/Tabs'
 import { Avatar, Button, PageHeader, ProviderMark } from '../components/ui'
 import type { AdminDispute, DisputeStatus } from '../data/admin'
@@ -23,17 +24,8 @@ const statusTone: Record<DisputeStatus, string> = {
   'Failure confirmed': 'bg-miss-soft text-[oklch(45%_0.17_23)]',
 }
 
-/** What the evidence suggests, from the platform's verification policy. A hint, never automatic. */
-function suggestion(d: AdminDispute) {
-  if (d.provider === 'GitHub' && d.events.some((e) => e.text.includes('authored')))
-    return 'The commit was authored before the deadline and pushed 12 minutes after. Policy counts the authored time when the push lands within an hour.'
-  if (d.provider === 'Health') return 'The run’s start time is inside the week. Late watch syncs count for the day they were recorded, as long as the device recorded them.'
-  if (d.provider === 'LeetCode') return 'Both problems appear as “previously solved” from an earlier account history. Ask for links to confirm they’re new submissions.'
-  return null
-}
-
 export function Disputes() {
-  const { disputes, setDispute, requestApproval } = useAdmin()
+  const { disputes, setDispute, loading } = useAdmin()
   const toast = useToast()
   const [filter, setFilter] = useState<Filter>('open')
   const [selected, setSelected] = useState<string | null>(null)
@@ -74,26 +66,27 @@ export function Disputes() {
     return () => document.removeEventListener('keydown', onKey)
   }, [list, current, decided, action])
 
-  function decide(a: Action, reason: string) {
+  async function decide(a: Action, reason: string) {
     if (!current) return
-    if (a === 'approve') {
-      setDispute(current.id, 'Approved', reason)
-      toast({ title: 'Completion approved', body: `Day ${current.day} counts for ${current.user.name}. ${usd(current.locked)} released back to their stake.` })
-    } else if (a === 'fail') {
-      if (current.locked > FOUR_EYES_OVER) {
-        requestApproval('Confirm failure', `Dispute ${current.id.toUpperCase()} (${usd(current.locked)})`, reason)
+    try {
+      if (a === 'approve') {
+        await setDispute(current.id, 'Approved', reason)
+        toast({ title: 'Completion approved', body: `Day ${current.day} counts for ${current.user.name}. ${usd(current.locked)} released back to their stake.` })
+      } else if (a === 'fail') {
+        await setDispute(current.id, 'Failure confirmed', reason)
+        if (current.locked > FOUR_EYES_OVER) {
         toast({ tone: 'info', title: 'Sent for a second approval', body: 'The failure takes effect once another admin approves it.' })
-      } else {
-        setDispute(current.id, 'Failure confirmed', reason)
+        } else {
         toast({ title: 'Failure confirmed', body: `${current.user.name} has been told why. The challenge rules now apply.` })
+        }
+      } else {
+        await setDispute(current.id, 'Waiting on user', reason)
+        toast({ title: 'Evidence requested', body: `${current.user.name} has been notified. The SLA pauses until they reply.` })
       }
-    } else {
-      setDispute(current.id, 'Waiting on user', reason)
-      toast({ title: 'Evidence requested', body: `${current.user.name} has been notified. The SLA pauses until they reply.` })
+    } catch (e) {
+      toast({ tone: 'error', title: 'Couldn’t update dispute', body: e instanceof Error ? e.message : 'Try again.' })
     }
   }
-
-  const hint = current ? suggestion(current) : null
 
   return (
     <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16">
@@ -120,7 +113,7 @@ export function Disputes() {
         }}
       />
 
-      {list.length === 0 ? (
+      {loading ? <div className="mt-6"><PanelSkeleton rows={6} /></div> : list.length === 0 ? (
         <div className="mt-6 rounded-3xl bg-surface px-6 py-16 text-center ring-1 ring-line/70">
           <Check className="mx-auto text-calm" size={28} />
           <h2 className="mt-3 text-2xl font-bold">Nothing here</h2>
@@ -224,13 +217,6 @@ export function Disputes() {
                     ))}
                   </ol>
                 </section>
-
-                {hint && (
-                  <p className="flex items-start gap-2.5 rounded-2xl bg-cobalt-soft p-4 text-[15px] text-cobalt-deep">
-                    <Sparkles size={18} className="mt-0.5 shrink-0" />
-                    {hint}
-                  </p>
-                )}
 
                 {!decided && (
                   <div className="flex flex-wrap gap-2 border-t border-line pt-5">

@@ -5,7 +5,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router'
 import { useAdminAuth, type AdminSession } from '../auth/context'
 import { Logo } from '../components/Logo'
 import { Button, Field } from '../components/ui'
-import { admins, type AdminRole } from '../data/admin'
+import type { AdminRole } from '../data/admin'
 import { api, apiEnabled, ApiError } from '../lib/api'
 import { cx } from '../lib/format'
 import { inputBase, inputClass } from '../lib/styles'
@@ -14,7 +14,7 @@ interface LoginResponse {
   accessToken: string
   refreshToken: string
   twoFactorRequired?: boolean
-  user: { name: string; email: string; adminRole: AdminRole }
+  user: { id: string; name: string; email: string; adminRole: AdminRole }
 }
 
 type Step = 'password' | 'code' | 'enroll'
@@ -28,7 +28,7 @@ export function Login() {
   const navigate = useNavigate()
   const from = (useLocation().state as { from?: string } | null)?.from ?? '/'
   const [step, setStep] = useState<Step>('password')
-  const [email, setEmail] = useState(apiEnabled ? '' : 'victor@stakesync.app')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
@@ -44,7 +44,7 @@ export function Login() {
   if (session) return <Navigate to="/" replace />
 
   function finish(r: LoginResponse, accessToken = r.accessToken) {
-    const s: AdminSession = { name: r.user.name, email: r.user.email, role: r.user.adminRole, accessToken, refreshToken: r.refreshToken }
+    const s: AdminSession = { id: r.user.id, name: r.user.name, email: r.user.email, role: r.user.adminRole, accessToken, refreshToken: r.refreshToken }
     signIn(s)
     navigate(from, { replace: true })
   }
@@ -78,22 +78,12 @@ export function Login() {
     }
   }
 
-  function submitDemo() {
-    if (step === 'password') {
-      const admin = admins.find((a) => a.email === email.trim().toLowerCase())
-      if (!admin || password.length < 8) return setError('That email and password don’t match an admin account.')
-      setError('')
-      return setStep('code')
-    }
-    if (!/^\d{6}$/.test(code)) return setError('Enter the 6-digit code from your authenticator app.')
-    const admin = admins.find((a) => a.email === email.trim().toLowerCase())!
-    signIn({ name: admin.person.name, email: admin.email, role: admin.role })
-    navigate(from, { replace: true })
-  }
-
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (!apiEnabled) return submitDemo()
+    if (!apiEnabled) {
+      setError('Admin sign-in is unavailable because the API is not configured.')
+      return
+    }
     setBusy(true)
     setError('')
     try {

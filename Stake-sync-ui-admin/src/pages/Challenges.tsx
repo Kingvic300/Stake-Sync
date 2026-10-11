@@ -2,26 +2,28 @@ import { AlertTriangle, Lock } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { ReasonSheet } from '../components/ReasonSheet'
+import { PanelSkeleton } from '../components/Skeleton'
 import { Sheet } from '../components/Sheet'
 import { Button, PageHeader, ProviderMark, Tag } from '../components/ui'
-import { adminChallenges, type AdminChallenge } from '../data/admin'
+import type { AdminChallenge } from '../data/admin'
 import { cx, usd } from '../lib/format'
-import { useAdmin } from '../state/context'
+import { api } from '../lib/api'
+import { useAdminApi } from '../lib/useAdminApi'
 import { useToast } from '../toast/context'
 
 type Filter = 'all' | 'live' | 'flagged' | 'settling'
-type Act = 'pause' | 'unlist'
+type Act = 'pause' | 'cancel'
 
 export function Challenges() {
   const [params, setParams] = useSearchParams()
   const [filter, setFilter] = useState<Filter>('all')
   const [acting, setActing] = useState<Act | null>(null)
-  const [paused, setPaused] = useState<string[]>([])
-  const { log } = useAdmin()
+  const { data: challenges, loading, refresh } = useAdminApi<AdminChallenge[]>('/admin/challenges')
   const toast = useToast()
-  const open = adminChallenges.find((c) => c.id === params.get('c'))
+  const allChallenges = challenges ?? []
+  const open = allChallenges.find((c) => c.id === params.get('c'))
 
-  const list = adminChallenges.filter((c) =>
+  const list = allChallenges.filter((c) =>
     filter === 'live' ? c.status === 'Live' || c.status === 'Open' : filter === 'flagged' ? !!c.flagged : filter === 'settling' ? c.status === 'Settling' : true,
   )
 
@@ -33,7 +35,7 @@ export function Challenges() {
           [
             ['all', 'All'],
             ['live', 'Open or live'],
-            ['flagged', `Flagged (${adminChallenges.filter((c) => c.flagged).length})`],
+            ['flagged', `Flagged (${allChallenges.filter((c) => c.flagged).length})`],
             ['settling', 'Settling'],
           ] as const
         ).map(([k, l]) => (
@@ -63,7 +65,7 @@ export function Challenges() {
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {list.map((c) => (
+            {loading ? <tr><td colSpan={7} className="px-5 py-4"><PanelSkeleton rows={5} /></td></tr> : list.map((c) => (
               <tr key={c.id} className="cursor-pointer hover:bg-ground/60" onClick={() => setParams({ c: c.id })}>
                 <td className="px-5 py-3">
                   <button type="button" className="text-left" onClick={() => setParams({ c: c.id })}>
@@ -80,7 +82,7 @@ export function Challenges() {
                   </button>
                 </td>
                 <td className="py-3">
-                  <Tag tone={paused.includes(c.id) ? 'gold' : c.status === 'Live' ? 'cobalt' : 'plain'}>{paused.includes(c.id) ? 'Joining paused' : c.status}</Tag>
+                  <Tag tone={c.status === 'Paused' ? 'gold' : c.status === 'Live' ? 'cobalt' : 'plain'}>{c.status === 'Paused' ? 'Joining paused' : c.status}</Tag>
                 </td>
                 <td className="py-3 text-right tabular">{c.participants.toLocaleString('en-US')}</td>
                 <td className="hidden py-3 text-right tabular md:table-cell">{usd(c.escrow)}</td>
@@ -93,21 +95,24 @@ export function Challenges() {
         </table>
       </div>
 
-      {open && !acting && <ChallengeSheet c={open} paused={paused.includes(open.id)} onClose={() => setParams({})} onAct={setActing} />}
+      {open && !acting && <ChallengeSheet c={open} paused={open.status === 'Paused'} canCancel={open.status === 'Open' || open.status === 'Paused'} onClose={() => setParams({})} onAct={setActing} />}
       {open && acting && (
         <ReasonSheet
-          title={acting === 'pause' ? 'Pause new joins' : 'Unlist from Explore'}
-          confirm={acting === 'pause' ? 'Pause joining' : 'Unlist'}
+          title={acting === 'pause' ? (open.status === 'Paused' ? 'Resume new joins' : 'Pause new joins') : 'Cancel challenge'}
+          confirm={acting === 'pause' ? (open.status === 'Paused' ? 'Resume joining' : 'Pause joining') : 'Cancel challenge'}
           presets={['Under risk review', 'Misleading description', 'Host asked us to']}
           effect={
             acting === 'pause'
               ? 'Nobody new can join. Everyone already in continues under the same rules, and their stakes are untouched.'
-              : 'It disappears from Explore and recommendations. Invite links still work for people already in.'
+              : 'The challenge is cancelled before it starts. Participants are notified and stakes are returned under the challenge rules.'
           }
           onConfirm={(reason) => {
-            if (acting === 'pause') setPaused((p) => [...p, open.id])
-            log(acting === 'pause' ? 'Paused new joins' : 'Unlisted challenge', open.title, reason)
-            toast({ title: acting === 'pause' ? 'Joining paused' : 'Unlisted from Explore', body: open.title })
+            const path = acting === 'pause' && open.status === 'Paused' ? `/admin/challenges/${open.id}/pause` : acting === 'pause' ? `/admin/challenges/${open.id}/pause` : `/admin/challenges/${open.id}/cancel`
+            const method = acting === 'pause' && open.status === 'Paused' ? 'DELETE' : 'POST'
+            void api(path, { method, ...(method === 'POST' ? { body: { reason } } : {}) }).then(() => {
+              refresh()
+              toast({ title: acting === 'pause' ? (open.status === 'Paused' ? 'Joining resumed' : 'Joining paused') : 'Challenge cancelled', body: open.title })
+            }).catch((e) => toast({ tone: 'error', title: 'Couldn’t update challenge', body: e instanceof Error ? e.message : 'Try again.' }))
           }}
           onClose={() => setActing(null)}
         />
@@ -116,7 +121,7 @@ export function Challenges() {
   )
 }
 
-function ChallengeSheet({ c, paused, onClose, onAct }: { c: AdminChallenge; paused: boolean; onClose: () => void; onAct: (a: Act) => void }) {
+function ChallengeSheet({ c, paused, canCancel, onClose, onAct }: { c: AdminChallenge; paused: boolean; canCancel: boolean; onClose: () => void; onAct: (a: Act) => void }) {
   return (
     <Sheet title={c.title} onClose={onClose} width={560}>
       <p className="text-slate">Hosted by {c.host}</p>
@@ -146,11 +151,11 @@ function ChallengeSheet({ c, paused, onClose, onAct }: { c: AdminChallenge; paus
       </div>
       <p className="mt-3 text-sm text-slate">The rules and the money are controlled by the program. Admin tools can’t edit either.</p>
       <div className="mt-6 grid gap-2 sm:grid-cols-2">
-        <Button variant="secondary" disabled={paused} onClick={() => onAct('pause')}>
-          {paused ? 'Joining paused' : 'Pause new joins'}
+        <Button variant="secondary" onClick={() => onAct('pause')}>
+          {paused ? 'Resume new joins' : 'Pause new joins'}
         </Button>
-        <Button variant="secondary" onClick={() => onAct('unlist')}>
-          Unlist from Explore
+        <Button variant="secondary" disabled={!canCancel} onClick={() => onAct('cancel')}>
+          Cancel challenge
         </Button>
       </div>
     </Sheet>

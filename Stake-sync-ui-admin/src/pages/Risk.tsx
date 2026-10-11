@@ -1,6 +1,7 @@
 import { ShieldAlert } from 'lucide-react'
 import { useState } from 'react'
 import { ReasonSheet } from '../components/ReasonSheet'
+import { PanelSkeleton } from '../components/Skeleton'
 import { Tabs } from '../components/Tabs'
 import { Avatar, Button, PageHeader } from '../components/ui'
 import type { RiskFlag } from '../data/admin'
@@ -8,6 +9,7 @@ import { cx, usd } from '../lib/format'
 import { timeAgo } from '../lib/time'
 import { useAdmin } from '../state/context'
 import { useToast } from '../toast/context'
+import { api } from '../lib/api'
 
 type Act = 'clear' | 'watch' | 'restrict'
 
@@ -43,20 +45,25 @@ function Cluster({ r }: { r: RiskFlag }) {
 }
 
 export function Risk() {
-  const { risks, setRisk, requestApproval } = useAdmin()
+  const { risks, setRisk, loading, refresh } = useAdmin()
   const toast = useToast()
   const [tab, setTab] = useState<'Open' | 'Watching' | 'Restricted' | 'Cleared'>('Open')
   const [acting, setActing] = useState<{ r: RiskFlag; act: Act } | null>(null)
   const list = risks.filter((r) => r.status === tab).sort((a, b) => b.score - a.score)
 
-  function decide(r: RiskFlag, act: Act, reason: string) {
-    if (act === 'restrict') {
-      requestApproval('Restrict account', `@${r.user.handle}`, reason)
-      toast({ tone: 'info', title: 'Sent for a second approval', body: `@${r.user.handle} is restricted once another admin approves.` })
-      return
+  async function decide(r: RiskFlag, act: Act, reason: string) {
+    try {
+      if (act === 'restrict') {
+        await api(`/admin/risk/${r.id}`, { method: 'POST', body: { status: 'restricted', reason } })
+        toast({ tone: 'info', title: 'Sent for a second approval', body: `@${r.user.handle} is restricted once another admin approves.` })
+      } else {
+        await setRisk(r.id, act === 'clear' ? 'Cleared' : 'Watching', reason)
+        toast({ title: act === 'clear' ? 'Flag cleared' : 'Moved to watching', body: `@${r.user.handle}` })
+      }
+      refresh()
+    } catch (e) {
+      toast({ tone: 'error', title: 'Couldn’t update risk case', body: e instanceof Error ? e.message : 'Try again.' })
     }
-    setRisk(r.id, act === 'clear' ? 'Cleared' : 'Watching', reason)
-    toast({ title: act === 'clear' ? 'Flag cleared' : 'Moved to watching', body: `@${r.user.handle}` })
   }
 
   return (
@@ -71,7 +78,7 @@ export function Risk() {
         active={tab}
         onChange={setTab}
       />
-      {list.length === 0 ? (
+      {loading ? <div className="mt-6"><PanelSkeleton rows={5} /></div> : list.length === 0 ? (
         <div className="mt-6 rounded-3xl bg-surface px-6 py-16 text-center ring-1 ring-line/70">
           <ShieldAlert className="mx-auto text-slate" size={26} />
           <h2 className="mt-3 text-2xl font-bold">Nothing {tab.toLowerCase()}</h2>

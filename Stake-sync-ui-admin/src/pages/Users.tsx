@@ -4,26 +4,27 @@ import { useSearchParams } from 'react-router'
 import { ReasonSheet } from '../components/ReasonSheet'
 import { Sheet } from '../components/Sheet'
 import { Avatar, Button, PageHeader, ProviderMark, Tag } from '../components/ui'
-import { adminUsers, type AdminUser } from '../data/admin'
+import type { AdminUser } from '../data/admin'
 import { cx, usd } from '../lib/format'
 import { inputClass } from '../lib/styles'
-import { useAdmin } from '../state/context'
+import { api } from '../lib/api'
+import { useAdminApi } from '../lib/useAdminApi'
+import { PanelSkeleton } from '../components/Skeleton'
 import { useToast } from '../toast/context'
 
 type Filter = 'all' | 'risk' | 'restricted' | 'basic'
-type Act = 'enhanced' | 'chat' | 'suspend'
+type Act = 'restrict' | 'suspend'
 
 export function Users() {
   const [params, setParams] = useSearchParams()
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [acting, setActing] = useState<Act | null>(null)
-  const { log, requestApproval } = useAdmin()
   const toast = useToast()
-  const open = adminUsers.find((u) => u.person.handle === params.get('u'))
+  const { data: users, loading, refresh } = useAdminApi<AdminUser[]>(`/admin/users${q ? `?q=${encodeURIComponent(q)}` : ''}`)
+  const open = users?.find((u) => u.person.handle === params.get('u'))
 
-  const list = adminUsers.filter((u) => {
-    if (q && !`${u.person.name} ${u.person.handle} ${u.email}`.toLowerCase().includes(q.toLowerCase())) return false
+  const list = (users ?? []).filter((u) => {
     if (filter === 'risk') return u.risk >= 50
     if (filter === 'restricted') return u.status !== 'Active'
     if (filter === 'basic') return u.level === 'Basic'
@@ -75,14 +76,14 @@ export function Users() {
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {list.map((u) => (
+            {loading ? <tr><td colSpan={7} className="px-5 py-4"><PanelSkeleton rows={4} /></td></tr> : list.map((u) => (
               <tr key={u.person.handle} className="cursor-pointer hover:bg-ground/60" onClick={() => setParams({ u: u.person.handle })}>
                 <td className="px-5 py-3">
                   <button type="button" className="flex items-center gap-3 text-left" onClick={() => setParams({ u: u.person.handle })}>
                     <Avatar person={u.person} size={32} />
                     <span>
                       <span className="block font-semibold">{u.person.name}</span>
-                      <span className="block max-w-[16rem] truncate text-sm text-slate">{u.email}</span>
+                      <span className="block max-w-[16rem] truncate text-sm text-slate">{u.email ?? 'No email'}</span>
                     </span>
                   </button>
                 </td>
@@ -100,31 +101,26 @@ export function Users() {
             ))}
           </tbody>
         </table>
-        {list.length === 0 && <p className="px-5 py-10 text-center text-slate">No one matches. Try a different search or filter.</p>}
+        {!loading && list.length === 0 && <p className="px-5 py-10 text-center text-slate">No one matches. Try a different search or filter.</p>}
       </div>
 
       {open && !acting && <UserSheet u={open} onClose={() => setParams({})} onAct={setActing} />}
       {open && acting && (
         <ReasonSheet
-          title={acting === 'enhanced' ? 'Require enhanced verification' : acting === 'chat' ? 'Mute in chats' : `Suspend @${open.person.handle}`}
-          confirm={acting === 'enhanced' ? 'Require it' : 'Mute for 7 days'}
-          tone={acting === 'suspend' ? 'danger' : 'primary'}
-          fourEyes={acting === 'suspend'}
+          title={acting === 'restrict' ? `Restrict @${open.person.handle}` : `Suspend @${open.person.handle}`}
+          confirm={acting === 'restrict' ? 'Restrict account' : 'Suspend account'}
+          tone="danger"
+          fourEyes
           effect={
-            acting === 'enhanced'
-              ? `${open.person.name} will need an identity check before joining staked or sponsored challenges. Current challenges continue.`
-              : acting === 'chat'
-                ? `${open.person.name} can still take part, but can’t post in any chat for 7 days.`
-                : `${open.person.name} can’t log in. Active stakes stay in escrow and settle by each challenge’s rules.`
+            acting === 'restrict'
+              ? `${open.person.name} can’t join new challenges while their account is under review. Active stakes stay in escrow.`
+              : `${open.person.name} can’t log in. Active stakes stay in escrow and settle by each challenge’s rules.`
           }
           onConfirm={(reason) => {
-            if (acting === 'suspend') {
-              requestApproval('Suspend account', `@${open.person.handle}`, reason)
-              toast({ tone: 'info', title: 'Sent for a second approval' })
-            } else {
-              log(acting === 'enhanced' ? 'Required enhanced verification' : 'Muted in chats', `@${open.person.handle}`, reason)
-              toast({ title: acting === 'enhanced' ? 'Enhanced verification required' : 'Muted for 7 days', body: `@${open.person.handle}` })
-            }
+            void api(`/admin/users/${open.person.handle}/${acting}`, { method: 'POST', body: { reason } }).then(() => {
+              toast({ tone: 'info', title: 'Sent for a second approval', body: `@${open.person.handle}` })
+              refresh()
+            }).catch((e) => toast({ tone: 'error', title: 'Couldn’t submit account action', body: e instanceof Error ? e.message : 'Try again.' }))
           }}
           onClose={() => setActing(null)}
         />
@@ -181,11 +177,8 @@ function UserSheet({ u, onClose, onAct }: { u: AdminUser; onClose: () => void; o
       </ul>
       <h3 className="mt-6 font-sans text-sm font-semibold text-slate">Actions</h3>
       <div className="mt-2 grid gap-2">
-        <Button variant="secondary" onClick={() => onAct('enhanced')}>
-          Require enhanced verification
-        </Button>
-        <Button variant="secondary" onClick={() => onAct('chat')}>
-          Mute in chats for 7 days
+        <Button variant="secondary" onClick={() => onAct('restrict')}>
+          Restrict account
         </Button>
         <Button variant="secondary" className="text-[oklch(52%_0.19_23)]" onClick={() => onAct('suspend')}>
           Suspend account

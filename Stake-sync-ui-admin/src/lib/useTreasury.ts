@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
-import { demoTreasury, type Treasury } from '../data/treasury'
+import type { Treasury } from '../data/treasury'
 import { api, apiEnabled } from './api'
 
-/** The treasury summary from the API, or demo numbers when VITE_API_URL isn't set. */
+/** The treasury summary from the API. */
 export function useTreasury() {
-  const [data, setData] = useState<Treasury | null>(apiEnabled ? null : demoTreasury)
+  const [data, setData] = useState<Treasury | null>(null)
   const [error, setError] = useState('')
   const [tick, setTick] = useState(0)
 
   useEffect(() => {
-    if (!apiEnabled) return
+    if (!apiEnabled) {
+      setData(null)
+      setError('The admin API isn’t configured.')
+      return
+    }
     const ctrl = new AbortController()
     api<Treasury>('/admin/treasury', { signal: ctrl.signal })
       .then((d) => {

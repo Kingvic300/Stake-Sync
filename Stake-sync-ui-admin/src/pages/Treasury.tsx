@@ -4,7 +4,6 @@ import { Link } from 'react-router'
 import { Bone } from '../components/Skeleton'
 import { Button, PageHeader, Tag } from '../components/ui'
 import type { Treasury as TreasuryData } from '../data/treasury'
-import { apiEnabled } from '../lib/api'
 import { cx, shortDate, usd } from '../lib/format'
 import { useTreasury } from '../lib/useTreasury'
 import { useToast } from '../toast/context'
@@ -187,8 +186,6 @@ export function Treasury() {
         title="Treasury"
         intro="Stake-Sync’s revenue: the joining fee on every stake and the platform’s share of forfeits. The escrow program pays it straight to the treasury wallet when each challenge settles."
       />
-      {!apiEnabled && <p className="-mt-4 mb-6 rounded-2xl bg-gold-soft px-4 py-3 text-sm text-gold-ink">Showing sample numbers. Set VITE_API_URL to see the live treasury.</p>}
-
       {!data ? (
         error ? (
           <div className="rounded-3xl bg-surface px-5 py-12 text-center ring-1 ring-line/70">

@@ -1,21 +1,22 @@
 import { useState } from 'react'
 import { ReasonSheet } from '../components/ReasonSheet'
+import { PanelSkeleton } from '../components/Skeleton'
 import { Avatar, Button, PageHeader, Tag } from '../components/ui'
-import { adminOrgs } from '../data/admin'
+import type { AdminOrg } from '../data/admin'
+import { api } from '../lib/api'
 import { usd } from '../lib/format'
 import { timeAgo } from '../lib/time'
-import { useAdmin } from '../state/context'
+import { useAdminApi } from '../lib/useAdminApi'
 import { useToast } from '../toast/context'
 
-type Org = (typeof adminOrgs)[number]
+type Org = AdminOrg
 
 export function Orgs() {
-  const { log } = useAdmin()
   const toast = useToast()
-  const [orgs, setOrgs] = useState(adminOrgs)
+  const { data: orgs, loading, refresh } = useAdminApi<Org[]>('/admin/orgs')
   const [acting, setActing] = useState<{ o: Org; approve: boolean } | null>(null)
-  const pending = orgs.filter((o) => o.verification === 'Pending')
-  const rest = orgs.filter((o) => o.verification !== 'Pending')
+  const pending = (orgs ?? []).filter((o) => o.verification === 'Pending')
+  const rest = (orgs ?? []).filter((o) => o.verification !== 'Pending')
 
   return (
     <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16">
@@ -36,10 +37,7 @@ export function Orgs() {
                     </div>
                   </div>
                 </div>
-                <ul className="mt-4 space-y-1 text-sm text-slate">
-                  <li>Business email domain matches the organization</li>
-                  <li>{o.kind === 'Brand' ? 'Sponsorship documents uploaded' : 'Registration documents uploaded'}</li>
-                </ul>
+                <p className="mt-4 text-sm text-slate">Application status: pending review.</p>
                 <div className="mt-4 flex gap-2">
                   <Button size="sm" onClick={() => setActing({ o, approve: true })}>
                     Approve
@@ -67,7 +65,7 @@ export function Orgs() {
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {rest.map((o) => (
+            {loading ? <tr><td colSpan={6} className="px-5 py-4"><PanelSkeleton rows={4} /></td></tr> : rest.map((o) => (
               <tr key={o.slug}>
                 <td className="px-5 py-3">
                   <span className="flex items-center gap-3">
@@ -103,9 +101,10 @@ export function Orgs() {
               : `${acting.o.name} is told why and can reapply with new documents.`
           }
           onConfirm={(reason) => {
-            setOrgs((all) => all.map((x) => (x.slug === acting.o.slug ? { ...x, verification: acting.approve ? 'Verified' : 'Rejected' } : x)))
-            log(acting.approve ? 'Approved organization' : 'Rejected organization', acting.o.name, reason)
-            toast({ title: acting.approve ? 'Organization approved' : 'Application rejected', body: acting.o.name })
+            void api(`/admin/orgs/${acting.o.slug}/decision`, { method: 'POST', body: { approve: acting.approve, reason } }).then(() => {
+              refresh()
+              toast({ title: acting.approve ? 'Organization approved' : 'Application rejected', body: acting.o.name })
+            }).catch((e) => toast({ tone: 'error', title: 'Couldn’t update organization', body: e instanceof Error ? e.message : 'Try again.' }))
           }}
           onClose={() => setActing(null)}
         />

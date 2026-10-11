@@ -79,6 +79,7 @@ function HourBars({ series }: { series: LogStats['series'] }) {
 
 function Stats({ stats }: { stats: LogStats | null }) {
   if (!stats) {
+    if (!apiEnabled) return <p className="rounded-2xl bg-ground px-4 py-3 text-sm text-slate">Connect the admin API to view server logs.</p>
     return (
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
         {Array.from({ length: 5 }, (_, i) => (
@@ -344,8 +345,6 @@ export function ServerLog() {
           </>
         }
       />
-      {!apiEnabled && <p className="-mt-4 mb-6 rounded-2xl bg-gold-soft px-4 py-3 text-sm text-gold-ink">Showing sample entries. Set VITE_API_URL to see the live server log.</p>}
-
       <Stats stats={stats} />
 
       <div className="mt-8">

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, apiEnabled, bindSession } from '../lib/api'
 import { AdminAuthContext, type AdminSession } from './context'
 
@@ -8,7 +8,9 @@ const KEY = 'stakesync.admin'
 function load(): AdminSession | null {
   try {
     const raw = sessionStorage.getItem(KEY)
-    return raw ? (JSON.parse(raw) as AdminSession) : null
+    if (!raw || !apiEnabled) return null
+    const session = JSON.parse(raw) as AdminSession
+    return typeof session.accessToken === 'string' && session.accessToken.length > 0 ? session : null
   } catch {
     return null
   }
@@ -17,8 +19,16 @@ function load(): AdminSession | null {
 export function AdminAuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<AdminSession | null>(load)
   const current = useRef(session)
-  useEffect(() => {
+  useLayoutEffect(() => {
     current.current = session
+    bindSession({
+      get: () => current.current,
+      update: (t) => setSession((s) => (s ? { ...s, ...t } : s)),
+      expire: () => setSession(null),
+    })
+  }, [session])
+
+  useEffect(() => {
     try {
       if (session) sessionStorage.setItem(KEY, JSON.stringify(session))
       else sessionStorage.removeItem(KEY)
@@ -27,18 +37,11 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
     }
   }, [session])
 
-  useEffect(() => {
-    bindSession({
-      get: () => current.current,
-      update: (t) => setSession((s) => (s ? { ...s, ...t } : s)),
-      expire: () => setSession(null),
-    })
-  }, [])
-
   const value = useMemo(
     () => ({
       session,
       signIn: (s: AdminSession) => {
+        if (!apiEnabled || !s.accessToken) return
         try {
           sessionStorage.setItem(KEY, JSON.stringify(s))
         } catch {

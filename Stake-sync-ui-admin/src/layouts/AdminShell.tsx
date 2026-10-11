@@ -29,9 +29,10 @@ import { FINANCE_ROLES, LOG_ROLES } from '../auth/roles'
 import { Logo } from '../components/Logo'
 import { ScrollToTop } from '../components/ScrollToTop'
 import { Avatar } from '../components/ui'
-import { adminChallenges, adminUsers, reports } from '../data/admin'
+import type { AdminChallenge, AdminUser } from '../data/admin'
 import { cx } from '../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../lib/gsap'
+import { useAdminApi } from '../lib/useAdminApi'
 import { useAdmin } from '../state/context'
 import { useToast } from '../toast/context'
 
@@ -46,10 +47,13 @@ interface NavItem {
 }
 
 function useNav(): { title: string; items: NavItem[] }[] {
-  const { disputes, reviews, risks, reportIds, approvals } = useAdmin()
+  const { disputes, reviews, risks, reports, approvals } = useAdmin()
   const { session } = useAdminAuth()
   const seesLogs = Boolean(session && LOG_ROLES.includes(session.role))
   const seesFinance = Boolean(session && FINANCE_ROLES.includes(session.role))
+  const seesReviews = Boolean(session && ['Super admin', 'Moderator', 'Support'].includes(session.role))
+  const seesReports = Boolean(session && ['Super admin', 'Moderator'].includes(session.role))
+  const seesTeam = session?.role === 'Super admin'
   const open = (s: string) => s !== 'Approved' && s !== 'Failure confirmed'
   return [
     { title: '', items: [{ to: '/', label: 'Overview', icon: Gauge }] },
@@ -57,9 +61,9 @@ function useNav(): { title: string; items: NavItem[] }[] {
       title: 'Queues',
       items: [
         { to: '/disputes', label: 'Disputes', icon: Scale, count: disputes.filter((d) => open(d.status)).length },
-        { to: '/reviews', label: 'Proof reviews', icon: Camera, count: reviews.length },
+        ...(seesReviews ? [{ to: '/reviews', label: 'Proof reviews', icon: Camera, count: reviews.length }] : []),
         { to: '/risk', label: 'Risk and Sybil', icon: ShieldAlert, count: risks.filter((r) => r.status === 'Open').length },
-        { to: '/reports', label: 'Reports', icon: Flag, count: reportIds.length },
+        ...(seesReports ? [{ to: '/reports', label: 'Reports', icon: Flag, count: reports.length }] : []),
         { to: '/approvals', label: 'Approvals', icon: KeyRound, count: approvals.length },
       ],
     },
@@ -75,8 +79,7 @@ function useNav(): { title: string; items: NavItem[] }[] {
     {
       title: 'Money',
       items: [
-        { to: '/escrow', label: 'Escrow and settlements', icon: Landmark },
-        ...(seesFinance ? [{ to: '/treasury', label: 'Treasury', icon: WalletIcon }] : []),
+        ...(seesFinance ? [{ to: '/escrow', label: 'Escrow and settlements', icon: Landmark }, { to: '/treasury', label: 'Treasury', icon: WalletIcon }] : []),
       ],
     },
     ...(seesLogs
@@ -94,8 +97,7 @@ function useNav(): { title: string; items: NavItem[] }[] {
       title: 'Governance',
       items: [
         { to: '/audit', label: 'Audit log', icon: ClipboardList },
-        { to: '/team', label: 'Team and roles', icon: BadgeCheck },
-        { to: '/settings', label: 'Settings', icon: Settings },
+        ...(seesTeam ? [{ to: '/team', label: 'Team and roles', icon: BadgeCheck }, { to: '/settings', label: 'Settings', icon: Settings }] : []),
       ],
     },
   ]
@@ -155,11 +157,14 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
   const [q, setQ] = useState('')
   const [i, setI] = useState(0)
   const root = useRef<HTMLDivElement>(null)
+  const { reports } = useAdmin()
+  const { data: users } = useAdminApi<AdminUser[]>(q.trim().length >= 2 ? `/admin/users?q=${encodeURIComponent(q.trim())}` : null)
+  const { data: challenges } = useAdminApi<AdminChallenge[]>(q.trim().length >= 2 ? '/admin/challenges' : null)
 
   const items = [
     ...groups.flatMap((g) => g.items.map((n) => ({ label: n.label, hint: 'Page', to: n.to }))),
-    ...adminUsers.map((u) => ({ label: u.person.name, hint: `User @${u.person.handle}`, to: `/users?u=${u.person.handle}` })),
-    ...adminChallenges.map((c) => ({ label: c.title, hint: `Challenge, ${c.host}`, to: `/challenges?c=${c.id}` })),
+    ...(users ?? []).map((u) => ({ label: u.person.name, hint: `User @${u.person.handle}`, to: `/users?u=${u.person.handle}` })),
+    ...(challenges ?? []).map((c) => ({ label: c.title, hint: `Challenge, ${c.host}`, to: `/challenges?c=${c.id}` })),
     ...reports.map((r) => ({ label: `Report on @${r.author.handle}`, hint: r.reason, to: '/reports' })),
   ].filter((x) => `${x.label} ${x.hint}`.toLowerCase().includes(q.toLowerCase()))
   const shown = items.slice(0, 8)

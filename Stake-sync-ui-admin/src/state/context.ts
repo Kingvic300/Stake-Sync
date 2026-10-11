@@ -8,33 +8,47 @@ export interface Approval {
   target: string
   reason: string
   requestedBy: string
+  requestedById: string
   at: string
 }
 
 export interface Outage {
+  id: string
   provider: Provider
   from: string
   to: string
   protected: number
+  status: ProviderStatus
+}
+
+export interface ProviderHealth {
+  provider: Provider
+  status: ProviderStatus
+  success: number
+  latency: number
+  calls: number
+  retrying: number
+  incident: { id: string; since: string; reason: string } | null
 }
 
 export interface AdminStore {
+  loading: boolean
   disputes: AdminDispute[]
   reviews: ProofReview[]
   risks: RiskFlag[]
-  reportIds: string[]
+  reports: { id: string; author: { name: string; handle: string; hue: number }; challenge: string | null; body: string; reason: string; reporters: number; at: string }[]
   audit: AuditEntry[]
   approvals: Approval[]
   outages: Outage[]
+  providers: ProviderHealth[]
   health: Record<string, ProviderStatus>
-  log: (action: string, target: string, reason: string) => void
-  setDispute: (id: string, status: DisputeStatus, reason: string) => void
-  resolveReview: (id: string, approved: boolean, reason: string) => void
-  setRisk: (id: string, status: RiskFlag['status'], reason: string) => void
-  resolveReport: (id: string, action: string, reason: string) => void
-  requestApproval: (action: string, target: string, reason: string) => void
-  decideApproval: (id: string, approve: boolean) => void
-  declareOutage: (o: Outage, reason: string) => void
+  refresh: () => void
+  setDispute: (id: string, status: DisputeStatus, reason: string) => Promise<void>
+  resolveReview: (id: string, approved: boolean, reason: string) => Promise<void>
+  setRisk: (id: string, status: Extract<RiskFlag['status'], 'Watching' | 'Cleared'>, reason: string) => Promise<void>
+  resolveReport: (id: string, action: string, reason: string) => Promise<void>
+  decideApproval: (id: string, approve: boolean) => Promise<void>
+  declareOutage: (provider: Provider, from: string, to: string, reason: string) => Promise<number>
 }
 
 export const AdminStoreContext = createContext<AdminStore | null>(null)

@@ -7,7 +7,7 @@ import { useToast } from '../toast/context'
 
 /** Four-eyes rule: high-impact actions need a second admin, never the person who asked. */
 export function Approvals() {
-  const { approvals, decideApproval } = useAdmin()
+  const { approvals, decideApproval, loading } = useAdmin()
   const { session } = useAdminAuth()
   const toast = useToast()
 
@@ -17,7 +17,7 @@ export function Approvals() {
         title="Approvals"
         intro="High-impact actions wait here for a second admin: restricting accounts, confirming large failures and changing penalty rules. You can’t approve your own request."
       />
-      {approvals.length === 0 ? (
+      {loading ? <div className="rounded-3xl bg-surface px-6 py-16 text-center ring-1 ring-line/70">Loading approvals…</div> : approvals.length === 0 ? (
         <div className="rounded-3xl bg-surface px-6 py-16 text-center ring-1 ring-line/70">
           <KeyRound className="mx-auto text-slate" size={26} />
           <h2 className="mt-3 text-2xl font-bold">Nothing waiting</h2>
@@ -26,7 +26,7 @@ export function Approvals() {
       ) : (
         <ul className="space-y-3">
           {approvals.map((a) => {
-            const mine = a.requestedBy === session?.name
+            const mine = a.requestedById === session?.id
             return (
               <li key={a.id} className="flex flex-col gap-4 rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:flex-row sm:items-center sm:p-6">
                 <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gold-soft text-gold-ink">
@@ -48,16 +48,14 @@ export function Approvals() {
                     <Button
                       variant="secondary"
                       onClick={() => {
-                        decideApproval(a.id, false)
-                        toast({ tone: 'info', title: 'Request declined', body: `${a.requestedBy} has been told.` })
+                        void decideApproval(a.id, false).then(() => toast({ tone: 'info', title: 'Request declined', body: `${a.requestedBy} has been told.` })).catch((e) => toast({ tone: 'error', title: 'Couldn’t decline request', body: e instanceof Error ? e.message : 'Try again.' }))
                       }}
                     >
                       Decline
                     </Button>
                     <Button
                       onClick={() => {
-                        decideApproval(a.id, true)
-                        toast({ title: 'Approved', body: `${a.action} for ${a.target} is now in effect.` })
+                        void decideApproval(a.id, true).then(() => toast({ title: 'Approved', body: `${a.action} for ${a.target} is now in effect.` })).catch((e) => toast({ tone: 'error', title: 'Couldn’t approve request', body: e instanceof Error ? e.message : 'Try again.' }))
                       }}
                     >
                       Approve

@@ -201,7 +201,7 @@ export function ErrorLog() {
   return (
     <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16">
       <PageHeader title="Error log" intro="Problems grouped by cause, with how often they happen and who they affect. Resolve one when it’s fixed; it reopens if it happens again." />
-      {!apiEnabled && <p className="-mt-4 mb-6 rounded-2xl bg-gold-soft px-4 py-3 text-sm text-gold-ink">Showing sample errors. Set VITE_API_URL to see the live error log.</p>}
+      {!apiEnabled && <p className="-mt-4 mb-6 rounded-2xl bg-ground px-4 py-3 text-sm text-slate">Connect the admin API to view error logs.</p>}
 
       <Tabs<StatusTab>
         label="Error status"

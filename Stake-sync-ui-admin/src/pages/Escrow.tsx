@@ -1,15 +1,30 @@
 import { AlertTriangle, Check, Clock, Lock } from 'lucide-react'
+import { useAdminApi } from '../lib/useAdminApi'
+import type { AdminChallenge } from '../data/admin'
 import { PageHeader, Tag } from '../components/ui'
-import { adminChallenges, kpis, settlements, txAlerts } from '../data/admin'
 import { cx, usd } from '../lib/format'
 import { timeAgo } from '../lib/time'
+
+interface EscrowData {
+  challenges: { id: string; title: string; vault: string; onChain: number | null; expected: number; matches: boolean | null; settlement: null | { status: 'Ready to settle' | 'Waiting for disputes' | 'Settled'; finishers: number; returned: number; rewards: number; forfeited: number; checks: string[] } }[]
+  alerts: { id: string; at: string; kind: string; detail: string; amount: number; severity: 'High' | 'Medium' | 'Low'; signature: string | null }[]
+  program: { id: string; cluster: string; adminCanWithdraw: false }
+}
+
+interface OverviewData { escrow: number; sponsorPools: number }
 
 /**
  * Read-only by design (PRD §17, §29): admins can see every pool and settlement,
  * but no admin role can move escrowed funds. Settlement is run by the program.
  */
 export function Escrow() {
-  const total = adminChallenges.reduce((n, c) => n + c.escrow + c.sponsor, 0)
+  const { data, loading } = useAdminApi<EscrowData>('/admin/escrow')
+  const { data: challenges } = useAdminApi<AdminChallenge[]>('/admin/challenges')
+  const { data: overview } = useAdminApi<OverviewData>('/admin/overview')
+  const rows = data?.challenges ?? []
+  const total = rows.reduce((n, c) => n + (c.onChain ?? 0), 0)
+  const bySlug = new Map((challenges ?? []).map((c) => [c.id, c]))
+  const settlements = rows.flatMap((c) => c.settlement ? [{ challenge: c.title, ...c.settlement }] : [])
   return (
     <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16">
       <PageHeader title="Escrow and settlements" intro="Money held by the escrow program, read from the chain. This page is view only." />
@@ -25,8 +40,8 @@ export function Escrow() {
       <dl className="mt-6 grid grid-cols-2 overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70 lg:grid-cols-4">
         {[
           ['Total held', usd(total)],
-          ['Participant stakes', usd(kpis.escrow)],
-          ['Sponsor pools', usd(kpis.sponsorPools)],
+          ['Participant stakes', usd(Math.max(0, (overview?.escrow ?? 0) - (overview?.sponsorPools ?? 0)))],
+          ['Sponsor pools', usd(overview?.sponsorPools ?? 0)],
           ['Ready to settle', String(settlements.filter((s) => s.status === 'Ready to settle').length)],
         ].map(([k, v], i) => (
           <div key={k} className={cx('p-5', i % 2 === 1 && 'border-l border-line', i >= 2 && 'border-t border-line lg:border-t-0', i === 2 && 'lg:border-l')}>
@@ -90,14 +105,18 @@ export function Escrow() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {adminChallenges.map((c) => (
+              {(loading ? [] : rows).map((c) => {
+                const challenge = bySlug.get(c.id)
+                const stakeAmount = c.settlement ? c.expected : Math.max(0, c.expected - (challenge?.sponsor ?? 0))
+                return (
                 <tr key={c.id}>
                   <td className="px-5 py-3 font-semibold sm:px-6">{c.title}</td>
-                  <td className="hidden py-3 text-slate tabular md:table-cell">{c.address}</td>
-                  <td className="py-3 text-right tabular">{usd(c.escrow)}</td>
-                  <td className="px-5 py-3 text-right text-gold-ink tabular sm:px-6">{c.sponsor ? usd(c.sponsor) : '–'}</td>
+                  <td className="hidden py-3 text-slate tabular md:table-cell">{c.vault}</td>
+                  <td className="py-3 text-right tabular">{usd(stakeAmount)}</td>
+                  <td className="px-5 py-3 text-right text-gold-ink tabular sm:px-6">{challenge?.sponsor ? usd(challenge.sponsor) : '–'}</td>
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
         </section>
@@ -105,7 +124,7 @@ export function Escrow() {
         <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-6">
           <h2 className="text-xl font-bold">Transaction alerts</h2>
           <ul className="mt-4 space-y-3">
-            {txAlerts.map((t) => (
+            {(data?.alerts ?? []).map((t) => (
               <li key={t.id} className="rounded-2xl bg-ground p-4">
                 <div className="flex items-center justify-between gap-3">
                   <span className="flex items-center gap-2 font-semibold">

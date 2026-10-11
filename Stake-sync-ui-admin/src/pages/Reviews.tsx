@@ -1,23 +1,32 @@
 import { AlertTriangle, Camera, Check, Image as ImageIcon, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ReasonSheet } from '../components/ReasonSheet'
 import { Avatar, Button, PageHeader } from '../components/ui'
 import type { ProofReview } from '../data/admin'
 import { cx } from '../lib/format'
 import { timeAgo } from '../lib/time'
+import { apiBlob } from '../lib/api'
 import { useAdmin } from '../state/context'
 import { useToast } from '../toast/context'
 
-/** Stand-in for the uploaded image until submissions come from storage. */
-function Placeholder({ r, i = 0 }: { r: ProofReview; i?: number }) {
+function ProofFile({ id, hasFile }: { id: string; hasFile: boolean }) {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!hasFile) return
+    let objectUrl: string | null = null
+    const controller = new AbortController()
+    void apiBlob(`/admin/reviews/${id}/file`, { signal: controller.signal }).then((blob) => {
+      objectUrl = URL.createObjectURL(blob)
+      setUrl(objectUrl)
+    }).catch(() => undefined)
+    return () => {
+      controller.abort()
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [id, hasFile])
   return (
-    <div
-      aria-hidden
-      className="grid aspect-[4/3] w-full place-items-center rounded-xl text-white"
-      style={{ background: `linear-gradient(135deg, oklch(55% 0.12 ${r.hue + i * 25}), oklch(35% 0.1 ${r.hue + 40 + i * 25}))` }}
-    >
-      {r.kind === 'photo' ? <span className="font-display text-2xl font-bold">{r.note?.match(/\d+/)?.[0] ?? '—'}</span> : <Camera size={22} className="opacity-70" />}
-    </div>
+    url ? <img src={url} alt="Submitted proof" className="aspect-[4/3] w-full rounded-xl object-cover" /> :
+      <div className="grid aspect-[4/3] w-full place-items-center rounded-xl bg-ground text-sm text-slate">{hasFile ? 'Loading proof…' : 'No image attached'}</div>
   )
 }
 
@@ -28,9 +37,13 @@ export function Reviews() {
   const [filter, setFilter] = useState<'all' | 'flagged'>('all')
   const list = filter === 'flagged' ? reviews.filter((r) => r.flags.length) : reviews
 
-  function approve(r: ProofReview) {
-    resolveReview(r.id, true, 'Meets the requirement')
-    toast({ title: 'Proof approved', body: `${r.user.name}’s day now counts.` })
+  async function approve(r: ProofReview) {
+    try {
+      await resolveReview(r.id, true, 'Meets the requirement')
+      toast({ title: 'Proof approved', body: `${r.user.name}’s day now counts.` })
+    } catch (e) {
+      toast({ tone: 'error', title: 'Couldn’t approve proof', body: e instanceof Error ? e.message : 'Try again.' })
+    }
   }
 
   return (
@@ -82,11 +95,7 @@ export function Reviews() {
                 </span>
               </div>
 
-              <div className={cx('mt-4 grid gap-2', r.kind === 'camera' ? 'grid-cols-3' : 'grid-cols-1')}>
-                {(r.kind === 'camera' ? [0, 1, 2] : [0]).map((i) => (
-                  <Placeholder key={i} r={r} i={i} />
-                ))}
-              </div>
+              <div className="mt-4">{r.kind === 'photo' ? <ProofFile id={r.id} hasFile={r.hasFile} /> : <div className="grid aspect-[4/3] place-items-center rounded-xl bg-ground text-sm text-slate">{r.reps ?? 0} reps recorded</div>}</div>
 
               {r.note && <p className="mt-3 text-[15px]">“{r.note}”</p>}
               <p className="mt-1 text-sm text-slate">Submitted {timeAgo(r.submitted)}</p>
@@ -103,7 +112,7 @@ export function Reviews() {
               )}
 
               <div className="mt-auto flex gap-2 pt-5">
-                <Button className="flex-1" variant={r.flags.length ? 'secondary' : 'primary'} onClick={() => approve(r)}>
+                <Button className="flex-1" variant={r.flags.length ? 'secondary' : 'primary'} onClick={() => void approve(r)}>
                   <Check size={16} strokeWidth={3} /> Approve
                 </Button>
                 <Button className="flex-1" variant={r.flags.length ? 'primary' : 'secondary'} onClick={() => setRejecting(r)}>
@@ -127,8 +136,7 @@ export function Reviews() {
             </>
           }
           onConfirm={(reason) => {
-            resolveReview(rejecting.id, false, reason)
-            toast({ title: 'Proof rejected', body: `${rejecting.user.name} has been told why and can dispute it.` })
+            void resolveReview(rejecting.id, false, reason).then(() => toast({ title: 'Proof rejected', body: `${rejecting.user.name} has been told why and can dispute it.` })).catch((e) => toast({ tone: 'error', title: 'Couldn’t reject proof', body: e instanceof Error ? e.message : 'Try again.' }))
           }}
           onClose={() => setRejecting(null)}
         />

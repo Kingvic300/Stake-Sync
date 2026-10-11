@@ -24,21 +24,21 @@ const router = createBrowserRouter([
         children: [
           { index: true, element: lazyPage(() => import('./pages/Overview'), 'Overview', <AppPageSkeleton />) },
           { path: 'disputes', element: lazyPage(() => import('./pages/Disputes'), 'Disputes', <ListPageSkeleton />) },
-          { path: 'reviews', element: lazyPage(() => import('./pages/Reviews'), 'Reviews', <ListPageSkeleton />) },
+          { path: 'reviews', element: <RequireRole roles={['Super admin', 'Moderator', 'Support']}>{lazyPage(() => import('./pages/Reviews'), 'Reviews', <ListPageSkeleton />)}</RequireRole> },
           { path: 'risk', element: lazyPage(() => import('./pages/Risk'), 'Risk', <ListPageSkeleton />) },
-          { path: 'reports', element: lazyPage(() => import('./pages/Reports'), 'Reports', <ListPageSkeleton />) },
+          { path: 'reports', element: <RequireRole roles={['Super admin', 'Moderator']}>{lazyPage(() => import('./pages/Reports'), 'Reports', <ListPageSkeleton />)}</RequireRole> },
           { path: 'approvals', element: lazyPage(() => import('./pages/Approvals'), 'Approvals', <ListPageSkeleton />) },
           { path: 'users', element: lazyPage(() => import('./pages/Users'), 'Users', <ListPageSkeleton />) },
           { path: 'challenges', element: lazyPage(() => import('./pages/Challenges'), 'Challenges', <ListPageSkeleton />) },
           { path: 'organizations', element: lazyPage(() => import('./pages/Orgs'), 'Orgs', <ListPageSkeleton />) },
           { path: 'health', element: lazyPage(() => import('./pages/Health'), 'Health', <AppPageSkeleton />) },
           { path: 'treasury', element: <RequireRole roles={FINANCE_ROLES}>{lazyPage(() => import('./pages/Treasury'), 'Treasury', <AppPageSkeleton />)}</RequireRole> },
-          { path: 'escrow', element: lazyPage(() => import('./pages/Escrow'), 'Escrow', <AppPageSkeleton />) },
+          { path: 'escrow', element: <RequireRole roles={FINANCE_ROLES}>{lazyPage(() => import('./pages/Escrow'), 'Escrow', <AppPageSkeleton />)}</RequireRole> },
           { path: 'audit', element: lazyPage(() => import('./pages/Audit'), 'Audit', <ListPageSkeleton />) },
           { path: 'logs', element: <RequireRole roles={LOG_ROLES}>{lazyPage(() => import('./pages/ServerLog'), 'ServerLog', <ListPageSkeleton />)}</RequireRole> },
           { path: 'errors', element: <RequireRole roles={LOG_ROLES}>{lazyPage(() => import('./pages/ErrorLog'), 'ErrorLog', <ListPageSkeleton />)}</RequireRole> },
-          { path: 'team', element: lazyPage(() => import('./pages/Team'), 'Team', <ListPageSkeleton />) },
-          { path: 'settings', element: lazyPage(() => import('./pages/Settings'), 'Settings', <AppPageSkeleton />) },
+          { path: 'team', element: <RequireRole roles={['Super admin']}>{lazyPage(() => import('./pages/Team'), 'Team', <ListPageSkeleton />)}</RequireRole> },
+          { path: 'settings', element: <RequireRole roles={['Super admin']}>{lazyPage(() => import('./pages/Settings'), 'Settings', <AppPageSkeleton />)}</RequireRole> },
           { path: '*', element: <NotFound /> },
         ],
       },
@@ -49,11 +49,11 @@ const router = createBrowserRouter([
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AdminAuthProvider>
-      <AdminStoreProvider>
-        <ToastProvider>
+      <ToastProvider>
+        <AdminStoreProvider>
           <RouterProvider router={router} />
-        </ToastProvider>
-      </AdminStoreProvider>
+        </AdminStoreProvider>
+      </ToastProvider>
     </AdminAuthProvider>
   </StrictMode>,
 )

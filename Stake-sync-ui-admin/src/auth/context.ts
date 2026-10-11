@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react'
 import type { AdminRole } from '../data/admin'
 
 export interface AdminSession {
+  id: string
   name: string
   email: string
   role: AdminRole

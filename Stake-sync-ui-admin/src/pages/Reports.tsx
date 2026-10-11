@@ -2,7 +2,6 @@ import { Check, Flag } from 'lucide-react'
 import { useState } from 'react'
 import { ReasonSheet } from '../components/ReasonSheet'
 import { Avatar, Button, PageHeader, Tag } from '../components/ui'
-import { reports } from '../data/admin'
 import { timeAgo } from '../lib/time'
 import { useAdmin } from '../state/context'
 import { useToast } from '../toast/context'
@@ -10,16 +9,16 @@ import { useToast } from '../toast/context'
 type Act = 'Removed message' | 'Warned user' | 'Dismissed report'
 
 export function Reports() {
-  const { reportIds, resolveReport } = useAdmin()
+  const { reports, resolveReport, loading } = useAdmin()
   const toast = useToast()
   const [acting, setActing] = useState<{ id: string; act: Act } | null>(null)
-  const list = reports.filter((r) => reportIds.includes(r.id))
+  const list = reports
   const current = acting && reports.find((r) => r.id === acting.id)
 
   return (
     <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16">
       <PageHeader title="Reports" intro="Chat messages reported by members across all challenges. Organization moderators handle their own; these are platform-wide." />
-      {list.length === 0 ? (
+      {loading ? <div className="rounded-3xl bg-surface px-6 py-16 text-center ring-1 ring-line/70">Loading reports…</div> : list.length === 0 ? (
         <div className="rounded-3xl bg-surface px-6 py-16 text-center ring-1 ring-line/70">
           <Check className="mx-auto text-calm" size={28} />
           <h2 className="mt-3 text-2xl font-bold">No open reports</h2>
@@ -77,8 +76,7 @@ export function Reports() {
                 : 'The message stays and the reporters are told it was reviewed.'
           }
           onConfirm={(reason) => {
-            resolveReport(acting.id, acting.act, reason)
-            toast({ title: acting.act })
+            void resolveReport(acting.id, acting.act, reason).then(() => toast({ title: acting.act })).catch((e) => toast({ tone: 'error', title: 'Couldn’t resolve report', body: e instanceof Error ? e.message : 'Try again.' }))
           }}
           onClose={() => setActing(null)}
         />
