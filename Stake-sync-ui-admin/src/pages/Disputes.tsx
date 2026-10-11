@@ -27,7 +27,7 @@ const statusTone: Record<DisputeStatus, string> = {
 function suggestion(d: AdminDispute) {
   if (d.provider === 'GitHub' && d.events.some((e) => e.text.includes('authored')))
     return 'The commit was authored before the deadline and pushed 12 minutes after. Policy counts the authored time when the push lands within an hour.'
-  if (d.provider === 'Strava') return 'The activity start time is inside the week. Late watch syncs are accepted when GPS data is present.'
+  if (d.provider === 'Health') return 'The run’s start time is inside the week. Late watch syncs count for the day they were recorded, as long as the device recorded them.'
   if (d.provider === 'LeetCode') return 'Both problems appear as “previously solved” from an earlier account history. Ask for links to confirm they’re new submissions.'
   return null
 }

@@ -4,7 +4,7 @@ import { createBrowserRouter, RouterProvider } from 'react-router'
 import { AdminAuthProvider } from './auth/AdminAuthProvider'
 import { RequireAdmin } from './auth/RequireAdmin'
 import { RequireRole } from './auth/RequireRole'
-import { LOG_ROLES } from './auth/roles'
+import { LOG_ROLES, FINANCE_ROLES } from './auth/roles'
 import { AppPageSkeleton, AuthSkeleton, ListPageSkeleton } from './components/Skeleton'
 import './index.css'
 import { AdminShell } from './layouts/AdminShell'
@@ -32,6 +32,7 @@ const router = createBrowserRouter([
           { path: 'challenges', element: lazyPage(() => import('./pages/Challenges'), 'Challenges', <ListPageSkeleton />) },
           { path: 'organizations', element: lazyPage(() => import('./pages/Orgs'), 'Orgs', <ListPageSkeleton />) },
           { path: 'health', element: lazyPage(() => import('./pages/Health'), 'Health', <AppPageSkeleton />) },
+          { path: 'treasury', element: <RequireRole roles={FINANCE_ROLES}>{lazyPage(() => import('./pages/Treasury'), 'Treasury', <AppPageSkeleton />)}</RequireRole> },
           { path: 'escrow', element: lazyPage(() => import('./pages/Escrow'), 'Escrow', <AppPageSkeleton />) },
           { path: 'audit', element: lazyPage(() => import('./pages/Audit'), 'Audit', <ListPageSkeleton />) },
           { path: 'logs', element: <RequireRole roles={LOG_ROLES}>{lazyPage(() => import('./pages/ServerLog'), 'ServerLog', <ListPageSkeleton />)}</RequireRole> },

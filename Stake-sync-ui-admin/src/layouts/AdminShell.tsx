@@ -18,13 +18,14 @@ import {
   ShieldAlert,
   Trophy,
   Users,
+  Wallet as WalletIcon,
   X,
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useAdminAuth } from '../auth/context'
-import { LOG_ROLES } from '../auth/roles'
+import { FINANCE_ROLES, LOG_ROLES } from '../auth/roles'
 import { Logo } from '../components/Logo'
 import { ScrollToTop } from '../components/ScrollToTop'
 import { Avatar } from '../components/ui'
@@ -48,6 +49,7 @@ function useNav(): { title: string; items: NavItem[] }[] {
   const { disputes, reviews, risks, reportIds, approvals } = useAdmin()
   const { session } = useAdminAuth()
   const seesLogs = Boolean(session && LOG_ROLES.includes(session.role))
+  const seesFinance = Boolean(session && FINANCE_ROLES.includes(session.role))
   const open = (s: string) => s !== 'Approved' && s !== 'Failure confirmed'
   return [
     { title: '', items: [{ to: '/', label: 'Overview', icon: Gauge }] },
@@ -70,7 +72,13 @@ function useNav(): { title: string; items: NavItem[] }[] {
         { to: '/health', label: 'Verification health', icon: Activity },
       ],
     },
-    { title: 'Money', items: [{ to: '/escrow', label: 'Escrow and settlements', icon: Landmark }] },
+    {
+      title: 'Money',
+      items: [
+        { to: '/escrow', label: 'Escrow and settlements', icon: Landmark },
+        ...(seesFinance ? [{ to: '/treasury', label: 'Treasury', icon: WalletIcon }] : []),
+      ],
+    },
     ...(seesLogs
       ? [
           {
