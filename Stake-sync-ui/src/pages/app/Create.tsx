@@ -75,6 +75,10 @@ interface Draft {
   gh: { minCommits: number; minChangedLines: number; languages: string[]; paths: string[]; repo: string; countPRs: boolean }
   wakaMinutes: number
   lcMin: 'Easy' | 'Medium' | 'Hard'
+  /** Which problems count: any new one, LeetCode's daily question, or your own list */
+  lcSource: 'any' | 'daily' | 'list'
+  /** Your list as typed: one line per day, links or problem names */
+  lcList: string
   camera: { exercise: Exercise; reps: number }
   photoInstructions: string
   /** Extra rules beyond what the provider checks */
@@ -107,6 +111,8 @@ const initial: Draft = {
   gh: { minCommits: 1, minChangedLines: 5, languages: [], paths: [], repo: '', countPRs: true },
   wakaMinutes: 60,
   lcMin: 'Easy',
+  lcSource: 'any',
+  lcList: '',
   camera: { exercise: 'pushups', reps: 100 },
   photoInstructions: '',
   criteria: [],
@@ -200,6 +206,8 @@ function draftFrom(c: EditableChallenge): Draft {
     gh: { minCommits: g.minCommits ?? 1, minChangedLines: g.minChangedLines ?? 5, languages: g.languages ?? [], paths: g.paths ?? [], repo: g.repo ?? '', countPRs: g.countPullRequests !== false },
     wakaMinutes: v.wakatime?.minMinutes ?? initial.wakaMinutes,
     lcMin: v.leetcode?.minDifficulty ?? 'Easy',
+    lcSource: v.leetcode?.assigned ?? 'any',
+    lcList: (v.leetcode?.schedule ?? []).map((day) => day.join(', ')).join('\n'),
     camera: v.camera ?? initial.camera,
     photoInstructions: v.photo?.instructions ?? '',
     criteria: v.criteria ?? [],
@@ -278,7 +286,7 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
   const valid: Record<Step, boolean> = {
     Basics: d.title.trim().length >= 4 && d.description.trim().length >= 20,
     Requirement: d.mode === 'days' ? d.required <= d.duration : d.target > 0,
-    Rules: d.criteria.every((r) => r.text.trim().length >= 5),
+    Rules: d.criteria.every((r) => r.text.trim().length >= 5) && (d.provider !== 'LeetCode' || d.mode !== 'days' || d.lcSource !== 'list' || parseProblemList(d.lcList).ok(d.duration)),
     Stake: d.stakeMode !== 'range' || d.range[0] < d.range[1],
     Strikes: true,
     Rewards: d.pool <= ledger.available,
@@ -961,7 +969,8 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
             </Field>
           </div>
         )}
-        {d.provider === 'LeetCode' && (
+        {d.provider === 'LeetCode' && d.mode === 'days' && <LeetcodeProblems d={d} set={set} />}
+        {d.provider === 'LeetCode' && d.lcSource === 'any' && (
           <div className="mt-5 max-w-xs">
             <Field label="Hardest allowed to skip">
               <Select
@@ -1084,6 +1093,72 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
   )
 }
 
+/** A problem list as typed: one line per day; links or slugs separated by commas or spaces. */
+function parseProblemList(text: string) {
+  const bad: string[] = []
+  const days = text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((line) =>
+      line
+        .split(/[\s,]+/)
+        .filter(Boolean)
+        .map((t) => {
+          const m = /leetcode\.com\/problems\/([a-z0-9-]+)/i.exec(t)
+          const slug = (m ? m[1] : t).toLowerCase()
+          if (!/^[a-z0-9-]{1,100}$/.test(slug)) bad.push(t)
+          return slug
+        }),
+    )
+  const tooMany = days.findIndex((dd) => dd.length > 5)
+  return { days, bad, tooMany, ok: (duration: number) => days.length === duration && !bad.length && tooMany === -1 }
+}
+
+/** Where the day's LeetCode problems come from, and the creator's own list. */
+function LeetcodeProblems({ d, set }: { d: Draft; set: SetFn }) {
+  const parsed = parseProblemList(d.lcList)
+  return (
+    <div className="mt-5 space-y-4">
+      <fieldset>
+        <legend className="text-sm font-semibold">Which problems count</legend>
+        <div className="mt-2 grid gap-2 sm:grid-cols-3">
+          {(
+            [
+              ['any', 'Any new problem', 'Whatever they choose, as long as it’s new to them'],
+              ['daily', 'LeetCode’s daily question', 'Everyone solves the official daily problem'],
+              ['list', 'Your problem list', 'You set one or more problems for each day'],
+            ] as const
+          ).map(([k, t, s]) => (
+            <Choice key={k} on={d.lcSource === k} onClick={() => set('lcSource', k)}>
+              <span className="block font-semibold">{t}</span>
+              <span className="text-sm text-slate">{s}</span>
+            </Choice>
+          ))}
+        </div>
+      </fieldset>
+      {d.lcSource !== 'any' && <p className="rounded-2xl bg-cobalt-soft p-3 text-sm text-cobalt-deep">Everyone gets the day’s problems each morning, in the app and by email. A day counts once each one has an accepted submission that day.</p>}
+      {d.lcSource === 'list' && (
+        <Field label={`Problems for each day (${parsed.days.length} of ${d.duration} days)`} hint="One line per day. Paste LeetCode links or problem names; put several on a line, separated by commas, for more than one a day.">
+          <textarea
+            rows={8}
+            value={d.lcList}
+            onChange={(e) => set('lcList', e.target.value)}
+            placeholder={'https://leetcode.com/problems/two-sum/\nadd-two-numbers, valid-parentheses\nmerge-two-sorted-lists'}
+            aria-invalid={parsed.bad.length > 0 || parsed.tooMany >= 0}
+            className={cx(inputClass, 'resize-y font-mono text-sm')}
+          />
+          {parsed.bad.length > 0 && <p className="mt-1.5 text-sm text-miss">These aren’t LeetCode problems: {parsed.bad.slice(0, 3).join(', ')}</p>}
+          {parsed.tooMany >= 0 && <p className="mt-1.5 text-sm text-miss">Day {parsed.tooMany + 1} has more than 5 problems.</p>}
+          {!parsed.bad.length && parsed.days.length !== d.duration && d.lcList.trim() && (
+            <p className="mt-1.5 text-sm text-gold-ink">{parsed.days.length < d.duration ? `Add ${d.duration - parsed.days.length} more ${d.duration - parsed.days.length === 1 ? 'day' : 'days'}.` : `That’s ${parsed.days.length - d.duration} more than the ${d.duration} days.`}</p>
+          )}
+        </Field>
+      )}
+    </div>
+  )
+}
+
 /** The draft as the matrix sees it, the same way participants will. */
 function draftMatrix(d: Draft): MatrixInput {
   const photoRules = d.criteria.some((r) => r.check === 'photo') && d.provider !== 'Photo'
@@ -1115,7 +1190,11 @@ function verificationConfig(d: Draft): VerificationSettings {
     }
   }
   if (d.provider === 'WakaTime') v.wakatime = { minMinutes: d.wakaMinutes }
-  if (d.provider === 'LeetCode') v.leetcode = { newOnly: true, ...(d.lcMin !== 'Easy' ? { minDifficulty: d.lcMin } : {}) }
+  if (d.provider === 'LeetCode') {
+    v.leetcode = { newOnly: true, ...(d.lcMin !== 'Easy' && d.lcSource === 'any' ? { minDifficulty: d.lcMin } : {}) }
+    if (d.mode === 'days' && d.lcSource === 'daily') v.leetcode.assigned = 'daily'
+    if (d.mode === 'days' && d.lcSource === 'list') Object.assign(v.leetcode, { assigned: 'list', schedule: parseProblemList(d.lcList).days })
+  }
   if (d.provider === 'Camera') v.camera = d.camera
   if (d.provider === 'Photo' || criteria.some((r) => r.check === 'photo')) v.photo = { instructions: d.photoInstructions.trim() || 'Show today’s progress clearly' }
   if (criteria.length) v.criteria = criteria

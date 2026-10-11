@@ -1,4 +1,5 @@
 import { ArrowLeft, CalendarPlus, Check, Lock, Settings2, UserPlus, Users } from 'lucide-react'
+import { TodayProblems } from '../../components/TodayProblems'
 import { ChallengeChat } from '../../components/ChallengeChat'
 import { AtStake, RulesMatrix } from '../../components/RulesMatrix'
 import { matrixFor, matrixRows, outcomes } from '../../lib/matrix'
@@ -160,7 +161,10 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
 
         <aside className="lg:sticky lg:top-24 lg:self-start">
           {joined ? (
-            <InCard c={c} />
+            <>
+              <InCard c={c} />
+              {c.verification?.leetcode?.assigned && <TodayProblems challengeId={c.id} />}
+            </>
           ) : (
             <JoinCard c={c} onJoin={() => setJoining(true)} />
           )}

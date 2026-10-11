@@ -246,7 +246,7 @@ export interface Criterion {
 export interface VerificationSettings {
   github?: { minChangedLines?: number; countPullRequests?: boolean; mergedOnly?: boolean; repo?: string; minCommits?: number; languages?: string[]; paths?: string[] }
   solana?: { cluster: 'mainnet-beta' | 'devnet'; activity: 'deploy' | 'transaction' | 'program'; programId?: string }
-  leetcode?: { newOnly: boolean; minDifficulty?: 'Easy' | 'Medium' | 'Hard'; minMediumHard?: number }
+  leetcode?: { newOnly: boolean; minDifficulty?: 'Easy' | 'Medium' | 'Hard'; minMediumHard?: number; assigned?: 'daily' | 'list'; schedule?: string[][] }
   codeforces?: { minRating?: number }
   wakatime?: { minMinutes: number }
   camera?: { exercise: Exercise; reps: number }

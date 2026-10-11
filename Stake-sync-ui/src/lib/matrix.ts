@@ -57,6 +57,11 @@ function autoRows(p: Provider, m: MatrixInput): MatrixRow[] {
     }
     case 'LeetCode': {
       const l = v.leetcode
+      if (daily && l?.assigned === 'daily') return [auto('lc-daily', 'Solve LeetCode’s daily question', 'LeetCode, checked automatically', 'You get the problem each morning. An accepted submission that day counts.')]
+      if (daily && l?.assigned === 'list') {
+        const most = Math.max(1, ...(l.schedule ?? []).map((d) => d.length))
+        return [auto('lc-list', most > 1 ? 'Solve all of the day’s problems' : 'Solve the day’s problem', 'LeetCode, checked automatically', `The host set ${most > 1 ? `up to ${most} problems a day` : 'one problem a day'}. You get them each morning; each needs an accepted submission that day.`)]
+      }
       const level = l?.minDifficulty && l.minDifficulty !== 'Easy' ? ` (${l.minDifficulty} or harder)` : ''
       return [auto('lc', daily ? `A new accepted LeetCode problem${level}` : `${plural(m.targetCount ?? 0, 'new problem')} solved${level}`, 'LeetCode, checked automatically', l?.newOnly !== false ? 'Problems you solved before the challenge don’t count.' : undefined)]
     }
