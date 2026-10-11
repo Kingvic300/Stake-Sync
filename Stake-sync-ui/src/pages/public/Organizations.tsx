@@ -29,7 +29,7 @@ const uses = [
     icon: Megaphone,
     who: 'Brands and sponsors',
     example: 'A fitness brand funds a city-wide 10K build-up. Every verified finisher shares the pool, and the brand gets real engagement.',
-    tags: ['Strava'] as const,
+    tags: ['Health'] as const,
   },
 ]
 

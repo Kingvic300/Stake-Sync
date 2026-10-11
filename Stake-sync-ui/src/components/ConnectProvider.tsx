@@ -1,57 +1,131 @@
 import { Check, Copy, ShieldCheck } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { useLocation } from 'react-router'
+import { useAuth } from '../auth/context'
 import type { Provider } from '../data/types'
+import { api, apiEnabled, ApiError } from '../lib/api'
 import { cx } from '../lib/format'
+import { startOAuth, type OAuthProvider } from '../lib/oauth'
 import { inputClass } from '../lib/styles'
-import { useToast } from '../toast/context'
+import { useFieldError, useToast } from '../toast/context'
 import { HealthAppSheet } from './ProofSheets'
 import { Sheet } from './Sheet'
 import { Button, Field, ProviderMark } from './ui'
 
 const scopes: Partial<Record<Provider, string[]>> = {
   GitHub: ['Your public profile and username', 'Commits, pull requests and releases on repositories you choose', 'Nothing private, and we can never push code'],
-  Strava: ['Your activities: distance, duration and GPS data', 'Only activities recorded after you connect', 'We can never post or edit activities'],
+  WakaTime: ['Your coding time per day, by project and language', 'Only summaries: never your code or file contents', 'We can never change your WakaTime settings'],
 }
 
-function verificationCode() {
-  return `SS-${Math.random().toString(36).slice(2, 7).toUpperCase()}`
+// Demo only: without the API there is no profile to check, so the code is made up here.
+function demoCode() {
+  return `SS-${Math.random().toString(36).slice(2, 8).toUpperCase()}`
+}
+
+/** Sites without OAuth: ownership is proven by a one-time code placed on the public profile. */
+const codeSites: Partial<Record<Provider, { field: string; hint: string; where: string; open: (u: string) => string; openLabel: string }>> = {
+  LeetCode: {
+    field: 'LeetCode username',
+    hint: 'From your profile link: leetcode.com/u/username',
+    where: 'the “About me” (Summary) section of your LeetCode profile',
+    open: (u) => `https://leetcode.com/u/${encodeURIComponent(u)}/`,
+    openLabel: 'Open my LeetCode profile',
+  },
+  Codeforces: {
+    field: 'Codeforces handle',
+    hint: 'From your profile link: codeforces.com/profile/handle',
+    where: 'your first name, last name or organisation on Codeforces (Settings → Social)',
+    open: () => 'https://codeforces.com/settings/social',
+    openLabel: 'Open my Codeforces settings',
+  },
+}
+
+const oauthSlug: Partial<Record<Provider, OAuthProvider>> = { GitHub: 'github', WakaTime: 'wakatime' }
+
+function proofSteps(site: NonNullable<(typeof codeSites)[Provider]>) {
+  return [
+    `Enter your ${site.field}.`,
+    'We give you a one-time code.',
+    `Paste the code into ${site.where} and save.`,
+    'Tap “I’ve added the code”. We check your public profile and connect the account once we find the code. You can delete it afterwards.',
+  ]
 }
 
 /**
  * Connects a verification account. OAuth providers hand off to the provider's own consent page;
- * LeetCode has no OAuth, so ownership is proven by a short code placed in the profile bio.
+ * LeetCode and Codeforces have no OAuth, so ownership is proven by a short code on the profile.
  */
 export function ConnectProviderSheet({ provider, onClose, onConnected }: { provider: Provider; onClose: () => void; onConnected: (provider: Provider) => void }) {
   const toast = useToast()
+  const { pathname } = useLocation()
+  const { session, refreshUser } = useAuth()
+  const live = apiEnabled && Boolean(session?.accessToken)
   const [busy, setBusy] = useState(false)
   const [username, setUsername] = useState('')
-  const [code] = useState(verificationCode)
+  const [code, setCode] = useState('')
   const [step, setStep] = useState<'username' | 'prove'>('username')
-  const [error, setError] = useState('')
+  const [error, setError] = useFieldError()
 
   if (provider === 'Health') return <HealthAppSheet onClose={onClose} />
+
+  const site = codeSites[provider] ?? codeSites.LeetCode!
+  const slug = provider.toLowerCase()
 
   function done() {
     toast({ title: `${provider} connected`, body: 'Challenges that use it will now verify automatically.' })
     onConnected(provider)
+    if (live) void refreshUser().catch(() => {})
     onClose()
   }
 
-  // In production this is a redirect to the provider's consent page and back to /connect/callback.
-  function oauth() {
+  // Off to the provider's consent page; /auth/callback/:provider brings them back here.
+  async function oauth() {
     setBusy(true)
-    window.setTimeout(done, 1200)
+    setError('')
+    const to = oauthSlug[provider]
+    if (!live || !to) return void window.setTimeout(done, 1200)
+    try {
+      await startOAuth(to, 'connect', { redirect: pathname })
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : `We couldn’t reach ${provider}. Please try again.`)
+      setBusy(false)
+    }
   }
 
-  function checkLeetCode(e: FormEvent) {
+  async function checkProfile(e: FormEvent) {
     e.preventDefault()
+    if (busy) return
     if (step === 'username') {
-      if (!/^[A-Za-z0-9_-]{3,30}$/.test(username)) return setError('Enter your LeetCode username, as it appears in your profile link.')
+      if (!/^[A-Za-z0-9_.-]{2,40}$/.test(username)) return setError(`Enter your ${site.field}, as it appears in your profile link.`)
       setError('')
-      return setStep('prove')
+      if (!live) {
+        setCode(demoCode())
+        return setStep('prove')
+      }
+      setBusy(true)
+      try {
+        const r = await api<{ code: string }>(`/me/connections/${slug}/code`, { method: 'POST', body: { username } })
+        setCode(r.code)
+        setStep('prove')
+      } catch (err) {
+        setError(err instanceof ApiError ? err.message : 'We couldn’t get a code. Please try again.')
+      } finally {
+        setBusy(false)
+      }
+      return
     }
+    setError('')
     setBusy(true)
-    window.setTimeout(done, 1200)
+    if (!live) return void window.setTimeout(done, 1200)
+    try {
+      await api(`/me/connections/${slug}/verify`, { method: 'POST' })
+      done()
+    } catch (err) {
+      // An expired code can't be checked again, so start over with a fresh one.
+      if (err instanceof ApiError && err.code === 'code_expired') setStep('username')
+      setError(err instanceof ApiError ? err.message : 'We couldn’t check your profile. Please try again.')
+      setBusy(false)
+    }
   }
 
   return (
@@ -74,30 +148,37 @@ export function ConnectProviderSheet({ provider, onClose, onConnected }: { provi
               </li>
             ))}
           </ul>
-          <Button className="mt-6 w-full" busy={busy} onClick={oauth}>
+          <Button className="mt-6 w-full" busy={busy} onClick={() => void oauth()}>
             {busy ? `Opening ${provider}` : `Continue to ${provider}`}
           </Button>
           <p className="mt-3 text-center text-xs text-slate">You’ll approve this on {provider}’s own page, then come straight back.</p>
         </>
       ) : (
-        <form onSubmit={checkLeetCode} className="mt-6">
+        <form onSubmit={checkProfile} className="mt-6">
           {step === 'username' ? (
-            <Field label="LeetCode username" hint="From your profile link: leetcode.com/u/username">
-              <input
-                value={username}
-                onChange={(e) => setUsername(e.target.value.trim())}
-                autoCapitalize="off"
-                spellCheck={false}
-                aria-invalid={!!error}
-                className={cx(inputClass, error && 'ring-miss')}
-              />
-              {error && <span className="mt-1.5 block text-sm text-miss">{error}</span>}
-            </Field>
+            <>
+              <h3 className="font-sans text-sm font-semibold">How connecting works</h3>
+              <ol className="mt-2 mb-5 list-decimal space-y-1.5 pl-5 text-[15px] text-slate marker:font-semibold marker:text-ink">
+                {proofSteps(site).map((s) => (
+                  <li key={s}>{s}</li>
+                ))}
+              </ol>
+              <Field label={site.field} hint={site.hint}>
+                <input
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value.trim())}
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  aria-invalid={error}
+                  className={cx(inputClass, error && 'ring-miss')}
+                />
+              </Field>
+            </>
           ) : (
             <div>
               <p className="text-[15px]">
-                To prove <span className="font-semibold">{username}</span> is yours, add this code to the “Summary” on your LeetCode profile. You can
-                remove it after we check.
+                To prove <span className="font-semibold">{username}</span> is yours, add this code to {site.where}. You can remove it after we
+                check.
               </p>
               <div className="mt-4 flex items-center justify-between rounded-2xl bg-ground p-2 pl-4">
                 <span className="font-display text-xl font-bold tracking-wider">{code}</span>
@@ -112,16 +193,22 @@ export function ConnectProviderSheet({ provider, onClose, onConnected }: { provi
                   <Copy size={15} /> Copy
                 </Button>
               </div>
-              <a href={`https://leetcode.com/u/${username}/`} target="_blank" rel="noreferrer" className="mt-3 inline-block text-sm font-semibold text-cobalt hover:underline">
-                Open my LeetCode profile
+              <a href={site.open(username)} target="_blank" rel="noreferrer" className="mt-3 inline-block text-sm font-semibold text-cobalt hover:underline">
+                {site.openLabel}
               </a>
             </div>
           )}
           <Button type="submit" className="mt-6 w-full" busy={busy}>
-            {step === 'username' ? 'Continue' : busy ? 'Checking your profile' : 'I’ve added the code'}
+            {step === 'username' ? (busy ? 'Getting your code' : 'Continue') : busy ? 'Checking your profile' : 'I’ve added the code'}
           </Button>
           {step === 'prove' && (
-            <button type="button" onClick={() => setStep('username')} className="mt-3 w-full text-center text-sm font-semibold text-slate hover:text-ink">
+            <button
+              type="button"
+              onClick={() => {
+                setError('')
+                setStep('username')
+              }}
+              className="mt-3 w-full text-center text-sm font-semibold text-slate hover:text-ink">
               Use a different username
             </button>
           )}

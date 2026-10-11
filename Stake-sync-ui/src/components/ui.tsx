@@ -105,10 +105,17 @@ const marks: Record<Provider, ReactNode> = {
       <path d="M7 8h6.5" />
     </g>
   ),
-  Strava: (
+  Codeforces: (
     <g fill="currentColor">
-      <path d="M6.5 1 2 10h2.8l1.7-3.3L8.2 10H11z" />
-      <path d="m10.4 10-1.3 2.6L7.7 10H5.9l3.2 6 3.1-6z" />
+      <rect x="1.5" y="6" width="3.6" height="8.5" rx="1" />
+      <rect x="6.2" y="1.5" width="3.6" height="13" rx="1" />
+      <rect x="10.9" y="4" width="3.6" height="10.5" rx="1" />
+    </g>
+  ),
+  WakaTime: (
+    <g fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="8" cy="8" r="6.3" />
+      <path d="M8 4.5V8l2.4 1.6" />
     </g>
   ),
 }
@@ -120,7 +127,8 @@ const markColor: Record<Provider, string> = {
   GitHub: 'text-ink',
   Solana: 'text-[oklch(55%_0.2_300)]',
   LeetCode: 'text-[oklch(65%_0.16_60)]',
-  Strava: 'text-[oklch(62%_0.2_40)]',
+  Codeforces: 'text-[oklch(55%_0.16_250)]',
+  WakaTime: 'text-ink',
 }
 
 export function ProviderMark({ provider, size = 16, tone = true }: { provider: Provider; size?: number; tone?: boolean }) {

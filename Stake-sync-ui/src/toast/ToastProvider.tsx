@@ -19,15 +19,22 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([])
   const inbox = useInbox()
 
+  // push stays the same function for the app's lifetime, so effects can list it as a dependency
+  // without re-running every time a toast adds to the inbox.
+  const inboxRef = useRef(inbox)
+  useEffect(() => {
+    inboxRef.current = inbox
+  })
+
   const dismiss = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), [])
   const push = useCallback((t: ToastInput) => {
     seq += 1
     const next: Toast = { id: seq, tone: t.tone ?? 'success', title: t.title, body: t.body, action: t.action }
     setToasts((all) => [...all, next].slice(-MAX))
     if (t.inbox !== false) {
-      inbox.add({ kind: next.tone === 'error' ? 'problem' : 'activity', title: t.title, body: t.body ?? '', href: t.href ?? window.location.pathname })
+      inboxRef.current.add({ kind: next.tone === 'error' ? 'problem' : 'activity', title: t.title, body: t.body ?? '', href: t.href ?? window.location.pathname })
     }
-  }, [inbox])
+  }, [])
 
   return (
     <ToastContext.Provider value={push}>

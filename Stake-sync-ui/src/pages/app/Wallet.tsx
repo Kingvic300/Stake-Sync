@@ -1,19 +1,27 @@
 import { ArrowDownLeft, ArrowUpRight, Landmark, Lock, Plus, Trophy, Wallet as WalletIcon } from 'lucide-react'
-import { useRef, useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../../auth/context'
 import { AddMoneySheet } from '../../components/AddMoneySheet'
 import { PayoutAccountForm } from '../../components/PayoutAccount'
 import { loadPayout, type Payout } from '../../lib/payout'
 import { Sheet } from '../../components/Sheet'
+import { Bone, WalletSkeleton } from '../../components/Skeleton'
 import { Button, Field, PageHeader } from '../../components/ui'
-import { getChallenge, participations, transactions, wallet } from '../../data/mock'
+import { getChallenge, participations, transactions } from '../../data/mock'
 import type { Txn } from '../../data/types'
 import { cx, usd, usdShort } from '../../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
 import { inputBase } from '../../lib/styles'
 import { useLedger } from '../../state/ledger-context'
+import { ApiError } from '../../lib/api'
+import { embeddedWalletsEnabled, openOnramp } from '../../lib/payments'
 import { useToast } from '../../toast/context'
+
+const SendPanel = lazy(() => import('../../wallet/SendPanel'))
+const EmbeddedSend = lazy(() => import('../../wallet/embedded/EmbeddedSend'))
+// Kept local so this page doesn't load the Solana library until someone sends money.
+const shortAddress = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`
 
 type Filter = 'all' | 'in' | 'out'
 
@@ -25,8 +33,28 @@ export function Wallet() {
   const [filter, setFilter] = useState<Filter>('all')
   const [note, setNote] = useState<string | null>(null)
   const root = useRef<HTMLDivElement>(null)
+  const [params, setParams] = useSearchParams()
+  const returned = params.get('onramp')
+  const { refresh } = ledger
+  const announced = useRef(false)
 
   const { contextSafe } = useGSAP({ scope: root })
+
+  // Back from the payment partner. The money moves on their side; the balance follows when it lands.
+  useEffect(() => {
+    if (returned !== 'buy' && returned !== 'sell') return
+    if (announced.current) return
+    announced.current = true
+    toast(
+      returned === 'buy'
+        ? { title: 'Payment sent to Onramper', body: 'Your USDC usually arrives in your wallet within a few minutes. Your balance updates when it does.' }
+        : { title: 'Cash-out started', body: 'Onramper pays your bank once your USDC reaches it, usually within a few hours.' },
+    )
+    setParams({}, { replace: true })
+    refresh()
+    const later = window.setTimeout(refresh, 60_000)
+    return () => window.clearTimeout(later)
+  }, [returned, setParams, toast, refresh])
 
   function claim() {
     if (!navigator.onLine) return toast({ tone: 'error', title: 'Couldn’t claim right now', body: 'You’re offline. Your money is safe in escrow; try again when you’re back online.' })
@@ -53,9 +81,13 @@ export function Wallet() {
       <section className="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
         <div className="rounded-3xl bg-ink p-6 text-white sm:p-8">
           <div className="text-sm text-white/60">Available balance</div>
-          <div className="mt-1 font-display text-5xl font-bold tabular sm:text-6xl" data-available>
-            {usdShort(ledger.available)}
-          </div>
+          {ledger.ready ? (
+            <div className="mt-1 font-display text-5xl font-bold tabular sm:text-6xl" data-available>
+              {usdShort(ledger.available)}
+            </div>
+          ) : (
+            <Bone dark className="mt-2 h-14 w-56" />
+          )}
           <div className="text-sm text-white/50">USDC, ready to stake or withdraw</div>
           <div className="mt-8 flex flex-wrap gap-2">
             <Button variant="gold" onClick={() => setSheet('add')}>
@@ -88,7 +120,7 @@ export function Wallet() {
             </dd>
           </div>
           <Tile icon={<ArrowDownLeft size={16} />} label="Forfeited" value={ledger.forfeited} sub="Lost under rules you accepted" />
-          <Tile icon={<Trophy size={16} />} label="Rewards earned" value={wallet.lifetimeRewards} sub="Lifetime, on top of stakes" />
+          <Tile icon={<Trophy size={16} />} label="Rewards earned" value={ledger.lifetimeRewards} sub="Lifetime, on top of stakes" />
         </dl>
       </section>
 
@@ -252,6 +284,119 @@ function TxnRow({ t }: { t: Txn }) {
 }
 
 function WithdrawSheet({ onClose }: { onClose: () => void }) {
+  return useLedger().live ? <LiveWithdrawSheet onClose={onClose} /> : <DemoWithdrawSheet onClose={onClose} />
+}
+
+/**
+ * The money is in the person's own wallet. Cashing out to a bank goes through the payment partner
+ * (they collect bank details, quote the rate and pay out); sending to a wallet is signed by theirs.
+ */
+function LiveWithdrawSheet({ onClose }: { onClose: () => void }) {
+  const ledger = useLedger()
+  const toast = useToast()
+  const { session } = useAuth()
+  const [amount, setAmount] = useState(String(Math.floor(ledger.available)))
+  const [to, setTo] = useState<'bank' | 'wallet'>('bank')
+  const [opening, setOpening] = useState(false)
+  const [sentTo, setSentTo] = useState<string | null>(null)
+  const value = Number(amount) || 0
+  const amountOk = value >= 1 && value <= ledger.available
+  // The wallet holding the money signs: Privy for wallets we created, otherwise their wallet app.
+  const primary = session?.wallets?.[0]
+  const embedded = embeddedWalletsEnabled && !!primary && !!session?.embeddedWallets?.includes(primary)
+  const sendProps = {
+    amount: value,
+    amountOk,
+    onSent: (address: string) => {
+      setSentTo(address)
+      ledger.refresh()
+      toast({ title: 'Money sent', body: `${usd(value, { cents: true })} USDC to ${shortAddress(address)}.` })
+    },
+  }
+
+  async function toBank() {
+    setOpening(true)
+    try {
+      await openOnramp('sell', { amount: value })
+    } catch (err) {
+      setOpening(false)
+      toast({ tone: 'error', title: 'Couldn’t open the payment page', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+    }
+  }
+
+  return (
+    <Sheet
+      title={sentTo ? 'Sent' : 'Withdraw'}
+      onClose={onClose}
+      footer={
+        sentTo ? (
+          <Button className="w-full" onClick={onClose}>
+            Done
+          </Button>
+        ) : to === 'bank' ? (
+          <Button className="w-full" disabled={!amountOk} busy={opening} onClick={() => void toBank()}>
+            {opening ? 'Opening the payment page' : `Cash out ${usd(value, { cents: true })}`}
+          </Button>
+        ) : undefined
+      }
+    >
+      {sentTo ? (
+        <p className="text-[15px] text-slate">
+          {usd(value, { cents: true })} USDC went to {shortAddress(sentTo)}. It usually arrives in under a minute.
+        </p>
+      ) : (
+        <div className="space-y-5">
+          <Field label="Amount" hint={`Up to ${usd(ledger.available, { cents: true })}. Money in challenges can’t be withdrawn until they settle.`}>
+            <div className="relative">
+              <span className="absolute top-1/2 left-4 -translate-y-1/2 font-display text-xl font-semibold text-slate">$</span>
+              <input
+                inputMode="decimal"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))}
+                aria-invalid={!amountOk}
+                className={cx(inputBase, 'pl-9 font-display text-2xl font-semibold tabular', !amountOk && amount !== '' && 'ring-miss')}
+              />
+            </div>
+          </Field>
+          <fieldset>
+            <legend className="text-sm font-semibold">Send to</legend>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {(
+                [
+                  ['bank', 'Bank account', 'Paid in naira through Onramper'],
+                  ['wallet', 'Another wallet', 'Any Solana address you choose'],
+                ] as const
+              ).map(([k, t, sub]) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={to === k}
+                  onClick={() => setTo(k)}
+                  className={cx('rounded-xl p-3.5 text-left ring-1 ring-inset', to === k ? 'bg-cobalt-soft ring-2 ring-cobalt' : 'ring-line hover:ring-slate/40')}
+                >
+                  <span className="block font-semibold">{t}</span>
+                  <span className="block text-sm text-slate">{sub}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          {to === 'bank' ? (
+            <p className="rounded-2xl bg-ground p-4 text-[15px] text-slate">
+              Next, Onramper asks for your bank details and shows the exact rate, the fee (typically 1% to 4%) and
+              what you’ll receive. Nothing leaves your wallet until you confirm there.
+            </p>
+          ) : (
+            <Suspense fallback={<WalletSkeleton />}>
+              {embedded ? <EmbeddedSend {...sendProps} /> : <SendPanel {...sendProps} />}
+            </Suspense>
+          )}
+        </div>
+      )}
+    </Sheet>
+  )
+}
+
+function DemoWithdrawSheet({ onClose }: { onClose: () => void }) {
   const ledger = useLedger()
   const toast = useToast()
   const { session } = useAuth()

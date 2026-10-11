@@ -36,7 +36,7 @@ export function Profile() {
   const setTab = (t: Tab) => setParams(t === 'achievements' ? {} : { tab: t }, { replace: true })
   const root = useRef<HTMLDivElement>(null)
   const other = own ? undefined : peopleBoard.find((x) => x.person.handle === handle)
-  const providerFor: Record<string, Provider> = { Coding: 'GitHub', Web3: 'Solana', Fitness: 'Strava', Learning: 'LeetCode', Writing: 'GitHub', Building: 'GitHub' }
+  const providerFor: Record<string, Provider> = { Coding: 'GitHub', Web3: 'Solana', Fitness: 'Health', Learning: 'LeetCode', Writing: 'GitHub', Building: 'GitHub' }
   // Your own profile shows everything; other people's show only what they’ve made public.
   const v = other
     ? {

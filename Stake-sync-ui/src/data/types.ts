@@ -9,11 +9,11 @@ export type Category =
   | 'Productivity'
 
 /**
- * How progress is proven. GitHub/Solana/LeetCode/Strava are API integrations; Camera counts reps
+ * How progress is proven. GitHub/Solana/LeetCode/Codeforces/WakaTime are API integrations; Camera counts reps
  * on-device in the app; Health reads Apple Health or Health Connect through the mobile app;
  * Photo is uploaded proof that is checked and reviewed before it counts.
  */
-export type Provider = 'GitHub' | 'Solana' | 'LeetCode' | 'Strava' | 'Camera' | 'Health' | 'Photo'
+export type Provider = 'GitHub' | 'Solana' | 'LeetCode' | 'Codeforces' | 'WakaTime' | 'Camera' | 'Health' | 'Photo'
 
 export type Exercise = 'pushups' | 'situps' | 'squats'
 

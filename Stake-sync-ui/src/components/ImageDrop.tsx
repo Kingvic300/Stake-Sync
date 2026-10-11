@@ -1,5 +1,6 @@
 import { ImagePlus, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
+import { useFieldError } from '../toast/context'
 import { cx } from '../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../lib/gsap'
 
@@ -38,7 +39,7 @@ export function ImageDrop({
   const input = useRef<HTMLInputElement>(null)
   const root = useRef<HTMLDivElement>(null)
   const [over, setOver] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useFieldError()
   const id = useId()
   const latest = useRef(value)
   useEffect(() => {
@@ -130,7 +131,7 @@ export function ImageDrop({
           onDrop={onDrop}
           className={cx(
             'mt-2.5 flex w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-6 text-center transition-colors',
-            over ? 'border-cobalt bg-cobalt-soft' : 'border-line bg-ground hover:border-slate/40',
+            over ? 'border-cobalt bg-cobalt-soft' : error ? 'border-miss bg-ground' : 'border-line bg-ground hover:border-slate/40',
           )}
         >
           <span className={cx('grid size-10 place-items-center rounded-xl', over ? 'bg-cobalt text-white' : 'bg-surface text-slate ring-1 ring-line')}>
@@ -152,12 +153,6 @@ export function ImageDrop({
           e.target.value = ''
         }}
       />
-
-      {error && (
-        <p role="alert" className="mt-2 text-sm text-[oklch(50%_0.18_23)]">
-          {error}
-        </p>
-      )}
 
       {value.length > 0 && (
         <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">

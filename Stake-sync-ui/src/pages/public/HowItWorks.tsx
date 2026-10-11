@@ -14,7 +14,7 @@ const loop = [
   ['Join', 'Read every rule up front, then accept them before you commit.'],
   ['Stake', 'Put down the stake from your balance. It goes into escrow, not to us.'],
   ['Perform', 'Do the work: code, run, solve, ship.'],
-  ['Verify', 'GitHub, Solana, LeetCode or Strava confirm it automatically.'],
+  ['Verify', 'GitHub, Solana, LeetCode, Codeforces or WakaTime confirm it automatically.'],
   ['Interact', 'Chat, cheer people on and watch the leaderboard move.'],
   ['Complete', 'Hit the requirement by the end date.'],
   ['Settle', 'The escrow program pays out by the rules everyone agreed to.'],
@@ -59,12 +59,16 @@ export function HowItWorks() {
                 a: 'No. Stakes are held by the escrow program on Solana. It only releases money according to the rules locked in when the challenge started. Admins have no withdrawal access.',
               },
               {
-                q: 'What if GitHub or Strava is down on my deadline?',
+                q: 'What if GitHub or LeetCode is down on my deadline?',
                 a: 'That day is marked “provider down” and doesn’t count against you. We keep retrying, and if the provider never recovers you can settle it through a dispute.',
               },
               {
                 q: 'Do I need to understand crypto?',
-                a: 'No. You can add money in naira or your local currency and we convert it to USDC, a digital dollar. If you already have a Solana wallet, you can connect it instead.',
+                a: 'No. You can add money in naira or your local currency and Onramper, our payment partner, converts it to USDC, a digital dollar. If you already have a Solana wallet, you can connect it instead.',
+              },
+              {
+                q: 'Why USDC, and what does converting cost?',
+                a: 'USDC follows the US dollar, so your balance isn’t eaten by naira inflation during a challenge (it still moves with the dollar and the exchange rate). It’s issued by Circle and isn’t a bank deposit. Onramper and the provider it uses charge a fee each way, typically 1% to 4%, and shows the exact rate and amount before you pay.',
               },
               {
                 q: 'Are there challenges without a stake?',

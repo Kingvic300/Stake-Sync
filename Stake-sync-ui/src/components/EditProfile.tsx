@@ -4,6 +4,7 @@ import { useAuth } from '../auth/context'
 import { people } from '../data/mock'
 import { squareThumb } from '../lib/avatar'
 import { cx } from '../lib/format'
+import { ApiError } from '../lib/api'
 import { reportError } from '../lib/report'
 import { inputClass } from '../lib/styles'
 import { Sheet } from './Sheet'
@@ -18,8 +19,8 @@ export function EditProfileSheet({ onClose }: { onClose: () => void }) {
   const [username, setUsername] = useState(session?.username ?? '')
   const [bio, setBio] = useState(session?.bio ?? '')
   const [avatar, setAvatar] = useState(session?.avatar)
-  const [photoError, setPhotoError] = useState('')
   const [saved, setSaved] = useState(false)
+  const [saving, setSaving] = useState(false)
   const toast = useToast()
   const file = useRef<HTMLInputElement>(null)
   const usernameOk = /^[a-z0-9_]{3,20}$/.test(username)
@@ -27,21 +28,28 @@ export function EditProfileSheet({ onClose }: { onClose: () => void }) {
 
   async function pick(f: File | undefined) {
     if (!f) return
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(f.type)) return setPhotoError('Use a PNG, JPG or WebP image.')
-    if (f.size > 8 * 1024 * 1024) return setPhotoError('That photo is over 8 MB. Try a smaller one.')
+    const photoError = (title: string) => toast({ tone: 'error', title, inbox: false })
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(f.type)) return photoError('Use a PNG, JPG or WebP image.')
+    if (f.size > 8 * 1024 * 1024) return photoError('That photo is over 8 MB. Try a smaller one.')
     try {
       setAvatar(await squareThumb(f))
-      setPhotoError('')
     } catch (e) {
       reportError(e, { where: 'avatar' })
-      setPhotoError('We couldn’t read that image. Try another photo.')
+      photoError('We couldn’t read that image. Try another photo.')
     }
   }
 
-  function save(e: FormEvent) {
+  async function save(e: FormEvent) {
     e.preventDefault()
-    if (!valid) return
-    updateProfile({ name: name.trim(), username, bio: bio.trim(), avatar })
+    if (!valid || saving) return
+    setSaving(true)
+    try {
+      await updateProfile({ name: name.trim(), username, bio: bio.trim(), avatar })
+    } catch (err) {
+      setSaving(false)
+      return toast({ tone: 'error', title: 'Couldn’t save your profile', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+    }
+    setSaving(false)
     setSaved(true)
     toast({ title: 'Profile updated' })
     window.setTimeout(onClose, 600)
@@ -56,7 +64,7 @@ export function EditProfileSheet({ onClose }: { onClose: () => void }) {
           <Button variant="secondary" className="flex-1" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" form="edit-profile" className="flex-1" disabled={!valid}>
+          <Button type="submit" form="edit-profile" className="flex-1" disabled={!valid} busy={saving}>
             {saved ? 'Saved' : 'Save changes'}
           </Button>
         </div>
@@ -86,7 +94,7 @@ export function EditProfileSheet({ onClose }: { onClose: () => void }) {
                 </Button>
               )}
             </div>
-            <p className={cx('text-sm', photoError ? 'text-miss' : 'text-slate')}>{photoError || 'A square photo works best.'}</p>
+            <p className="text-sm text-slate">A square photo works best.</p>
           </div>
           <input
             ref={file}

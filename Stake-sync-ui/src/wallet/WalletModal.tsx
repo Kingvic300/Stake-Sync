@@ -1,10 +1,11 @@
 import { WalletReadyState, type WalletName } from '@solana/wallet-adapter-base'
 import { useWallet } from '@solana/wallet-adapter-react'
-import { AlertCircle, ExternalLink } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Sheet } from '../components/Sheet'
 import { cx } from '../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../lib/gsap'
+import { useToast } from '../toast/context'
 import { useWalletUi } from './context'
 
 const popular = [
@@ -28,6 +29,7 @@ const isMobile = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
 export function WalletModal({ onClose }: { onClose: () => void }) {
   const { wallets, select, connected, connecting, wallet } = useWallet()
   const { error, clearError } = useWalletUi()
+  const toast = useToast()
   const [pending, setPending] = useState<string | null>(null)
   const list = useRef<HTMLDivElement>(null)
 
@@ -42,6 +44,11 @@ export function WalletModal({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (pending && connected && wallet?.adapter.name === pending) onClose()
   }, [pending, connected, wallet, onClose])
+
+  // Wallet problems (rejected, locked, not installed) show as a toast.
+  useEffect(() => {
+    if (error) toast({ tone: 'error', title: 'Wallet not connected', body: error, inbox: false })
+  }, [error, toast])
 
   const waiting = pending !== null && !error && (connecting || !connected)
 
@@ -66,13 +73,6 @@ export function WalletModal({ onClose }: { onClose: () => void }) {
           Your wallet asks you to approve the connection. Stake-Sync can see your address and balance, never move funds
           without your approval.
         </p>
-
-        {error && (
-          <div role="alert" className="mt-4 flex items-start gap-2.5 rounded-2xl bg-miss-soft p-3.5 text-[15px] text-[oklch(45%_0.17_23)]">
-            <AlertCircle size={18} className="mt-0.5 shrink-0" />
-            {error}
-          </div>
-        )}
 
         {detected.length > 0 && (
           <>

@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { LegalPage, type LegalSection } from '../../components/LegalPage'
 
 // Drafts written for Stake-Sync's product model. They must be reviewed by counsel before launch.
-const UPDATED = 'October 8, 2026'
+const UPDATED = 'October 11, 2026'
 
 const terms: LegalSection[] = [
   {
@@ -47,7 +47,7 @@ const terms: LegalSection[] = [
           You are responsible for activity on your account.
         </p>
         <p>
-          You may hold <strong>one</strong> Stake-Sync account. Each GitHub, LeetCode, Strava or other connected account,
+          You may hold <strong>one</strong> Stake-Sync account. Each GitHub, LeetCode, Codeforces, WakaTime or other connected account,
           and each wallet, can be linked to only one Stake-Sync account. Creating extra accounts to join a challenge more
           than once or to collect extra rewards is not allowed.
         </p>
@@ -108,7 +108,7 @@ const terms: LegalSection[] = [
     body: (
       <>
         <p>
-          We check your progress using the services you connect, such as GitHub, LeetCode, Strava and Solana. Each challenge
+          We check your progress using the services you connect, such as GitHub, LeetCode, Codeforces, WakaTime and Solana. Each challenge
           states what counts and what doesn’t.
         </p>
         <p>
@@ -184,8 +184,9 @@ const terms: LegalSection[] = [
         <p>You can add money in two ways:</p>
         <ul>
           <li>
-            <strong>Local currency.</strong> Payments by bank transfer or card are processed by our licensed payment
-            partners, who convert them to USDC. Their terms also apply, and they may ask you to verify your identity.
+            <strong>Local currency.</strong> Payments by bank transfer or card go through Onramper, which routes
+            them to a licensed provider (such as Yellow Card) that converts them to USDC. Their terms also apply, and they may
+            ask you to verify your identity.
           </li>
           <li>
             <strong>Your own Solana wallet.</strong> You approve each transaction in your wallet. You are responsible for
@@ -193,8 +194,14 @@ const terms: LegalSection[] = [
           </li>
         </ul>
         <p>
-          Exchange rates and partner fees are shown before you pay. Network fees on Solana are paid in SOL. Withdrawals go
-          to your bank through our partners or to your wallet, and may take time to arrive.
+          <strong>Converting costs money.</strong> Our partners set the exchange rate and charge a fee, typically between 1%
+          and 4% each way (when you add money and again when you cash out to your bank). The exact rate, fee and the amount
+          you’ll receive are shown before you pay. Stake-Sync doesn’t set or receive these fees. Rates move, so converting
+          back later can give you more or less local currency than you paid.
+        </p>
+        <p>
+          Stake-Sync pays the Solana network fees for actions in the app. Withdrawals go to your bank through our partners or
+          to a wallet you choose, and may take time to arrive.
         </p>
       </>
     ),
@@ -203,10 +210,26 @@ const terms: LegalSection[] = [
     id: 'fees',
     title: 'Fees',
     body: (
-      <p>
-        Joining a challenge is free unless a fee is shown. Where Stake-Sync charges a fee, such as a settlement fee or an
-        organization plan, it will be shown clearly before you agree to it. We don’t earn more when you fail a challenge.
-      </p>
+      <>
+        <p>Stake-Sync charges two fees on challenges with stakes. Both are shown before you join and are part of the rules you accept:</p>
+        <ul>
+          <li>
+            <strong>Joining fee:</strong> 2% on top of your stake. A 20 USDC stake costs 20.40 USDC. It’s held in escrow with
+            your stake and refunded in full if the challenge is cancelled.
+          </li>
+          <li>
+            <strong>Share of forfeits:</strong> of the stakes and penalties forfeited by people who miss days, Stake-Sync keeps
+            60% and everyone who finishes shares the other 40% equally. If nobody finishes, the forfeits go to Stake-Sync.
+          </li>
+        </ul>
+        <p>
+          We never take a fee from your own stake when you finish (only the penalties in the challenge rules apply), and
+          sponsor prize money always goes in full to the people who finish. Because part of our revenue comes from forfeits,
+          we earn more when people don’t finish; that’s why the rules, the strike limits and every result are fixed and
+          checkable before and after you join. Fees for a challenge never change once it has started. Payment partner fees
+          for converting currency are separate (see “Adding and withdrawing money”).
+        </p>
+      </>
     ),
   },
   {
@@ -249,7 +272,17 @@ const terms: LegalSection[] = [
       <ul>
         <li>Blockchain transactions are irreversible, and networks can be congested or unavailable.</li>
         <li>Smart contracts can contain bugs, even after audits.</li>
-        <li>USDC is issued by a third party and is not legal tender or a bank deposit.</li>
+        <li>
+          <strong>Your balance is in USDC, which follows the US dollar.</strong> It isn’t affected by your local currency’s
+          inflation, but it is affected by US dollar inflation, and its value in your local currency rises and falls with the
+          exchange rate.
+        </li>
+        <li>
+          <strong>USDC is issued by Circle, a private company,</strong> and is meant to be backed one-to-one by US dollars. It
+          is not legal tender, not a bank deposit and not covered by deposit insurance. Its price has briefly fallen below one
+          dollar before (in March 2023, during a US bank failure), and Circle can freeze USDC held at a specific address when
+          required by law.
+        </li>
         <li>Verification providers may change or remove the data we rely on.</li>
         <li>Laws about digital assets are changing and may affect which features are available to you.</li>
       </ul>
@@ -337,7 +370,7 @@ const privacy: LegalSection[] = [
           hash), profile details, interests, messages you post in challenge chats, and evidence you submit in disputes.
         </p>
         <p>
-          <strong>Connected accounts:</strong> when you connect GitHub, LeetCode, Strava or another provider, we receive
+          <strong>Connected accounts:</strong> when you connect GitHub, LeetCode, Codeforces, WakaTime or another provider, we receive
           read-only access to the activity needed for verification, such as commits, accepted submissions or workout
           summaries. We never post to these accounts.
         </p>
@@ -408,7 +441,7 @@ const privacy: LegalSection[] = [
       <>
         <ul>
           <li>
-            <strong>Payment partners</strong> that convert local currency and process withdrawals, and may verify identity.
+            <strong>Payment partners</strong> (Onramper and the licensed providers it routes to) that convert local currency and process withdrawals, and may verify identity.
           </li>
           <li>
             <strong>Verification providers</strong> you connect, to the extent needed to read your activity.

@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { useFieldError } from '../toast/context'
 import { useNavigate } from 'react-router'
 import { cx } from '../lib/format'
 import { inviteTarget } from '../lib/invite'
@@ -10,7 +11,7 @@ import { Button } from './ui'
 /** The code field itself, used in the sheet and on the public /join page. */
 export function JoinCodeForm({ autoFocus, onDone }: { autoFocus?: boolean; onDone?: () => void }) {
   const [code, setCode] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useFieldError()
   const navigate = useNavigate()
 
   function submit(e: FormEvent) {
@@ -43,7 +44,6 @@ export function JoinCodeForm({ autoFocus, onDone }: { autoFocus?: boolean; onDon
           }}
           placeholder="e.g. CODE-30"
           aria-invalid={!!error}
-          aria-describedby={error ? 'invite-code-error' : undefined}
           className={cx(inputBase, 'h-14 pr-11 font-display text-2xl font-semibold tracking-wider uppercase', error && 'ring-miss')}
         />
         {code && (
@@ -57,11 +57,6 @@ export function JoinCodeForm({ autoFocus, onDone }: { autoFocus?: boolean; onDon
           </button>
         )}
       </div>
-      {error && (
-        <p id="invite-code-error" role="alert" className="mt-2 text-sm text-[oklch(50%_0.18_23)]">
-          {error}
-        </p>
-      )}
       <Button type="submit" className="mt-5 w-full" disabled={code.trim().length < 3}>
         Continue
       </Button>

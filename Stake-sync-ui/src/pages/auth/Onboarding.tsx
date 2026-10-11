@@ -10,23 +10,29 @@ import type { Category, Provider } from '../../data/types'
 import { cx } from '../../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
 import { takeNext } from '../../lib/next'
+import { ApiError } from '../../lib/api'
+import { embeddedWalletsEnabled } from '../../lib/payments'
 import { inputClass } from '../../lib/styles'
+import { useToast } from '../../toast/context'
 
 type Step = 'profile' | 'experience' | 'money' | 'interests' | 'accounts'
 const order: Step[] = ['profile', 'experience', 'money', 'interests', 'accounts']
 
 export function Onboarding() {
-  const { session, completeOnboarding, updateProfile } = useAuth()
+  const { session, live, completeOnboarding, updateProfile } = useAuth()
   const navigate = useNavigate()
+  const toast = useToast()
   const [step, setStep] = useState<Step>('profile')
   const [name, setName] = useState(session?.name ?? '')
   const [username, setUsername] = useState(session?.username ?? (session?.email.split('@')[0] ?? '').toLowerCase().replace(/[^a-z0-9_]/g, ''))
   const [bio, setBio] = useState(session?.bio ?? '')
   const [path, setPath] = useState<WalletPath | null>(null)
   const [interests, setInterests] = useState<Category[]>([])
-  const [linked, setLinked] = useState<Provider[]>([])
+  const [linked, setLinked] = useState<string[]>(session?.connected ?? [])
   const [funded, setFunded] = useState(false)
   const [connecting, setConnecting] = useState<Provider | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [profileError, setProfileError] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const dir = useRef(1)
   const index = order.indexOf(step)
@@ -62,7 +68,7 @@ export function Onboarding() {
 
   // Every step's primary action lives in the same pinned footer, so it never moves.
   const primary: { label: string; disabled?: boolean; form?: string } = {
-    profile: { label: 'Continue', disabled: !name.trim() || !usernameOk, form: 'profile-form' },
+    profile: { label: saving ? 'Saving' : 'Continue', disabled: !name.trim() || !usernameOk, form: 'profile-form' },
     experience: { label: 'Continue', disabled: !path },
     money: { label: funded ? 'Continue' : 'Skip for now' },
     interests: { label: interests.length ? 'Continue' : 'Skip for now' },
@@ -101,11 +107,20 @@ export function Onboarding() {
         {step === 'profile' && (
           <form
             id="profile-form"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault()
-              if (!name.trim() || !usernameOk) return
-              updateProfile({ name: name.trim(), username, bio: bio.trim() || undefined })
-              go('experience')
+              if (!name.trim() || !usernameOk || saving) return
+              setSaving(true)
+              setProfileError(false)
+              try {
+                await updateProfile({ name: name.trim(), username, bio: bio.trim() || undefined })
+                go('experience')
+              } catch (err) {
+                setProfileError(true)
+                toast({ tone: 'error', title: err instanceof ApiError ? err.message : 'We couldn’t save that. Please try again.', inbox: false })
+              } finally {
+                setSaving(false)
+              }
             }}
           >
             <h1 className="text-4xl font-bold">What should we call you?</h1>
@@ -121,8 +136,8 @@ export function Onboarding() {
                     value={username}
                     onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
                     autoComplete="username"
-                    aria-invalid={!usernameOk}
-                    className={cx(inputClass, 'pl-9')}
+                    aria-invalid={!usernameOk || profileError}
+                    className={cx(inputClass, 'pl-9', profileError && 'ring-miss')}
                   />
                 </div>
               </Field>
@@ -157,7 +172,11 @@ export function Onboarding() {
               <Choice
                 icon={<Sparkles size={22} />}
                 title="No, I’m new to this"
-                body="We’ll create a wallet for you. Add money in naira or your local currency and we convert it."
+                body={
+                  live && !embeddedWalletsEnabled
+                    ? 'Add money in naira or your local currency. You’ll connect a free wallet app to hold your USDC.'
+                    : 'We’ll create a wallet for you. Add money in naira or your local currency and it’s converted to USDC.'
+                }
                 selected={path === 'local'}
                 onClick={() => setPath('local')}
               />
@@ -168,9 +187,9 @@ export function Onboarding() {
         {step === 'money' && path && (
           <>
             <h1 className="text-4xl font-bold">{path === 'connect' ? 'Connect your wallet' : 'Add money to your account'}</h1>
-            {path === 'local' && (
+            {path === 'local' && (!live || !!session?.wallets?.length) && (
               <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-calm">
-                <Check size={16} strokeWidth={3} /> Your Stake-Sync wallet is ready. Only you can move what’s in it.
+                <Check size={16} strokeWidth={3} /> {live ? 'Your wallet is linked.' : 'Your Stake-Sync wallet is ready.'} Only you can move what’s in it.
               </p>
             )}
             <div className="mt-6">
@@ -217,7 +236,8 @@ export function Onboarding() {
                 [
                   ['GitHub', 'Commits, pull requests and releases'],
                   ['LeetCode', 'Accepted submissions'],
-                  ['Strava', 'Runs, rides and workouts'],
+                  ['Codeforces', 'Accepted solutions and problem ratings'],
+                  ['WakaTime', 'Minutes of coding a day'],
                 ] as const
               ).map(([p, what]) => {
                 const on = linked.includes(p)
@@ -258,6 +278,7 @@ export function Onboarding() {
           className="w-full"
           size="lg"
           disabled={primary.disabled}
+          busy={step === 'profile' && saving}
           onClick={primary.form ? undefined : onPrimary}
         >
           {primary.label}

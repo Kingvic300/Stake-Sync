@@ -2,6 +2,8 @@
 
 interface ImportMetaEnv {
   readonly VITE_API_URL?: string
+  /** Privy app ID; turns on wallets created for people (embedded wallets) */
+  readonly VITE_PRIVY_APP_ID?: string
   readonly VITE_SOLANA_CLUSTER?: string
   readonly VITE_SOLANA_RPC?: string
   readonly VITE_USDC_MINT?: string

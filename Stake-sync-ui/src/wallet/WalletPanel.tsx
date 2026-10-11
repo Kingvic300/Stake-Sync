@@ -1,6 +1,11 @@
 import { useWallet } from '@solana/wallet-adapter-react'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { useAuth } from '../auth/context'
 import { Button } from '../components/ui'
+import { ApiError } from '../lib/api'
+import { linkWallet } from '../lib/payments'
+import { useLedger } from '../state/ledger-context'
+import { useToast } from '../toast/context'
 import { cluster, shortAddress } from './config'
 import { useWalletUi } from './context'
 import { SolanaProvider } from './SolanaProvider'
@@ -26,6 +31,11 @@ function WalletBody({ onDone, onSuccess, compact }: { onDone?: (usdc: number) =>
   const { publicKey, wallet, disconnect, connecting } = useWallet()
   const { openModal } = useWalletUi()
   const { usdc, sol, loading, error, refresh } = useBalances()
+  const toast = useToast()
+
+  useEffect(() => {
+    if (error) toast({ tone: 'error', title: 'Couldn’t load your balance', body: error, action: { label: 'Try again', onClick: refresh }, inbox: false })
+  }, [error, refresh, toast])
 
   // A connected wallet counts as set up for flows that track completion.
   const connected = !!publicKey
@@ -65,6 +75,8 @@ function WalletBody({ onDone, onSuccess, compact }: { onDone?: (usdc: number) =>
         </span>
       </div>
 
+      <LinkWallet address={publicKey.toBase58()} />
+
       <dl className="mt-5 grid grid-cols-2 gap-3">
         <div className="rounded-2xl bg-surface p-4 ring-1 ring-line">
           <dt className="text-sm text-slate">USDC for stakes</dt>
@@ -79,14 +91,6 @@ function WalletBody({ onDone, onSuccess, compact }: { onDone?: (usdc: number) =>
           </dd>
         </div>
       </dl>
-      {error && (
-        <p className="mt-3 text-sm text-miss">
-          {error}{' '}
-          <button type="button" onClick={refresh} className="font-semibold underline">
-            Try again
-          </button>
-        </p>
-      )}
 
       {!loading && empty && (
         <p className="mt-4 rounded-2xl bg-gold-soft p-4 text-[15px] text-gold-ink">
@@ -122,3 +126,50 @@ function WalletBody({ onDone, onSuccess, compact }: { onDone?: (usdc: number) =>
   )
 }
 
+
+/**
+ * With the API, a connected wallet must also be linked to the account before money can be added to
+ * it or sent from it. Signing a message proves it's theirs; it's free and moves no money.
+ */
+function LinkWallet({ address }: { address: string }) {
+  const { session, live, refreshUser } = useAuth()
+  const ledger = useLedger()
+  const { signMessage, wallet } = useWallet()
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  if (!live || session?.wallets?.includes(address)) return null
+
+  async function link() {
+    if (!signMessage) {
+      return toast({ tone: 'error', title: 'This wallet can’t sign messages', body: 'Try Phantom, Solflare or Backpack instead.', inbox: false })
+    }
+    setBusy(true)
+    try {
+      await linkWallet(address, signMessage)
+      await refreshUser()
+      ledger.refresh()
+      toast({ title: 'Wallet linked', body: 'You can now add money to it and stake from it.' })
+    } catch (err) {
+      toast({
+        tone: 'error',
+        title: 'Wallet not linked',
+        body: err instanceof ApiError ? err.message : /reject|declin/i.test(String(err)) ? 'You declined the request in your wallet.' : 'Please try again.',
+        inbox: false,
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="mt-4 rounded-2xl bg-cobalt-soft p-4">
+      <p className="font-semibold">One more step: confirm this wallet is yours</p>
+      <p className="mt-1 text-[15px] text-slate">
+        {wallet?.adapter.name ?? 'Your wallet'} will ask you to sign a short message. It’s free and doesn’t move any money.
+      </p>
+      <Button className="mt-3 w-full" onClick={() => void link()} busy={busy}>
+        {busy ? 'Waiting for your wallet' : 'Confirm it’s mine'}
+      </Button>
+    </div>
+  )
+}

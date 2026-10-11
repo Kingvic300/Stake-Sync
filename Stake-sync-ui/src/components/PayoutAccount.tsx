@@ -5,6 +5,7 @@ import { inputClass } from '../lib/styles'
 import { banks, savePayout, type Payout } from '../lib/payout'
 import { Button, Field } from './ui'
 import { Select } from './Select'
+import { useFieldError } from '../toast/context'
 
 /**
  * Bank account for withdrawals. The account number is resolved to the holder's name
@@ -15,7 +16,7 @@ export function PayoutAccountForm({ holder, onSaved, onCancel }: { holder: strin
   const [number, setNumber] = useState('')
   const [resolved, setResolved] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
-  const [error, setError] = useState('')
+  const [, setError] = useFieldError()
 
   function lookup(n: string, b: string) {
     setResolved(null)
@@ -77,7 +78,6 @@ export function PayoutAccountForm({ holder, onSaved, onCancel }: { holder: strin
           <span className="text-slate">We’ll show the account name so you can confirm it’s yours.</span>
         )}
       </div>
-      {error && <p className="text-sm text-miss">{error}</p>}
       <div className="flex gap-2">
         {onCancel && (
           <Button variant="secondary" className="flex-1" onClick={onCancel}>

@@ -299,7 +299,7 @@ function CaseDetail({ d, onUpdate }: { d: Case; onUpdate: (fn: (c: Case) => Case
 const reasons = [
   ['missed', 'My activity wasn’t detected', 'I did the work but it wasn’t counted'],
   ['counted', 'It was counted wrong', 'Some of my activity was ignored or miscounted'],
-  ['outage', 'The provider had a problem', 'GitHub, Strava, LeetCode or Solana was having issues'],
+  ['outage', 'The provider had a problem', 'GitHub, LeetCode, Codeforces, WakaTime or Solana was having issues'],
   ['other', 'Something else', 'Explain it in your own words'],
 ] as const
 

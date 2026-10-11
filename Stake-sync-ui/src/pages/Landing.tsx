@@ -203,7 +203,7 @@ function Hero() {
             <span data-hero-line className="block">Get paid for it.</span>
           </h1>
           <p className="mt-6 max-w-[34rem] text-lg text-slate sm:text-xl">
-            Join coding, fitness and learning challenges with a USDC stake. GitHub, Strava, LeetCode and Solana
+            Join coding, fitness and learning challenges with a USDC stake. GitHub, LeetCode, Codeforces, WakaTime and Solana
             confirm your progress automatically. Finish, and your stake comes back with a share of the sponsor rewards.
           </p>
           <div className="mt-8 grid gap-3 sm:flex">
@@ -461,22 +461,26 @@ function Forgiveness() {
 
 /* --------------------------------------------------------- Verification */
 
-const providerTitle: Partial<Record<Provider, string>> & Record<'GitHub' | 'Solana' | 'LeetCode' | 'Strava' | 'Camera' | 'Health', string> = {
+const providerTitle: Partial<Record<Provider, string>> & Record<'GitHub' | 'Solana' | 'LeetCode' | 'Codeforces' | 'WakaTime' | 'Camera' | 'Health' | 'Photo', string> = {
   GitHub: 'GitHub',
   Solana: 'Solana',
   LeetCode: 'LeetCode',
-  Strava: 'Strava',
+  Codeforces: 'Codeforces',
+  WakaTime: 'WakaTime',
   Camera: 'Phone camera',
   Health: 'Phone health data',
+  Photo: 'Photo proof',
 }
 
 const checks: { provider: keyof typeof providerTitle & Provider; what: string[] }[] = [
   { provider: 'GitHub', what: ['Commits with real diffs', 'Pull requests and merges', 'Releases'] },
   { provider: 'Solana', what: ['Program deployments', 'Transactions', 'Contract interactions'] },
   { provider: 'LeetCode', what: ['Accepted submissions', 'Difficulty', 'Problems you hadn’t solved before'] },
-  { provider: 'Strava', what: ['Distance and duration', 'GPS-tracked activities', 'Workout days'] },
+  { provider: 'Codeforces', what: ['Accepted solutions', 'Problem rating', 'Problems you hadn’t solved before'] },
+  { provider: 'WakaTime', what: ['Minutes of coding a day', 'Tracked in your editor', 'Hard to fake'] },
   { provider: 'Camera', what: ['Push-ups, sit-ups and squats', 'Counted on your phone', 'Video never uploaded'] },
-  { provider: 'Health', what: ['Daily steps', 'Walking distance', 'Apple Health or Health Connect'] },
+  { provider: 'Health', what: ['Daily steps', 'Walking and running distance', 'Apple Health or Health Connect'] },
+  { provider: 'Photo', what: ['Anything without an integration', 'Checked for edits and reuse', 'Reviewed before it counts'] },
 ]
 
 function Verification() {

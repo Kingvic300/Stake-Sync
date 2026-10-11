@@ -10,7 +10,8 @@ const titles: Record<Provider, string> = {
   GitHub: 'GitHub',
   Solana: 'Solana',
   LeetCode: 'LeetCode',
-  Strava: 'Strava',
+  Codeforces: 'Codeforces',
+  WakaTime: 'WakaTime',
   Camera: 'Phone camera',
   Health: 'Phone health data',
   Photo: 'Photo proof',
@@ -36,10 +37,16 @@ const adapters: { provider: Provider; counts: string[]; ignored: string[]; examp
     example: 'UNILAG DSA Grind: 50 new problems, 10 or more Medium or Hard',
   },
   {
-    provider: 'Strava',
-    counts: ['Distance and duration', 'Number of workouts', 'Qualifying exercise days', 'GPS-tracked activities'],
-    ignored: ['Manually entered activities', 'Impossible paces, like a 10K in 12 minutes'],
-    example: 'Lagos 10K Build-up: four GPS-tracked runs a week',
+    provider: 'Codeforces',
+    counts: ['Accepted solutions', 'Number of problems solved', 'A minimum problem rating', 'Problems you hadn’t solved before'],
+    ignored: ['Resubmitting a problem you already solved', 'Submissions that didn’t pass'],
+    example: 'Contest Prep Sprint: one new 1200+ rated problem a day',
+  },
+  {
+    provider: 'WakaTime',
+    counts: ['Minutes of coding tracked in your editor', 'Coding time on the days you need it', 'Time per project and language'],
+    ignored: ['Time with the editor open but idle', 'Time added by hand'],
+    example: 'Code an Hour a Day: 60 tracked minutes on 25 of 30 days',
   },
   {
     provider: 'Camera',
@@ -197,7 +204,7 @@ export function Verification() {
             {[
               [RefreshCw, 'Automatic retries', 'Failed checks retry with backoff for up to 24 hours.'],
               [CloudOff, 'Outage detection', 'When many checks fail at once, the provider is flagged and nobody is penalised.'],
-              [Eye, 'Delayed verification', 'Activity that shows up late, like a slow Strava sync, still counts for its day.'],
+              [Eye, 'Delayed verification', 'Activity that shows up late, like a slow health-data sync, still counts for its day.'],
               [ShieldCheck, 'Cached results', 'Once a day is verified it stays verified, even if the provider goes down later.'],
               [KeyRound, 'Manual fallback', 'If automation can’t decide, a moderator reviews it through a dispute.'],
               [Check, 'No automatic penalties', 'A technical failure can never trigger a financial penalty on its own.'],
@@ -224,7 +231,7 @@ export function Verification() {
             />
             <ul data-reveal-group className="mt-8 space-y-4 text-[16px]">
               {[
-                'Each GitHub, Strava, LeetCode account or wallet can belong to only one Stake-Sync profile.',
+                'Each GitHub, LeetCode, Codeforces or WakaTime account, or wallet, can belong to only one Stake-Sync profile.',
                 'We look for repeated funding patterns, identical proofs and coordinated farming.',
                 'Suspicious activity is reviewed by a person before any action is taken on your money.',
               ].map((t) => (
@@ -287,7 +294,7 @@ export function Verification() {
       </section>
 
       <div className="h-20" />
-      <CtaBand title="Let your work speak for itself" body="Connect GitHub, Solana, LeetCode or Strava once, and every challenge verifies itself." />
+      <CtaBand title="Let your work speak for itself" body="Connect GitHub, Solana, LeetCode, Codeforces or WakaTime once, and every challenge verifies itself." />
     </div>
   )
 }

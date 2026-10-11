@@ -9,6 +9,7 @@ import { JoinCodeSheet } from '../../components/JoinCode'
 import { ShareSheet } from '../../components/ShareSheet'
 import { Sheet } from '../../components/Sheet'
 import { Tabs } from '../../components/Tabs'
+import { useAuth } from '../../auth/context'
 import { ConnectProviderSheet } from '../../components/ConnectProvider'
 import { Avatar, Button, Providers, ProviderMark, Tag } from '../../components/ui'
 import { chat as seedChat, feed, getChallenge, getParticipation, inviteCodeFor, leaderboard, people } from '../../data/mock'
@@ -592,10 +593,12 @@ type JoinStep = 'rules' | 'accounts' | 'stake' | 'done'
 function JoinSheet({ c, onClose }: { c: Challenge; onClose: () => void }) {
   const ledger = useLedger()
   const toast = useToast()
+  const { session, live } = useAuth()
   const steps: JoinStep[] = c.stakeMode === 'none' ? ['rules', 'accounts', 'done'] : ['rules', 'accounts', 'stake', 'done']
   const [step, setStep] = useState<JoinStep>('rules')
   const [accepted, setAccepted] = useState(false)
-  const [linked, setLinked] = useState<string[]>(['GitHub'])
+  // The demo pretends GitHub is already linked.
+  const [linked, setLinked] = useState<string[]>(live ? (session?.connected ?? []) : ['GitHub'])
   const [amount, setAmount] = useState(c.stakeMode === 'range' ? (c.stakeRange?.[0] ?? c.stake) : c.stake)
   const [paying, setPaying] = useState(false)
   const [remind, setRemind] = useState(false)

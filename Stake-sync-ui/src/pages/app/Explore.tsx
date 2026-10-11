@@ -326,7 +326,7 @@ function FilterSheet({ value, onApply, onClose }: { value: Filters; onApply: (f:
       <fieldset className="mt-6">
         <legend className="text-sm font-semibold">Verified by</legend>
         <div className="mt-2.5 flex flex-wrap gap-2">
-          {(['GitHub', 'Solana', 'LeetCode', 'Strava', 'Camera', 'Health', 'Photo'] as const).map((p) => (
+          {(['GitHub', 'Solana', 'LeetCode', 'Codeforces', 'WakaTime', 'Camera', 'Health', 'Photo'] as const).map((p) => (
             <Chip key={p} on={f.providers.includes(p)} onClick={() => setF({ ...f, providers: toggle(f.providers, p) })}>
               <ProviderMark provider={p} size={14} tone={!f.providers.includes(p)} /> {p}
             </Chip>

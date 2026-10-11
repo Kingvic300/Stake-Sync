@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { cardBrand, expiryValid, formatCard, formatExpiry, luhn } from '../lib/card'
 import { cx } from '../lib/format'
 import { inputBase, inputClass } from '../lib/styles'
-import { useToast } from '../toast/context'
+import { useFieldError, useToast } from '../toast/context'
 import { Button, Field, Toggle } from './ui'
 
 /** Reference the partner matches the incoming transfer against. Issued by the API in production. */
@@ -121,6 +121,7 @@ const brandStyle = {
 
 /** Card details go to the payment partner's hosted fields in production; never to our servers. */
 export function CardStep({ amountLabel, onBack, onSubmit }: { amountLabel: string; onBack: () => void; onSubmit: (last4: string) => void }) {
+  const toast = useToast()
   const [number, setNumber] = useState('')
   const [expiry, setExpiry] = useState('')
   const [cvv, setCvv] = useState('')
@@ -136,12 +137,13 @@ export function CardStep({ amountLabel, onBack, onSubmit }: { amountLabel: strin
     cvv: !/^\d{3,4}$/.test(cvv) ? 'The 3-digit code on the back of the card.' : '',
     name: !name.trim() ? 'Enter the name on the card.' : '',
   }
-  const ok = !Object.values(errors).some(Boolean)
 
   function submit(e: FormEvent) {
     e.preventDefault()
     setTouched(true)
-    if (ok) onSubmit(digits.slice(-4))
+    const first = Object.values(errors).find(Boolean)
+    if (first) return toast({ tone: 'error', title: first, inbox: false })
+    onSubmit(digits.slice(-4))
   }
 
   return (
@@ -169,7 +171,6 @@ export function CardStep({ amountLabel, onBack, onSubmit }: { amountLabel: strin
               )}
             </span>
           </div>
-          {touched && errors.number && <span className="mt-1.5 block text-sm text-miss">{errors.number}</span>}
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Expiry">
@@ -182,7 +183,6 @@ export function CardStep({ amountLabel, onBack, onSubmit }: { amountLabel: strin
               aria-invalid={touched && !!errors.expiry}
               className={cx(inputClass, 'tabular', touched && errors.expiry && 'ring-miss')}
             />
-            {touched && errors.expiry && <span className="mt-1.5 block text-sm text-miss">{errors.expiry}</span>}
           </Field>
           <Field label="CVV">
             <input
@@ -195,7 +195,6 @@ export function CardStep({ amountLabel, onBack, onSubmit }: { amountLabel: strin
               aria-invalid={touched && !!errors.cvv}
               className={cx(inputClass, 'tabular', touched && errors.cvv && 'ring-miss')}
             />
-            {touched && errors.cvv && <span className="mt-1.5 block text-sm text-miss">{errors.cvv}</span>}
           </Field>
         </div>
         <Field label="Name on card">
@@ -206,7 +205,6 @@ export function CardStep({ amountLabel, onBack, onSubmit }: { amountLabel: strin
             aria-invalid={touched && !!errors.name}
             className={cx(inputClass, touched && errors.name && 'ring-miss')}
           />
-          {touched && errors.name && <span className="mt-1.5 block text-sm text-miss">{errors.name}</span>}
         </Field>
         <div className="flex items-center justify-between gap-4 rounded-2xl bg-ground px-4 py-3">
           <span className="text-[15px]">Save this card for next time</span>
@@ -228,7 +226,7 @@ export function CardStep({ amountLabel, onBack, onSubmit }: { amountLabel: strin
 /** One-time code from the card issuer (3-D Secure). */
 export function OtpStep({ last4, onBack, onVerified }: { last4: string; onBack: () => void; onVerified: () => void }) {
   const [code, setCode] = useState(['', '', '', '', '', ''])
-  const [error, setError] = useState('')
+  const [error, setError] = useFieldError()
   const [busy, setBusy] = useState(false)
   const [resend, setResend] = useState(30)
   const inputs = useRef<(HTMLInputElement | null)[]>([])
@@ -291,7 +289,6 @@ export function OtpStep({ last4, onBack, onVerified }: { last4: string; onBack: 
           />
         ))}
       </div>
-      {error && <p className="mt-2 text-sm text-miss">{error}</p>}
       <Button type="submit" className="mt-6 w-full" busy={busy}>
         {busy ? 'Confirming with your bank' : 'Confirm payment'}
       </Button>

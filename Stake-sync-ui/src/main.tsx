@@ -52,6 +52,10 @@ const router = createBrowserRouter([
           { path: 'forgot', element: lazyPage(() => import('./pages/auth/AuthForms'), 'Forgot', <AuthSkeleton />) },
         ],
       },
+      // One-time links: they work whether or not someone is signed in.
+      { path: 'auth/callback/:provider', element: lazyPage(() => import('./pages/auth/AuthForms'), 'AuthCallback', <AuthSkeleton />) },
+      { path: 'reset-password', element: lazyPage(() => import('./pages/auth/AuthForms'), 'ResetPassword', <AuthSkeleton />) },
+      { path: 'verify-email', element: lazyPage(() => import('./pages/auth/AuthForms'), 'VerifyEmail', <AuthSkeleton />) },
       {
         element: <RequireAuth onboarding />,
         children: [{ path: 'start', element: lazyPage(() => import('./pages/auth/Onboarding'), 'Onboarding', <AuthSkeleton />) }],
