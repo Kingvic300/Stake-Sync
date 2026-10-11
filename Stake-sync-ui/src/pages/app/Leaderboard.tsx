@@ -4,6 +4,10 @@ import { Link } from 'react-router'
 import { Tabs } from '../../components/Tabs'
 import { Avatar, PageHeader } from '../../components/ui'
 import { categories, orgBoard, peopleBoard, type OrgRank, type PersonRank } from '../../data/mock'
+import { useAuth } from '../../auth/context'
+import { RetryPanel } from '../../components/RetryPanel'
+import { PanelSkeleton } from '../../components/Skeleton'
+import { useApiData } from '../../lib/useApiData'
 import type { Category } from '../../data/types'
 import { cx, usd } from '../../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
@@ -35,7 +39,10 @@ export function Leaderboard() {
   const root = useRef<HTMLDivElement>(null)
 
   // Same people, slightly different order and scores for "all time": stands in for the API query.
-  const ranked: PersonRank[] = (period === 'all' ? [...peopleBoard].sort((a, b) => b.completed - a.completed) : peopleBoard).filter(
+  const people = useApiData<PersonRank[]>('/leaderboards/people', () => peopleBoard)
+  const orgs = useApiData<OrgRank[]>('/leaderboards/orgs', () => orgBoard)
+  const board = people.data ?? []
+  const ranked: PersonRank[] = (period === 'all' ? [...board].sort((a, b) => b.completed - a.completed) : board).filter(
     (r) => cat === 'all' || r.top === cat,
   )
 
@@ -101,7 +108,17 @@ export function Leaderboard() {
         )}
       </div>
 
-      {tab === 'people' ? <People rows={ranked} /> : <Orgs rows={orgBoard} />}
+      {(tab === 'people' ? people : orgs).data === null ? (
+        (tab === 'people' ? people : orgs).error ? (
+          <RetryPanel className="mt-6" onRetry={(tab === 'people' ? people : orgs).refresh} />
+        ) : (
+          <PanelSkeleton className="mt-6" rows={6} />
+        )
+      ) : tab === 'people' ? (
+        ranked.length ? <People rows={ranked} /> : <p className="mt-6 rounded-3xl bg-surface px-6 py-12 text-center text-slate ring-1 ring-line/70">People appear here once they finish challenges.</p>
+      ) : (
+        <Orgs rows={orgs.data ?? []} />
+      )}
 
       <aside className="mt-10 flex items-start gap-3 rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-6">
         <Info size={20} className="mt-0.5 shrink-0 text-cobalt" />
@@ -118,7 +135,14 @@ export function Leaderboard() {
   )
 }
 
+/** The signed-in person's handle (the demo's is "ladipo"). */
+function useMe() {
+  const { live, session } = useAuth()
+  return live ? session?.username : 'ladipo'
+}
+
 function People({ rows }: { rows: PersonRank[] }) {
+  const me = useMe()
   if (!rows.length) {
     return (
       <div className="mt-6 rounded-3xl bg-surface px-6 py-14 text-center ring-1 ring-line/70">
@@ -128,7 +152,7 @@ function People({ rows }: { rows: PersonRank[] }) {
     )
   }
   const podium = rows.slice(0, 3)
-  const youIndex = rows.findIndex((r) => r.person.handle === 'ladipo')
+  const youIndex = rows.findIndex((r) => r.person.handle === me)
   const shown = rows.slice(0, 10)
 
   return (
@@ -151,7 +175,7 @@ function People({ rows }: { rows: PersonRank[] }) {
             <div className="mt-4 flex items-center gap-3">
               <Avatar person={r.person} size={48} />
               <div className="min-w-0">
-                <div className="truncate text-lg font-semibold">{r.person.handle === 'ladipo' ? 'You' : r.person.name}</div>
+                <div className="truncate text-lg font-semibold">{r.person.handle === me ? 'You' : r.person.name}</div>
                 <div className={cx('text-sm', i === 0 ? 'text-white/60' : 'text-slate')}>{r.top}</div>
               </div>
             </div>
@@ -204,7 +228,7 @@ function People({ rows }: { rows: PersonRank[] }) {
 }
 
 function PersonRow({ r, rank }: { r: PersonRank; rank: number }) {
-  const you = r.person.handle === 'ladipo'
+  const you = r.person.handle === useMe()
   return (
     <tr className={cx(you && 'bg-cobalt-soft')}>
       <td className="px-4 py-3.5 sm:px-5">

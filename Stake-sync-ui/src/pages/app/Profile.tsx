@@ -9,6 +9,11 @@ import { Tabs } from '../../components/Tabs'
 import { Sheet } from '../../components/Sheet'
 import { Avatar, Button, ProviderMark, Tag, Toggle } from '../../components/ui'
 import { achievements, getChallenge, participations, pastChallenges, peopleBoard, profile, wallet } from '../../data/mock'
+import { useMine, type PastItem } from '../../data/useMine'
+import { api, apiEnabled, ApiError } from '../../lib/api'
+import { useApiData } from '../../lib/useApiData'
+import { RetryPanel } from '../../components/RetryPanel'
+import { ProfilePageSkeleton } from '../../components/Skeleton'
 import type { Provider } from '../../data/types'
 import { cx, usd } from '../../lib/format'
 import { useLedger } from '../../state/ledger-context'
@@ -24,10 +29,48 @@ const breakdown = [
   ['Verification strength', 95, 'How strongly your work was proven'],
 ] as const
 
+/** GET /users/:handle */
+interface ApiProfile {
+  person: { name: string; handle: string; hue: number; avatarUrl?: string | null }
+  private: boolean
+  bio?: string | null
+  score?: number
+  joined?: string
+  entered?: number
+  completed?: number
+  completionRate?: number | null
+  connected?: { provider: Provider; account: string }[]
+  orgs?: { slug: string; name: string }[]
+  achievements?: typeof achievements
+  history?: PastItem[]
+}
+
 export function Profile() {
   const { handle = '' } = useParams()
+  const { session, live } = useAuth()
+  const own = live ? handle === session?.username : handle === (session?.username ?? 'ladipo') || handle === 'ladipo'
+  const remote = useApiData<ApiProfile | null>(live ? `/users/${encodeURIComponent(handle)}` : null, () => null)
+  if (live && !remote.data) {
+    if (remote.status === 404) return <ProfileGone text="This profile doesn’t exist." />
+    return remote.error ? <div className="mx-auto max-w-xl px-4 py-24"><RetryPanel onRetry={remote.refresh} /></div> : <ProfilePageSkeleton />
+  }
+  if (live && remote.data?.private && !own) return <ProfileGone text="This profile is private." />
+  return <ProfileBody handle={handle} own={own} live={live} remote={remote.data} />
+}
+
+function ProfileGone({ text }: { text: string }) {
+  return (
+    <div className="mx-auto max-w-xl px-4 py-24 text-center">
+      <h1 className="text-3xl font-bold">{text}</h1>
+      <Button to="/leaderboard" className="mt-8">
+        See the leaderboard
+      </Button>
+    </div>
+  )
+}
+
+function ProfileBody({ handle, own, live, remote }: { handle: string; own: boolean; live: boolean; remote: ApiProfile | null }) {
   const { session } = useAuth()
-  const own = handle === (session?.username ?? 'ladipo') || handle === 'ladipo'
   const toast = useToast()
   const [params, setParams] = useSearchParams()
   const tabs: Tab[] = ['achievements', 'active', 'history', 'settings']
@@ -38,7 +81,20 @@ export function Profile() {
   const other = own ? undefined : peopleBoard.find((x) => x.person.handle === handle)
   const providerFor: Record<string, Provider> = { Coding: 'GitHub', Web3: 'Solana', Fitness: 'Health', Learning: 'LeetCode', Writing: 'GitHub', Building: 'GitHub' }
   // Your own profile shows everything; other people's show only what they’ve made public.
-  const v = other
+  const v = live && remote
+    ? {
+        person: remote.person,
+        score: remote.score ?? 0,
+        entered: remote.entered ?? 0,
+        completed: remote.completed ?? 0,
+        rate: remote.completionRate === null || remote.completionRate === undefined ? '—' : remote.completionRate.toFixed(1),
+        bio: remote.bio ?? undefined,
+        orgs: (remote.orgs ?? []).map((o) => o.name),
+        verified: (remote.connected ?? []).map((a) => a.provider),
+        last: ['Score', String(remote.score ?? 0)] as const,
+        achievements: remote.achievements ?? [],
+      }
+    : other
     ? {
         person: other.person,
         score: other.score,
@@ -97,7 +153,7 @@ export function Profile() {
             <div className="order-3 col-span-2 min-w-0 sm:order-2 sm:col-span-1">
               <h1 className="text-3xl font-bold sm:text-4xl">{person.name}</h1>
               <p className="text-slate">
-                @{own ? (session?.username ?? handle) : handle}, member since {profile.joined}
+                @{own ? (session?.username ?? handle) : handle}, member since {live ? (remote?.joined ?? '') : profile.joined}
               </p>
               {own && !session?.bio ? (
                 <button type="button" onClick={() => setEditing(true)} className="mt-3 text-[15px] font-semibold text-cobalt hover:underline">
@@ -151,7 +207,7 @@ export function Profile() {
               {v.verified.map((pr) => (
                 <li key={pr} className="inline-flex items-center gap-2 rounded-full bg-ground py-1.5 pr-3.5 pl-2 text-sm font-semibold">
                   <ProviderMark provider={pr} size={16} />
-                  {own ? profile.connected.find((a) => a.provider === pr)?.account : pr}
+                  {live ? (remote?.connected?.find((a) => a.provider === pr)?.account ?? pr) : own ? profile.connected.find((a) => a.provider === pr)?.account : pr}
                   <BadgeCheck size={16} className="text-cobalt" />
                 </li>
               ))}
@@ -191,7 +247,7 @@ export function Profile() {
           label="Profile sections"
           tabs={[
             { id: 'achievements', label: 'Achievements', count: v.achievements.length },
-            ...(own ? [{ id: 'active' as const, label: 'Active', count: participations.length }] : []),
+            ...(own ? [{ id: 'active' as const, label: 'Active', count: live ? undefined : participations.length }] : []),
             { id: 'history', label: 'History' },
             ...(own ? [{ id: 'settings' as const, label: 'Settings' }] : []),
           ]}
@@ -201,7 +257,7 @@ export function Profile() {
         <div className="pt-6">
           {tab === 'achievements' && <Achievements list={v.achievements} />}
           {tab === 'active' && own && <Active />}
-          {tab === 'history' && <History />}
+          {tab === 'history' && <History items={live ? (remote?.history ?? []) : (pastChallenges as PastItem[])} />}
           {tab === 'settings' && own && <Settings />}
         </div>
       </div>
@@ -244,12 +300,16 @@ function Achievements({ list }: { list: typeof achievements }) {
 }
 
 function Active() {
+  const { live } = useAuth()
+  const { mine } = useMine()
+  const items = live ? (mine?.active ?? []) : participations.map((p) => ({ c: getChallenge(p.challengeId)!, p }))
+  if (live && !mine) return <div className="h-40 animate-pulse rounded-3xl bg-tile" />
+  if (!items.length) return <p className="rounded-3xl bg-surface px-6 py-10 text-center text-slate ring-1 ring-line/70">No active challenges right now.</p>
   return (
     <ul className="grid gap-4 md:grid-cols-3">
-      {participations.map((p) => {
-        const c = getChallenge(p.challengeId)!
+      {items.map(({ c, p }) => {
         return (
-          <li key={p.challengeId}>
+          <li key={c.id}>
             <Link to={`/c/${c.id}`} className="block rounded-3xl bg-surface p-5 ring-1 ring-line/70 transition-shadow hover:shadow-(--shadow-lift)">
               <div className="flex items-center gap-1.5 text-sm text-slate">
                 {c.providers.map((pr: Provider) => (
@@ -268,10 +328,11 @@ function Active() {
   )
 }
 
-function History() {
+function History({ items }: { items: PastItem[] }) {
+  if (!items.length) return <p className="rounded-3xl bg-surface px-6 py-10 text-center text-slate ring-1 ring-line/70">Finished challenges show up here.</p>
   return (
     <ul className="divide-y divide-line rounded-3xl bg-surface ring-1 ring-line/70">
-      {pastChallenges.map((h) => (
+      {items.map((h) => (
         <li key={h.id} className="flex items-center gap-4 px-5 py-4 sm:px-6">
           <span className={cx('size-2.5 rounded-full', h.result === 'Completed' ? 'bg-cobalt' : 'bg-miss')} />
           <span className="flex-1 font-semibold">{h.title}</span>
@@ -283,9 +344,54 @@ function History() {
   )
 }
 
+/** Notification switches and the notification kinds each one mutes. */
+const MUTES: Record<string, string[]> = { reminders: ['deadline', 'starting'], results: ['verified', 'strike'], chat: ['message'], leaderboard: ['leaderboard'], orgs: ['announcement'] }
+
+interface MeSettings {
+  privacy: { profile: 'public' | 'members' | 'private'; showOnLeaderboards: boolean; showConnectedAccounts: boolean }
+  notificationPrefs: { push: boolean; email: boolean; muted: string[] }
+}
+
 function Settings() {
-  const [privacy, setPrivacy] = useState({ public: true, active: true, amounts: false, leaderboard: true })
-  const [notify, setNotify] = useState({ reminders: true, results: true, chat: true, leaderboard: false, orgs: true, email: false })
+  const { live } = useAuth()
+  const toast = useToast()
+  const me = useApiData<MeSettings | null>(live ? '/me' : null, () => null)
+  const [privacy, setPrivacyLocal] = useState({ public: true, active: true, amounts: false, leaderboard: true })
+  const [notify, setNotifyLocal] = useState({ reminders: true, results: true, chat: true, leaderboard: false, orgs: true, email: false })
+  const [loaded, setLoaded] = useState(false)
+  if (live && me.data && !loaded) {
+    const muted = me.data.notificationPrefs.muted ?? []
+    setLoaded(true)
+    setPrivacyLocal((x) => ({ ...x, public: me.data!.privacy.profile !== 'private', leaderboard: me.data!.privacy.showOnLeaderboards }))
+    setNotifyLocal({
+      reminders: !MUTES.reminders.some((k) => muted.includes(k)),
+      results: !MUTES.results.some((k) => muted.includes(k)),
+      chat: !MUTES.chat.some((k) => muted.includes(k)),
+      leaderboard: !MUTES.leaderboard.some((k) => muted.includes(k)),
+      orgs: !MUTES.orgs.some((k) => muted.includes(k)),
+      email: me.data.notificationPrefs.email,
+    })
+  }
+
+  /** Saves instantly; puts the switch back if the server refuses. */
+  function save(body: object, undo: () => void) {
+    if (!live) return
+    api('/me', { method: 'PATCH', body }).catch((err) => {
+      undo()
+      toast({ tone: 'error', title: 'Setting not saved', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+    })
+  }
+  const setPrivacy = (next: typeof privacy) => {
+    const before = privacy
+    setPrivacyLocal(next)
+    save({ privacy: { profile: next.public ? 'public' : 'private', showOnLeaderboards: next.leaderboard } }, () => setPrivacyLocal(before))
+  }
+  const setNotify = (next: typeof notify) => {
+    const before = notify
+    setNotifyLocal(next)
+    const muted = Object.entries(MUTES).flatMap(([k, kinds]) => (next[k as keyof typeof next] ? [] : kinds))
+    save({ notificationPrefs: { email: next.email, muted } }, () => setNotifyLocal(before))
+  }
   const [calendar, setCalendar] = useState(false)
 
   const row = (label: string, hint: string, checked: boolean, onChange: (v: boolean) => void) => (
@@ -342,8 +448,47 @@ function AccountSection() {
   const ledger = useLedger()
   const [closing, setClosing] = useState(false)
   const [exported, setExported] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const { live, signOut, session } = useAuth()
+  const toast = useToast()
+
+  async function downloadData() {
+    if (!apiEnabled || !live) return setExported(true)
+    setExporting(true)
+    try {
+      const token = session?.accessToken
+      const res = await fetch(`${import.meta.env.VITE_API_URL?.replace(/\/$/, '')}/me/export`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { message?: string } | null
+        throw new ApiError(body?.message ?? 'Couldn’t prepare your data. Please try again.', 'export_failed', res.status)
+      }
+      const blob = await res.blob()
+      const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'stakesync-data.json'
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = name
+      a.click()
+      URL.revokeObjectURL(url)
+      setExported(true)
+    } catch (err) {
+      toast({ tone: 'error', title: 'Download didn’t start', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  async function closeAccount() {
+    try {
+      await api('/me', { method: 'DELETE' })
+      signOut()
+    } catch (err) {
+      toast({ tone: 'error', title: 'Account not closed', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+    }
+  }
+
   const blockers = [
-    participations.length > 0 && `${participations.length} active challenges need to finish first`,
+    ledger.live ? ledger.locked > 0 && `${usd(ledger.locked, { cents: true })} is still in challenges that need to finish first` : participations.length > 0 && `${participations.length} active challenges need to finish first`,
     ledger.claimable > 0 && `${usd(ledger.claimable, { cents: true })} is waiting to be claimed`,
     ledger.available > 0 && `${usd(ledger.available, { cents: true })} is in your balance. Withdraw it first`,
   ].filter(Boolean) as string[]
@@ -357,8 +502,8 @@ function AccountSection() {
             <div className="font-semibold">Download your data</div>
             <div className="text-sm text-slate">Your profile, challenge history, verifications and transactions as a file</div>
           </div>
-          <Button size="sm" variant="secondary" onClick={() => setExported(true)}>
-            {exported ? 'We’ll email it within a day' : 'Request download'}
+          <Button size="sm" variant="secondary" busy={exporting} onClick={() => void downloadData()}>
+            {live ? (exported ? 'Downloaded' : 'Download') : exported ? 'We’ll email it within a day' : 'Request download'}
           </Button>
         </li>
         <li className="flex flex-wrap items-center justify-between gap-4 py-4">
@@ -381,7 +526,7 @@ function AccountSection() {
               <Button variant="secondary" className="flex-1" onClick={() => setClosing(false)}>
                 Keep my account
               </Button>
-              <Button className="flex-1 bg-miss hover:bg-miss/90" disabled={blockers.length > 0}>
+              <Button className="flex-1 bg-miss hover:bg-miss/90" disabled={blockers.length > 0} onClick={() => live && void closeAccount()}>
                 Close account
               </Button>
             </div>

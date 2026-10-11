@@ -1,10 +1,19 @@
 import { Check, ChevronRight, CloudOff, FileText, Link2, Lock, Plus, Scale, X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ImageDrop, type EvidenceImage } from '../../components/ImageDrop'
 import { Sheet } from '../../components/Sheet'
 import { Button, Field, PageHeader, ProofChip, ProviderMark } from '../../components/ui'
-import { disputes as seed, getChallenge, participations } from '../../data/mock'
+import { disputes as seed, getChallenge } from '../../data/mock'
+import { useMine } from '../../data/useMine'
+import { useAuth } from '../../auth/context'
+import { api, ApiError } from '../../lib/api'
+import { useApiData } from '../../lib/useApiData'
+import { RetryPanel } from '../../components/RetryPanel'
+import { PanelSkeleton } from '../../components/Skeleton'
+import { signAndSubmit, type SignBytes } from '../../wallet/sendUsdc'
+
+const SignButton = lazy(() => import('../../wallet/SignButton'))
 import type { Dispute, VerificationEvent } from '../../data/types'
 import { cx, usd } from '../../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
@@ -16,7 +25,20 @@ type Status = Dispute['status']
 interface Case extends Dispute {
   evidence: string[]
   images: { name: string; url: string }[]
+  /** Title from the API; the demo looks it up */
+  challenge?: string
 }
+
+/** GET /disputes item. Photos are only viewable by moderators, so they're listed, not shown. */
+interface ApiDispute extends Omit<Case, 'evidence' | 'images'> {
+  evidence: { kind: 'image' | 'link' | 'note'; value: string; at: string }[]
+}
+const fromApi = (d: ApiDispute): Case => ({
+  ...d,
+  evidence: d.evidence.filter((e) => e.kind !== 'image').map((e) => e.value),
+  images: d.evidence.filter((e) => e.kind === 'image').map((_, i) => ({ name: `Photo ${i + 1}`, url: '' })),
+})
+const demoCases = () => seed.map((d) => ({ ...d, evidence: d.id === 'd-1042' ? ['Note: both submissions were accepted before 11 pm on Oct 3'] : [], images: [] }))
 
 const statusStyle: Record<Status, string> = {
   'Under review': 'bg-gold-soft text-gold-ink',
@@ -28,8 +50,11 @@ const statusStyle: Record<Status, string> = {
 const fmt = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
 export function Disputes() {
-  const [cases, setCases] = useState<Case[]>(() => seed.map((d) => ({ ...d, evidence: d.id === 'd-1042' ? ['Note: both submissions were accepted before 11 pm on Oct 3'] : [], images: [] })))
-  const [selected, setSelected] = useState(cases[0]?.id ?? null)
+  const src = useApiData<Case[], ApiDispute[]>('/disputes', demoCases, (r) => r.map(fromApi))
+  const cases = src.data ?? []
+  const setCases = (fn: (cs: Case[]) => Case[]) => src.setData((prev) => fn(prev ?? []))
+  const [chosen, setSelected] = useState<string | null>(null)
+  const selected = chosen ?? cases[0]?.id ?? null
   const [opening, setOpening] = useState(false)
   const detail = useRef<HTMLDivElement>(null)
   const current = cases.find((c) => c.id === selected)
@@ -53,6 +78,14 @@ export function Disputes() {
 
   function update(id: string, fn: (c: Case) => Case) {
     setCases((cs) => cs.map((c) => (c.id === id ? fn(c) : c)))
+  }
+
+  if (!src.data) {
+    return (
+      <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
+        {src.error ? <RetryPanel onRetry={src.refresh} /> : <PanelSkeleton rows={5} />}
+      </div>
+    )
   }
 
   return (
@@ -118,7 +151,7 @@ export function Disputes() {
           </ul>
 
           <div ref={detail} className="scroll-mt-24">
-            {current && <CaseDetail key={current.id} d={current} onUpdate={(fn) => update(current.id, fn)} />}
+            {current && <CaseDetail key={current.id} d={current} onUpdate={(fn) => update(current.id, fn)} onSent={src.refresh} />}
           </div>
         </div>
       )}
@@ -144,7 +177,7 @@ export function Disputes() {
         <OpenSheet
           onClose={() => setOpening(false)}
           onSubmit={(d) => {
-            setCases((cs) => [d, ...cs])
+            setCases((cs) => [d, ...cs.filter((c) => c.id !== d.id)])
             setSelected(d.id)
           }}
         />
@@ -155,8 +188,10 @@ export function Disputes() {
 
 /* ----------------------------------------------------------------- Detail */
 
-function CaseDetail({ d, onUpdate }: { d: Case; onUpdate: (fn: (c: Case) => Case) => void }) {
+function CaseDetail({ d, onUpdate, onSent }: { d: Case; onUpdate: (fn: (c: Case) => Case) => void; onSent?: () => void }) {
   const c = getChallenge(d.challengeId)
+  const { live } = useAuth()
+  const [sending, setSending] = useState(false)
   const [link, setLink] = useState('')
   const [note, setNote] = useState('')
   const [images, setImages] = useState<EvidenceImage[]>([])
@@ -165,9 +200,24 @@ function CaseDetail({ d, onUpdate }: { d: Case; onUpdate: (fn: (c: Case) => Case
   const toast = useToast()
   const openCase = d.status === 'Under review' || needs
 
-  function submitEvidence() {
+  async function submitEvidence() {
     const items = [link.trim(), note.trim()].filter(Boolean)
     if (!items.length && !images.length) return
+    if (live) {
+      setSending(true)
+      const form = new FormData()
+      if (note.trim()) form.append('note', note.trim())
+      if (link.trim()) form.append('links', link.trim())
+      images.forEach((i) => form.append('images', i.file))
+      try {
+        await api(`/disputes/${d.id}/evidence`, { method: 'POST', body: form })
+      } catch (err) {
+        setSending(false)
+        return toast({ tone: 'error', title: 'Evidence not sent', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+      }
+      setSending(false)
+      onSent?.()
+    }
     const added = images.map(({ name, url }) => ({ name, url }))
     onUpdate((x) => ({
       ...x,
@@ -193,7 +243,7 @@ function CaseDetail({ d, onUpdate }: { d: Case; onUpdate: (fn: (c: Case) => Case
             Dispute {d.id.toUpperCase()}
           </div>
           <h2 className="mt-1 text-2xl font-bold sm:text-3xl">
-            {c?.title}, day {d.day}
+            {d.challenge ?? c?.title}, day {d.day}
           </h2>
         </div>
         <span className={cx('inline-flex h-8 items-center rounded-full px-3.5 text-sm font-semibold', statusStyle[d.status])}>{d.status}</span>
@@ -278,7 +328,7 @@ function CaseDetail({ d, onUpdate }: { d: Case; onUpdate: (fn: (c: Case) => Case
               <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Both were accepted on Oct 3 before 11 pm." className={cx(inputClass, 'resize-y')} />
             </Field>
             <ImageDrop value={images} onChange={setImages} />
-            <Button onClick={submitEvidence} disabled={!link.trim() && !note.trim() && !images.length}>
+            <Button busy={sending} onClick={() => void submitEvidence()} disabled={!link.trim() && !note.trim() && !images.length}>
               Send evidence
             </Button>
           </div>
@@ -322,7 +372,11 @@ function newCase(challengeId: string, day: number, reason: string, stake: number
 
 function OpenSheet({ onClose, onSubmit }: { onClose: () => void; onSubmit: (d: Case) => void }) {
   const [step, setStep] = useState<'result' | 'why' | 'done'>('result')
-  const [challengeId, setChallengeId] = useState(participations[0].challengeId)
+  const { live } = useAuth()
+  const { mine } = useMine()
+  const mineItems = mine?.active ?? []
+  const [picked, setChallengeId] = useState<string | null>(null)
+  const challengeId = picked ?? mineItems[0]?.c.id ?? ''
   const [event, setEvent] = useState<VerificationEvent | null>(null)
   const [reason, setReason] = useState<(typeof reasons)[number][0] | null>(null)
   const [details, setDetails] = useState('')
@@ -331,7 +385,10 @@ function OpenSheet({ onClose, onSubmit }: { onClose: () => void; onSubmit: (d: C
   const body = useRef<HTMLDivElement>(null)
 
   const toast = useToast()
-  const p = participations.find((x) => x.challengeId === challengeId)!
+  const item = mineItems.find((x) => x.c.id === challengeId)
+  const p = item?.p ?? { history: [], today: 0, stake: 0 }
+  const onChain = Boolean((item?.c as { escrow?: unknown } | undefined)?.escrow)
+  const [sending, setSending] = useState(false)
   const contestable = p.history.filter((h) => h.state === 'failed' || h.state === 'unavailable' || h.state === 'pending')
 
   useGSAP(
@@ -343,9 +400,38 @@ function OpenSheet({ onClose, onSubmit }: { onClose: () => void; onSubmit: (d: C
     { scope: body, dependencies: [step] },
   )
 
+  const why = () => details.trim() || reasons.find((r) => r[0] === reason)![1]
+
+  /** Opens it through the API; on challenges with escrow the person's wallet signs the on-chain flag. */
+  async function submitLive(sign?: SignBytes) {
+    setSending(true)
+    const form = new FormData()
+    form.append('challengeId', challengeId)
+    form.append('day', String(event?.day ?? p.today))
+    form.append('reason', why())
+    links.map((l) => l.trim()).filter(Boolean).forEach((l) => form.append('links', l))
+    images.forEach((i) => form.append('images', i.file))
+    try {
+      const r = await api<{ status: string; dispute: ApiDispute; transaction?: string }>('/disputes', { method: 'POST', body: form })
+      if (r.status === 'needs_signature' && r.transaction && sign) {
+        const signature = await signAndSubmit(r.transaction, sign)
+        await api(`/disputes/${r.dispute.id}/confirm`, { method: 'POST', body: { signature } })
+      }
+      toast({ title: 'Dispute opened', body: 'The affected money stays on hold until a moderator decides.' })
+      onSubmit(fromApi(r.dispute))
+      setStep('done')
+    } catch (err) {
+      const declined = /reject|declin|cancel/i.test(String(err))
+      toast({ tone: 'error', title: declined ? 'Dispute not opened' : 'Couldn’t open the dispute', body: err instanceof ApiError ? err.message : declined ? 'You declined it in your wallet.' : 'Please try again.', inbox: false })
+    } finally {
+      setSending(false)
+    }
+  }
+
   function submit() {
+    if (live) return void submitLive()
     toast({ title: 'Dispute opened', body: 'The affected money stays on hold until a moderator decides.' })
-    onSubmit(newCase(challengeId, event?.day ?? p.today, details.trim() || reasons.find((r) => r[0] === reason)![1], p.stake, links, images))
+    onSubmit(newCase(challengeId, event?.day ?? p.today, why(), p.stake, links, images))
     setStep('done')
   }
 
@@ -359,9 +445,17 @@ function OpenSheet({ onClose, onSubmit }: { onClose: () => void; onSubmit: (d: C
         <Button variant="ghost" onClick={() => setStep('result')}>
           Back
         </Button>
-        <Button className="flex-1" disabled={!reason || details.trim().length < 10} onClick={submit}>
-          Open dispute
-        </Button>
+        {live && onChain ? (
+          <div className="flex-1">
+            <Suspense fallback={<Button className="w-full" busy>Open dispute</Button>}>
+              <SignButton label="Open dispute" disabled={!reason || details.trim().length < 10} onSign={submitLive} />
+            </Suspense>
+          </div>
+        ) : (
+          <Button className="flex-1" disabled={!reason || details.trim().length < 10} busy={sending} onClick={submit}>
+            Open dispute
+          </Button>
+        )}
       </div>
     ) : (
       <Button className="w-full" onClick={onClose}>
@@ -391,7 +485,7 @@ function OpenSheet({ onClose, onSubmit }: { onClose: () => void; onSubmit: (d: C
                     setChallengeId(v)
                     setEvent(null)
                   }}
-                  options={participations.map((x) => ({ value: x.challengeId, label: getChallenge(x.challengeId)?.title ?? x.challengeId }))}
+                  options={mineItems.map((x) => ({ value: x.c.id, label: x.c.title }))}
                 />
               </Field>
               <fieldset className="mt-5">
