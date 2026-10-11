@@ -478,7 +478,7 @@ function Basics({ d, set, hosts, banner, onBanner }: { d: Draft; set: SetFn; hos
           {(
             [
               ['public', 'Anyone', 'Listed in Explore'],
-              ['private', 'Invite only', 'Link or code'],
+              ['private', 'Private', 'Only you and people you share the link with'],
               ['org', 'Members only', hostOrg ? `${hostOrg.name} members` : 'Host as an organization first'],
             ] as const
           ).map(([v, t, s]) => (
@@ -1041,7 +1041,7 @@ function rulesList(d: Draft): [string, string][] {
     ['Freeze', d.freeze ? `Up to ${d.freezeDays} days, once` : 'Not allowed'],
     ['Sponsor pool', d.pool ? `${usd(d.pool)}, ${d.split === 'equal' ? 'equal shares' : 'by progress'}` : 'None'],
     ['Verification', `${d.provider}, ${verificationLevel(d)} level`],
-    ['Who can join', d.privacy === 'public' ? 'Anyone' : d.privacy === 'private' ? 'Invite only' : 'Organization members only'],
+    ['Who can join', d.privacy === 'public' ? 'Anyone' : d.privacy === 'private' ? 'Private: only people with your link or code' : 'Organization members only'],
     ['Fees', feesText(d.stakeMode !== 'none')],
   ]
 }
