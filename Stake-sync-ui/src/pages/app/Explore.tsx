@@ -96,7 +96,7 @@ export function Explore() {
 
   const sponsored = visible.filter((c) => c.sponsorPool >= 2500 && c.privacy === 'public').slice(0, 2)
   const soon = visible.filter((c) => c.status === 'open').sort((a, b) => a.joinBy.localeCompare(b.joinBy))
-  const trending = [...visible].filter((c) => c.privacy === 'public').sort((a, b) => b.participants - a.participants)
+  const trending = visible.filter(isTrending).sort((a, b) => trendScore(b) - trendScore(a))
 
   return (
     <div ref={list} className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
@@ -208,6 +208,7 @@ export function Explore() {
         </section>
       ) : (
         <>
+          {sponsored.length > 0 && (
           <section className="mt-8">
             <h2 className="text-2xl font-bold">Sponsored</h2>
             <p className="text-slate">Backed by organizations and brands, with prize pools on top of your stake.</p>
@@ -217,18 +218,27 @@ export function Explore() {
               ))}
             </div>
           </section>
+          )}
 
-          <Section title="Starting soon" intro="Joining closes before day one.">
-            {soon.map((c) => (
-              <ChallengeRow key={c.id} c={c} />
-            ))}
-          </Section>
+          {soon.length > 0 && (
+            <Section title="Starting soon" intro="Joining closes before day one.">
+              {soon.map((c) => (
+                <ChallengeRow key={c.id} c={c} />
+              ))}
+            </Section>
+          )}
 
-          <Section title="Trending" intro="Most joined right now.">
-            {trending.slice(0, 5).map((c) => (
-              <ChallengeRow key={c.id} c={c} />
-            ))}
-          </Section>
+          {trending.length > 0 && (
+            <Section title="Trending" intro="Drawing the most people right now.">
+              {trending.slice(0, 5).map((c) => (
+                <ChallengeRow key={c.id} c={c} />
+              ))}
+            </Section>
+          )}
+
+          {!sponsored.length && !soon.length && !trending.length && (
+            <p className="mt-12 rounded-3xl bg-surface p-8 text-center text-slate ring-1 ring-line/70">No open challenges yet. Create the first one.</p>
+          )}
         </>
       )}
 
@@ -236,6 +246,19 @@ export function Explore() {
       {sheet === 'code' && <JoinCodeSheet onClose={() => setSheet(null)} />}
     </div>
   )
+}
+
+/** Trending needs real pull: a public, joinable challenge with at least this many people. */
+const TRENDING_MIN = 5
+
+function isTrending(c: Challenge) {
+  return c.privacy === 'public' && (c.status === 'open' || c.status === 'live') && c.participants >= TRENDING_MIN
+}
+
+/** More people, a fuller roster and a sponsor pool all push a challenge up. */
+function trendScore(c: Challenge) {
+  const fill = c.limit ? c.participants / c.limit : 0
+  return c.participants * (1 + fill) + Math.min(c.sponsorPool, 10_000) / 100
 }
 
 function Section({ title, intro, children }: { title: string; intro: string; children: ReactNode }) {
