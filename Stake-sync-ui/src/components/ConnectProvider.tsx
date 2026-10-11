@@ -22,14 +22,14 @@ const codeSites: Partial<Record<Provider, { field: string; hint: string; where: 
   LeetCode: {
     field: 'LeetCode username',
     hint: 'From your profile link: leetcode.com/u/username',
-    where: 'the Summary on your LeetCode profile',
+    where: 'the ReadMe on your LeetCode profile',
     open: () => 'https://leetcode.com/profile/',
     openLabel: 'Open LeetCode’s Edit Profile page',
     steps: [
       'Copy the code above.',
-      'On LeetCode, open your profile and click the green “Edit Profile” button under your name (or use the link below).',
-      'In “Basic Info”, find “Summary” and click “Edit” next to it.',
-      'Paste the code anywhere in the Summary box and click “Save”.',
+      'Open LeetCode’s Edit Profile page with the link below (or click the green “Edit Profile” button under your name).',
+      'Under “General”, click “ReadMe” (the last row).',
+      'Paste the code anywhere in the ReadMe box and click “Save”. No ReadMe? Paste it at the end of your “Display Name” instead.',
       'Come back here and tap “I’ve added the code”. Once you’re connected you can delete it.',
     ],
   },
