@@ -18,9 +18,13 @@ const scopes: Partial<Record<Provider, string[]>> = {
 }
 
 /** Sites without OAuth: ownership is proven by a one-time code placed on the public profile. */
-const codeSites: Partial<Record<Provider, { field: string; hint: string; where: string; open: (u: string) => string; openLabel: string; steps: string[] }>> = {
+const codeSites: Partial<Record<Provider, { field: string; hint: string; where: string; open: (u: string) => string; openLabel: string; steps: string[]; why: string; find: string; example: string; keep?: string }>> = {
   LeetCode: {
     field: 'LeetCode username',
+    why: 'Stake-Sync reads your public LeetCode submissions to check each day automatically. We never ask for your LeetCode password, and we can’t change anything on your account.',
+    find: 'On LeetCode, click your picture in the top right. Your username is the grey text under your name, and the last part of your profile link: leetcode.com/u/your-username.',
+    example: 'e.g. kingvic',
+    keep: 'Keep “Recent AC Problems and Submission Details” turned On (Edit Profile, “Curate your profile”). If it’s off, we can’t see your solved problems and your days can’t be verified.',
     hint: 'From your profile link: leetcode.com/u/username',
     where: 'the ReadMe on your LeetCode profile',
     open: () => 'https://leetcode.com/profile/',
@@ -35,6 +39,9 @@ const codeSites: Partial<Record<Provider, { field: string; hint: string; where: 
   },
   Codeforces: {
     field: 'Codeforces handle',
+    why: 'Stake-Sync reads your public Codeforces submissions to check each day automatically. We never ask for your Codeforces password.',
+    find: 'Your handle is the name shown at the top right when you’re signed in to Codeforces, and the last part of codeforces.com/profile/your-handle.',
+    example: 'e.g. tourist',
     hint: 'From your profile link: codeforces.com/profile/handle',
     where: 'your first name, last name or organisation on Codeforces (Settings → Social)',
     open: () => 'https://codeforces.com/settings/social',
@@ -163,14 +170,16 @@ export function ConnectProviderSheet({ provider, onClose, onConnected }: { provi
         <form onSubmit={checkProfile} className="mt-6">
           {step === 'username' ? (
             <>
-              <h3 className="font-sans text-sm font-semibold">How connecting works</h3>
+              <p className="rounded-2xl bg-ground p-4 text-[15px] text-slate">{site.why}</p>
+              <h3 className="mt-5 font-sans text-sm font-semibold">How connecting works</h3>
               <ol className="mt-2 mb-5 list-decimal space-y-1.5 pl-5 text-[15px] text-slate marker:font-semibold marker:text-ink">
                 {proofSteps(site).map((s) => (
                   <li key={s}>{s}</li>
                 ))}
               </ol>
-              <Field label={site.field} hint={site.hint}>
+              <Field label={site.field} hint={site.find}>
                 <input
+                  placeholder={site.example}
                   value={username}
                   onChange={(e) => setUsername(e.target.value.trim())}
                   autoCapitalize="off"
@@ -207,6 +216,8 @@ export function ConnectProviderSheet({ provider, onClose, onConnected }: { provi
               <a href={site.open(username)} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-cobalt hover:underline">
                 {site.openLabel} ↗
               </a>
+              {site.keep && <p className="mt-4 rounded-2xl bg-gold-soft p-3 text-sm text-gold-ink">{site.keep}</p>}
+              <p className="mt-3 text-sm text-slate">The code works for 30 minutes. If {provider} hasn’t updated yet when you check, wait a minute and tap the button again.</p>
             </div>
           )}
           <Button type="submit" className="mt-6 w-full" busy={busy}>
