@@ -22,6 +22,7 @@ import { useToast } from '../../toast/context'
 const SendPanel = lazy(() => import('../../wallet/SendPanel'))
 const SignButton = lazy(() => import('../../wallet/SignButton'))
 const EmbeddedSend = lazy(() => import('../../wallet/embedded/EmbeddedSend'))
+const WalletPanel = lazy(() => import('../../wallet/WalletPanel'))
 // Kept local so this page doesn't load the Solana library until someone sends money.
 const shortAddress = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`
 
@@ -31,7 +32,7 @@ export function Wallet() {
   const ledger = useLedger()
   const { session } = useAuth()
   const toast = useToast()
-  const [sheet, setSheet] = useState<'add' | 'withdraw' | null>(null)
+  const [sheet, setSheet] = useState<'add' | 'withdraw' | 'switch' | null>(null)
   const [filter, setFilter] = useState<Filter>('all')
   const root = useRef<HTMLDivElement>(null)
   const [params, setParams] = useSearchParams()
@@ -112,6 +113,8 @@ export function Wallet() {
         </dl>
       </section>
 
+      <LinkedWallets onAdd={() => setSheet('switch')} />
+
       <section className="mt-10">
         <h2 className="text-2xl font-bold">Stakes by challenge</h2>
         <div className="mt-4 overflow-x-auto rounded-3xl bg-surface ring-1 ring-line/70">
@@ -135,10 +138,10 @@ export function Wallet() {
                         {c.title}
                       </Link>
                     </td>
-                    <td className="py-4 text-right font-display font-semibold tabular">{usd(p.stake)}</td>
+                    <td className="py-4 text-right font-display font-semibold tabular">{p.stake > 0 ? usd(p.stake) : 'No stake'}</td>
                     <td className="py-4 pl-4 sm:pl-8">
                       <span className="inline-flex items-center gap-1.5 text-sm">
-                        <Lock size={14} className="text-slate" /> In escrow
+                        {p.stake > 0 ? <><Lock size={14} className="text-slate" /> In escrow</> : <span className="text-slate">Free to join, nothing held</span>}
                         {p.days.some((d) => d.state === 'disputed') && <span className="text-gold-ink">, dispute open</span>}
                       </span>
                     </td>
@@ -186,13 +189,14 @@ export function Wallet() {
               icon={<Landmark size={18} />}
               title="Local currency"
               body="Bank transfer or card in NGN, GHS, KES or USD"
-              active={session?.walletPath !== 'connect'}
+              active={onrampEnabled && session?.walletPath !== 'connect'}
+              soon={!onrampEnabled}
             />
             <PayMethod
               icon={<WalletIcon size={18} />}
               title="Solana wallet"
               body="Phantom, Solflare, Backpack and others"
-              active={session?.walletPath === 'connect'}
+              active={!onrampEnabled || session?.walletPath === 'connect'}
             />
           </ul>
         </div>
@@ -234,10 +238,16 @@ export function Wallet() {
         </div>
       </section>
 
-      <LinkedWallets onAdd={() => setSheet('add')} />
-
       {sheet === 'add' && <AddMoneySheet onClose={() => setSheet(null)} />}
       {sheet === 'withdraw' && <WithdrawSheet onClose={() => setSheet(null)} />}
+      {sheet === 'switch' && (
+        <Sheet title="Switch wallet" onClose={() => setSheet(null)} width={480}>
+          <p className="mb-4 text-[15px] text-slate">Tap Switch to pick another wallet (or Disconnect, then choose one). Confirm it’s yours and it becomes your main wallet.</p>
+          <Suspense fallback={<WalletSkeleton />}>
+            <WalletPanel compact />
+          </Suspense>
+        </Sheet>
+      )}
     </div>
   )
 }
@@ -254,7 +264,7 @@ function Tile({ icon, label, value, sub }: { icon: ReactNode; label: string; val
   )
 }
 
-function PayMethod({ icon, title, body, active }: { icon: ReactNode; title: string; body: string; active: boolean }) {
+function PayMethod({ icon, title, body, active, soon }: { icon: ReactNode; title: string; body: string; active: boolean; soon?: boolean }) {
   return (
     <li className="flex items-center gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line/70">
       <span className="grid size-10 place-items-center rounded-xl bg-ground">{icon}</span>
@@ -262,7 +272,11 @@ function PayMethod({ icon, title, body, active }: { icon: ReactNode; title: stri
         <span className="block font-semibold">{title}</span>
         <span className="text-sm text-slate">{body}</span>
       </span>
-      {active && <span className="rounded-full bg-calm-soft px-2.5 py-1 text-xs font-semibold text-calm">Default</span>}
+      {soon ? (
+        <span className="rounded-full bg-gold-soft px-2.5 py-1 text-xs font-semibold text-gold-ink">Coming soon</span>
+      ) : (
+        active && <span className="rounded-full bg-calm-soft px-2.5 py-1 text-xs font-semibold text-calm">Default</span>
+      )}
     </li>
   )
 }

@@ -1,4 +1,4 @@
-import { Plus, Star, Trash2 } from 'lucide-react'
+import { ArrowLeftRight, Star, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useAuth } from '../auth/context'
 import { CopyAddress } from '../components/CopyAddress'
@@ -38,10 +38,10 @@ export function LinkedWallets({ onAdd }: { onAdd: () => void }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold">Your wallets</h2>
-          <p className="mt-1 text-slate">Your main wallet holds your balance and is used for new stakes and payouts.</p>
+          <p className="mt-1 text-slate">Your main wallet holds your balance and is used for new stakes and payouts. To use a different one, tap Switch wallet, connect it, and confirm it’s yours.</p>
         </div>
         <Button size="sm" variant="secondary" onClick={onAdd}>
-          <Plus size={15} /> Connect another wallet
+          <ArrowLeftRight size={15} /> Switch wallet
         </Button>
       </div>
       {wallets.length === 0 ? (
