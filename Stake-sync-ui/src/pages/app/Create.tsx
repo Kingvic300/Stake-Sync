@@ -4,7 +4,7 @@ import { AddMoneySheet } from '../../components/AddMoneySheet'
 import { Strikes } from '../../components/DayGrid'
 import { Avatar, Button, Field, ProviderMark, Tag, Toggle } from '../../components/ui'
 import { categories } from '../../data/categories'
-import type { Category, Criterion, Exercise, Privacy, Provider, VerificationSettings } from '../../data/types'
+import type { Category, Challenge, Criterion, Exercise, Privacy, Provider, VerificationSettings } from '../../data/types'
 import { AtStake, RulesMatrix } from '../../components/RulesMatrix'
 import { LANGUAGES, matrixRows, outcomes, type MatrixInput } from '../../lib/matrix'
 import { cx, usd } from '../../lib/format'
@@ -13,7 +13,10 @@ import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
 import { inputClass } from '../../lib/styles'
 import { canManage, useMyOrgs, type MyOrg } from '../../lib/useMyOrgs'
 import { useLedger } from '../../state/ledger-context'
-import { useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
+import { RetryPanel } from '../../components/RetryPanel'
+import { FormPageSkeleton } from '../../components/Skeleton'
+import { useApiData } from '../../lib/useApiData'
 import { personOf, useAuth } from '../../auth/context'
 import { api, ApiError } from '../../lib/api'
 import { useToast } from '../../toast/context'
@@ -153,13 +156,80 @@ const tomorrow = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+/** GET /challenges/:id, with the fields an edit needs to rebuild the form. */
+type EditableChallenge = Challenge & { canManage?: boolean; penaltyStructure?: Preset; forfeitsToFinishers?: boolean }
+
+/** The form as it was filled in, from a published challenge. */
+function draftFrom(c: EditableChallenge): Draft {
+  const v = c.verification ?? {}
+  const g = v.github ?? {}
+  return {
+    ...initial,
+    host: c.org ? c.org.slug ?? 'me' : 'me',
+    title: c.title,
+    description: c.description,
+    category: c.category,
+    privacy: c.privacy,
+    limit: c.limit ? String(c.limit) : '',
+    provider: c.providers[0],
+    mode: c.mode,
+    duration: c.durationDays,
+    required: c.requiredDays ?? c.durationDays,
+    target: c.targetCount ?? initial.target,
+    start: c.startsAt.slice(0, 10),
+    stakeMode: c.stakeMode,
+    stake: c.stake || initial.stake,
+    range: c.stakeRange ?? initial.range,
+    preset: c.penaltyStructure && c.penaltyStructure in presets ? c.penaltyStructure : initial.preset,
+    freeze: c.freeze.allowed,
+    freezeDays: c.freeze.days || initial.freezeDays,
+    pool: 0,
+    forfeits: c.forfeitsToFinishers ?? true,
+    gh: { minCommits: g.minCommits ?? 1, minChangedLines: g.minChangedLines ?? 5, languages: g.languages ?? [], paths: g.paths ?? [], repo: g.repo ?? '', countPRs: g.countPullRequests !== false },
+    wakaMinutes: v.wakatime?.minMinutes ?? initial.wakaMinutes,
+    lcMin: v.leetcode?.minDifficulty ?? 'Easy',
+    camera: v.camera ?? initial.camera,
+    photoInstructions: v.photo?.instructions ?? '',
+    criteria: v.criteria ?? [],
+  }
+}
+
 export function Create() {
+  const [params] = useSearchParams()
+  const id = params.get('edit')
+  const src = useApiData<EditableChallenge>(id ? `/challenges/${encodeURIComponent(id)}` : null)
+  if (!id) return <CreateForm />
+  if (src.error) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-24">
+        <RetryPanel onRetry={src.refresh} />
+      </div>
+    )
+  }
+  if (!src.data) return <FormPageSkeleton />
+  if (!src.data.canManage || src.data.participants > 0 || src.data.status !== 'open') {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-24 text-center">
+        <h1 className="text-3xl font-bold">These rules are locked</h1>
+        <p className="mt-3 text-slate">Once someone joins or the challenge starts, nobody can change its rules, the host included. You can still edit the description and banner.</p>
+        <Button to={`/c/${src.data.id}`} className="mt-8">
+          Back to the challenge
+        </Button>
+      </div>
+    )
+  }
+  return <CreateForm editing={{ id: src.data.id, draft: draftFrom(src.data) }} />
+}
+
+function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
   const ledger = useLedger()
+  const navigate = useNavigate()
   const [params] = useSearchParams()
   const toast = useToast()
   const hosts = useMyOrgs().filter((o) => canManage(o.role))
   // Decide the starting draft once: an organization preset, a saved draft, or a blank one.
   const [boot] = useState(() => {
+    if (editing) return { draft: editing.draft, restored: false }
     const host = params.get('host')
     if (host && hosts.some((h) => h.slug === host)) return { draft: { ...initial, host, privacy: 'org' as const }, restored: false }
     const saved = loadDraft()
@@ -171,8 +241,8 @@ export function Create() {
 
   // Autosave, so “you can save and come back” is actually true.
   useEffect(() => {
-    if (d !== initial) saveDraft(d)
-  }, [d])
+    if (d !== initial && !editing) saveDraft(d)
+  }, [d, editing])
   const [step, setStep] = useState<Step>('Basics')
   const [published, setPublished] = useState(false)
   const [banner, setBanner] = useState<{ file: File; url: string } | null>(null)
@@ -237,6 +307,11 @@ export function Create() {
         ...(d.pool > 0 ? { pool: d.pool } : {}),
         forfeits: d.forfeits,
       }
+      if (editing) {
+        await api(`/challenges/${encodeURIComponent(editing.id)}/settings`, { method: 'PATCH', body })
+        toast({ title: 'Changes saved', body: 'The rules are updated. Your link and invite code still work.' })
+        return navigate(`/c/${editing.id}`)
+      }
       const c = await api<{ id: string; inviteCode?: string }>('/challenges', { method: 'POST', body })
       if (banner) {
         const form = new FormData()
@@ -250,7 +325,7 @@ export function Create() {
       setPublished(true)
       toast({ title: 'Challenge published' })
     } catch (err) {
-      toast({ tone: 'error', title: 'Couldn’t publish', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+      toast({ tone: 'error', title: editing ? 'Changes not saved' : 'Couldn’t publish', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
     } finally {
       setPublishing(false)
     }
@@ -264,8 +339,10 @@ export function Create() {
 
   return (
     <div ref={root} className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
-      <h1 className="text-4xl font-bold sm:text-5xl">Create a challenge</h1>
-      <p className="mt-2 text-lg text-slate">Set the goal, how it’s checked and what’s at stake. Your draft saves as you go.</p>
+      <h1 className="text-4xl font-bold sm:text-5xl">{editing ? 'Edit challenge' : 'Create a challenge'}</h1>
+      <p className="mt-2 text-lg text-slate">
+        {editing ? 'Change anything until the first person joins. After that, the rules are locked for everyone.' : 'Set the goal, how it’s checked and what’s at stake. Your draft saves as you go.'}
+      </p>
       {restored && (
         <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-cobalt-soft px-4 py-3 text-[15px]">
           <span>We restored the draft you started earlier.</span>
@@ -320,7 +397,7 @@ export function Create() {
             </Button>
             {step === 'Review' ? (
               <Button onClick={publish} disabled={!valid.Review} busy={publishing}>
-                {publishing ? 'Publishing' : 'Publish challenge'}
+                {editing ? (publishing ? 'Saving' : 'Save changes') : publishing ? 'Publishing' : 'Publish challenge'}
               </Button>
             ) : (
               <Button onClick={() => go(i + 1)} disabled={!valid[step]}>

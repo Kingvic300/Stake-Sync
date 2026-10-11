@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarPlus, Check, CornerDownRight, Lock, Megaphone, Pin, Send, UserPlus, Users } from 'lucide-react'
+import { ArrowLeft, CalendarPlus, Check, CornerDownRight, Lock, Megaphone, Pin, Send, Settings2, UserPlus, Users } from 'lucide-react'
 import { AtStake, RulesMatrix } from '../../components/RulesMatrix'
 import { matrixFor, matrixRows, outcomes } from '../../lib/matrix'
 import { Fragment, lazy, Suspense, useRef, useState, type FormEvent } from 'react'
@@ -86,11 +86,18 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
         <Link to="/explore" className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-slate hover:text-ink">
           <ArrowLeft size={17} /> Explore
         </Link>
-        {c.status !== 'ended' && (
-          <Button size="sm" variant="secondary" onClick={() => setSharing(true)}>
-            <UserPlus size={16} /> Invite people
-          </Button>
-        )}
+        <div className="flex gap-2">
+          {c.canManage && c.status === 'open' && c.participants === 0 && (
+            <Button size="sm" variant="ghost" to={`/create?edit=${encodeURIComponent(c.id)}`}>
+              <Settings2 size={16} /> Edit settings
+            </Button>
+          )}
+          {c.status !== 'ended' && (
+            <Button size="sm" variant="secondary" onClick={() => setSharing(true)}>
+              <UserPlus size={16} /> Invite people
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
