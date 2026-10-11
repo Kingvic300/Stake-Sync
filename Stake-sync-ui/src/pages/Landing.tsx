@@ -74,20 +74,16 @@ function useScrollStory(root: RefObject<HTMLDivElement | null>) {
         gsap.from('[data-reveal="proofs"] > li', { ...rise, y: 12, stagger: 0.1, scrollTrigger: at('[data-reveal="proofs"]') })
         gsap.from('[data-reveal="providers"] > li', { ...rise, stagger: 0.08, scrollTrigger: at('[data-reveal="providers"]') })
 
-        if (root.current?.querySelector('[data-org-bar] > span')) {
-          gsap.from('[data-org-bar] > span', {
-            scaleX: 0,
-            transformOrigin: 'left center',
-            duration: 1.1,
-            ease: 'power3.out',
-            stagger: 0.2,
-            scrollTrigger: at('[data-org-bar]', 'top 88%'),
-          })
-        }
+        gsap.from('[data-org-bar] > span', {
+          scaleX: 0,
+          transformOrigin: 'left center',
+          duration: 1.1,
+          ease: 'power3.out',
+          stagger: 0.2,
+          scrollTrigger: at('[data-org-bar]', 'top 88%'),
+        })
 
-        if (root.current?.querySelector('[data-reveal="achievements"] > li')) {
-          gsap.from('[data-reveal="achievements"] > li', { ...rise, y: 12, stagger: 0.1, scrollTrigger: at('[data-reveal="achievements"]') })
-        }
+        gsap.from('[data-reveal="achievements"] > li', { ...rise, y: 12, stagger: 0.1, scrollTrigger: at('[data-reveal="achievements"]') })
 
         // Numbers count up from zero the first time they scroll into view.
         gsap.utils.toArray<HTMLElement>('[data-count]').forEach((el) => {
