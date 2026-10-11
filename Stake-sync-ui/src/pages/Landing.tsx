@@ -4,7 +4,9 @@ import { Link } from 'react-router'
 import { ChallengeRow, ListHeader, SponsorTexture } from '../components/ChallengeItem'
 import { DayGrid, Strikes } from '../components/DayGrid'
 import { Avatar, Button, ProviderMark, ProofChip } from '../components/ui'
-import { achievements, challenges, people, profile } from '../data/mock'
+import type { Achievement, Challenge, OrgRank, PersonRank } from '../data/types'
+import { useApiData } from '../lib/useApiData'
+import { Bone } from '../components/Skeleton'
 import type { DayRecord, Provider } from '../data/types'
 import { cx, usd } from '../lib/format'
 import { buttonClass } from '../lib/styles'
@@ -71,17 +73,6 @@ function useScrollStory(root: RefObject<HTMLDivElement | null>) {
 
         gsap.from('[data-reveal="proofs"] > li', { ...rise, y: 12, stagger: 0.1, scrollTrigger: at('[data-reveal="proofs"]') })
         gsap.from('[data-reveal="providers"] > li', { ...rise, stagger: 0.08, scrollTrigger: at('[data-reveal="providers"]') })
-
-        gsap.from('[data-org-bar] > span', {
-          scaleX: 0,
-          transformOrigin: 'left center',
-          duration: 1.1,
-          ease: 'power3.out',
-          stagger: 0.2,
-          scrollTrigger: at('[data-org-bar]', 'top 88%'),
-        })
-
-        gsap.from('[data-reveal="achievements"] > li', { ...rise, y: 12, stagger: 0.1, scrollTrigger: at('[data-reveal="achievements"]') })
 
         // Numbers count up from zero the first time they scroll into view.
         gsap.utils.toArray<HTMLElement>('[data-count]').forEach((el) => {
@@ -296,7 +287,8 @@ function Hero() {
 /* ------------------------------------------------------------- Open now */
 
 function OpenNow() {
-  const list = challenges.filter((c) => c.status !== 'ended' && c.privacy === 'public').slice(0, 5)
+  const list = useApiData<Challenge[], { items: Challenge[] }>('/challenges?status=open&limit=5', (r) => r.items).data
+  if (list && !list.length) return null
   return (
     <section className="mx-auto max-w-[120rem] px-4 pt-4 pb-20 sm:px-6 lg:px-12 2xl:px-16">
       <div className="flex items-end justify-between gap-6">
@@ -313,9 +305,13 @@ function OpenNow() {
       <div className="mt-8">
         <ListHeader />
         <ul data-reveal="rows" className="divide-y divide-line">
-          {list.map((c) => (
-            <ChallengeRow key={c.id} c={c} />
-          ))}
+          {list
+            ? list.map((c) => <ChallengeRow key={c.id} c={c} />)
+            : Array.from({ length: 3 }, (_, i) => (
+                <li key={i} className="py-5">
+                  <Bone className="h-6 w-2/3" />
+                </li>
+              ))}
         </ul>
       </div>
       <Link to="/explore" className={buttonClass('secondary', 'md', 'mt-6 w-full sm:hidden')}>
@@ -522,6 +518,7 @@ function Verification() {
 /* -------------------------------------------------------- Organizations */
 
 function Organizations() {
+  const top = useApiData<OrgRank[]>('/leaderboards/orgs').data?.[0]
   return (
     <section className="mx-auto max-w-[120rem] px-4 py-20 sm:px-6 lg:px-12 2xl:px-16">
       <div className="relative overflow-hidden rounded-[32px] bg-ink px-6 py-10 text-white sm:px-10 sm:py-14">
@@ -558,51 +555,40 @@ function Organizations() {
             </div>
           </div>
 
-          <div className="rounded-3xl bg-white/[0.06] p-6 ring-1 ring-white/10">
-            <div className="flex items-center gap-3">
-              <Avatar person={people.superteam} size={40} />
-              <div>
-                <div className="font-semibold">Superteam Nigeria</div>
-                <div className="text-sm text-white/60">30-Day Solana Builder Challenge</div>
-              </div>
-            </div>
-            <dl className="mt-6 grid grid-cols-3 gap-3">
-              {(
-                [
-                  ['Builders', 488, 'int'],
-                  ['Commitment', 10, 'usd'],
-                  ['Sponsored', 10000, 'usd'],
-                ] as const
-              ).map(([k, v, f]) => (
-                <div key={k}>
-                  <dt className="text-sm text-white/55">{k}</dt>
-                  <dd className="font-display text-xl font-semibold tabular sm:text-2xl">
-                    <span data-count={v} data-format={f}>
-                      {f === 'usd' ? usd(v) : v}
-                    </span>
-                  </dd>
+          {top && (
+            <div className="rounded-3xl bg-white/[0.06] p-6 ring-1 ring-white/10">
+              <div className="flex items-center gap-3">
+                <Avatar person={top.person} size={40} />
+                <div>
+                  <div className="font-semibold">{top.name}</div>
+                  <div className="text-sm text-white/60">Top organization this month</div>
                 </div>
-              ))}
-            </dl>
-            <div className="mt-6">
-              <div className="flex justify-between text-sm text-white/60">
-                <span>On track today</span>
-                <span className="tabular">412 of 488</span>
               </div>
-              <div data-org-bar className="mt-2 flex h-2.5 overflow-hidden rounded-full bg-white/10">
-                <span className="bg-cobalt" style={{ width: '84.4%' }} />
-                <span className="bg-gold" style={{ width: '12.5%' }} />
-              </div>
-              <div className="mt-2 flex gap-4 text-xs text-white/55">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="size-2 rounded-full bg-cobalt" /> On track
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="size-2 rounded-full bg-gold" /> At risk
-                </span>
+              <dl className="mt-6 grid grid-cols-3 gap-3">
+                {(
+                  [
+                    ['Active', top.active, 'int'],
+                    ['Challenges', top.challenges, 'int'],
+                    ['Sponsored', top.sponsored, 'usd'],
+                  ] as const
+                ).map(([k, v, f]) => (
+                  <div key={k}>
+                    <dt className="text-sm text-white/55">{k}</dt>
+                    <dd className="font-display text-xl font-semibold tabular sm:text-2xl">{f === 'usd' ? usd(v) : v.toLocaleString('en-US')}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="mt-6">
+                <div className="flex justify-between text-sm text-white/60">
+                  <span>Completion rate</span>
+                  <span className="tabular">{Math.round(top.rate)}%</span>
+                </div>
+                <div className="mt-2 flex h-2.5 overflow-hidden rounded-full bg-white/10">
+                  <span className="bg-cobalt" style={{ width: `${Math.min(100, top.rate)}%` }} />
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </section>
@@ -612,7 +598,8 @@ function Organizations() {
 /* ----------------------------------------------------------- Reputation */
 
 function Reputation() {
-  const rate = ((profile.completed / profile.entered) * 100).toFixed(1)
+  const top = useApiData<PersonRank[]>('/leaderboards/people').data?.[0]
+  const achievements = useApiData<Achievement[], { achievements?: Achievement[] }>(top ? `/users/${encodeURIComponent(top.person.handle)}` : null, (r) => r.achievements ?? []).data ?? []
   return (
     <section className="mx-auto grid max-w-[120rem] gap-10 px-4 pb-20 sm:px-6 lg:px-12 2xl:px-16 lg:grid-cols-[1fr_1.1fr] lg:items-center">
       <div>
@@ -623,37 +610,39 @@ function Reputation() {
         </p>
       </div>
 
-      <div className="rounded-3xl bg-surface p-6 ring-1 ring-line/70 sm:p-8">
-        <div className="flex flex-wrap items-center gap-4">
-          <Avatar person={profile.person} size={56} />
-          <div className="min-w-0 flex-1">
-            <div className="text-lg font-semibold">{profile.person.name}</div>
-            <div className="text-sm text-slate">
-              {profile.completed} of {profile.entered} challenges completed, {rate}%
-            </div>
-          </div>
-          <div className="flex w-full items-baseline justify-between border-t border-line pt-4 sm:block sm:w-auto sm:border-0 sm:pt-0 sm:text-right">
-            <div className="order-2 font-display text-4xl font-bold text-cobalt tabular">
-              <span data-count={profile.score}>{profile.score}</span>
-            </div>
-            <div className="text-sm text-slate">Commitment score</div>
-          </div>
-        </div>
-        <ul data-reveal="achievements" className="mt-6 divide-y divide-line border-t border-line">
-          {achievements.slice(0, 3).map((a) => (
-            <li key={a.id} className="flex items-center gap-3 py-3.5">
-              <span className="grid size-9 place-items-center rounded-xl bg-ground">
-                <ProviderMark provider={a.provider} size={16} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="font-semibold">{a.title}</div>
-                <div className="truncate text-sm text-slate">{a.detail}</div>
+      {top && (
+        <div className="rounded-3xl bg-surface p-6 ring-1 ring-line/70 sm:p-8">
+          <div className="flex flex-wrap items-center gap-4">
+            <Avatar person={top.person} size={56} />
+            <div className="min-w-0 flex-1">
+              <div className="text-lg font-semibold">{top.person.name}</div>
+              <div className="text-sm text-slate">
+                {top.completed} challenges completed, {top.rate.toFixed(1)}%
               </div>
-              <span className="text-sm text-slate">{a.earned}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+            </div>
+            <div className="flex w-full items-baseline justify-between border-t border-line pt-4 sm:block sm:w-auto sm:border-0 sm:pt-0 sm:text-right">
+              <div className="order-2 font-display text-4xl font-bold text-cobalt tabular">{top.score}</div>
+              <div className="text-sm text-slate">Commitment score</div>
+            </div>
+          </div>
+          {achievements.length > 0 && (
+            <ul className="mt-6 divide-y divide-line border-t border-line">
+              {achievements.slice(0, 3).map((a) => (
+                <li key={a.id} className="flex items-center gap-3 py-3.5">
+                  <span className="grid size-9 place-items-center rounded-xl bg-ground">
+                    <ProviderMark provider={a.provider} size={16} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold">{a.title}</div>
+                    <div className="truncate text-sm text-slate">{a.detail}</div>
+                  </div>
+                  <span className="text-sm text-slate">{a.earned}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </section>
   )
 }

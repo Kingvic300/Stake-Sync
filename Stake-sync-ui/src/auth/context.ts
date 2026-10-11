@@ -7,14 +7,10 @@ export interface Session {
   username?: string
   email: string
   bio?: string
-  /** Avatar URL from the API, or a small data URL in the demo */
+  /** Avatar URL from the API, or a data URL while a new photo uploads */
   avatar?: string
   onboarded: boolean
   walletPath?: WalletPath
-  /** Organizations joined in this session through invite links */
-  joinedOrgs?: string[]
-  /** Organizations created in this session, until the organizations API exists */
-  createdOrgs?: CreatedOrg[]
   /** Verification accounts linked to this profile, by provider name (e.g. "GitHub") */
   connected?: string[]
   /** Wallets proven to belong to this account, primary first */
@@ -24,17 +20,9 @@ export interface Session {
   emailVerified?: boolean
   /** false: "Keep me logged in" was unticked, so the session ends with the browser tab */
   remember?: boolean
-  /** Set once sign-in goes through the API; demo sessions have none */
+  /** From the API's sign-in */
   accessToken?: string
   refreshToken?: string
-}
-
-export interface CreatedOrg {
-  slug: string
-  name: string
-  kind: string
-  about: string
-  logo?: string
 }
 
 /** The signed-in person as the API returns them (GET /me). */
@@ -63,10 +51,8 @@ export type ProfileChanges = Partial<Pick<Session, 'name' | 'username' | 'bio' |
 
 export interface AuthValue {
   session: Session | null
-  /** True when the app talks to the real API (VITE_API_URL is set) */
+  /** True when signed in */
   live: boolean
-  signIn: (email: string) => void
-  signUp: (email: string) => void
   /** Starts a session from an API sign-in. `blankName` leaves the name for onboarding to ask. */
   applyAuth: (result: AuthResult, opts?: { remember?: boolean; blankName?: boolean }) => void
   /** Re-reads the profile from the API, e.g. after connecting an account. */
@@ -75,8 +61,6 @@ export interface AuthValue {
   /** Saves at once, then confirms with the API. Rejects with the API's message if it refuses. */
   updateProfile: (changes: ProfileChanges) => Promise<void>
   completeOnboarding: (walletPath: WalletPath) => void
-  joinOrg: (slug: string) => void
-  createOrg: (org: CreatedOrg) => void
   signOut: () => void
 }
 
@@ -86,4 +70,9 @@ export function useAuth() {
   const v = useContext(AuthContext)
   if (!v) throw new Error('useAuth must be used inside <AuthProvider>')
   return v
+}
+
+/** The signed-in person as an avatar or byline expects them. */
+export function personOf(session: Session | null) {
+  return { name: session?.name || 'You', handle: session?.username ?? '', hue: 230 }
 }

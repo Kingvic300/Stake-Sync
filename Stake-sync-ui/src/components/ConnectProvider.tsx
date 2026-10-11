@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { useLocation } from 'react-router'
 import { useAuth } from '../auth/context'
 import type { Provider } from '../data/types'
-import { api, apiEnabled, ApiError } from '../lib/api'
+import { api, ApiError } from '../lib/api'
 import { cx } from '../lib/format'
 import { startOAuth, type OAuthProvider } from '../lib/oauth'
 import { inputClass } from '../lib/styles'
@@ -15,11 +15,6 @@ import { Button, Field, ProviderMark } from './ui'
 const scopes: Partial<Record<Provider, string[]>> = {
   GitHub: ['Your public profile and username', 'Commits, pull requests and releases on repositories you choose', 'Nothing private, and we can never push code'],
   WakaTime: ['Your coding time per day, by project and language', 'Only summaries: never your code or file contents', 'We can never change your WakaTime settings'],
-}
-
-// Demo only: without the API there is no profile to check, so the code is made up here.
-function demoCode() {
-  return `SS-${Math.random().toString(36).slice(2, 8).toUpperCase()}`
 }
 
 /** Sites without OAuth: ownership is proven by a one-time code placed on the public profile. */
@@ -58,8 +53,7 @@ function proofSteps(site: NonNullable<(typeof codeSites)[Provider]>) {
 export function ConnectProviderSheet({ provider, onClose, onConnected }: { provider: Provider; onClose: () => void; onConnected: (provider: Provider) => void }) {
   const toast = useToast()
   const { pathname } = useLocation()
-  const { session, refreshUser } = useAuth()
-  const live = apiEnabled && Boolean(session?.accessToken)
+  const { refreshUser } = useAuth()
   const [busy, setBusy] = useState(false)
   const [username, setUsername] = useState('')
   const [code, setCode] = useState('')
@@ -74,7 +68,7 @@ export function ConnectProviderSheet({ provider, onClose, onConnected }: { provi
   function done() {
     toast({ title: `${provider} connected`, body: 'Challenges that use it will now verify automatically.' })
     onConnected(provider)
-    if (live) void refreshUser().catch(() => {})
+    void refreshUser().catch(() => {})
     onClose()
   }
 
@@ -83,7 +77,10 @@ export function ConnectProviderSheet({ provider, onClose, onConnected }: { provi
     setBusy(true)
     setError('')
     const to = oauthSlug[provider]
-    if (!live || !to) return void window.setTimeout(done, 1200)
+    if (!to) {
+      setBusy(false)
+      return setError(`${provider} can’t be connected yet.`)
+    }
     try {
       await startOAuth(to, 'connect', { redirect: pathname })
     } catch (err) {
@@ -98,10 +95,6 @@ export function ConnectProviderSheet({ provider, onClose, onConnected }: { provi
     if (step === 'username') {
       if (!/^[A-Za-z0-9_.-]{2,40}$/.test(username)) return setError(`Enter your ${site.field}, as it appears in your profile link.`)
       setError('')
-      if (!live) {
-        setCode(demoCode())
-        return setStep('prove')
-      }
       setBusy(true)
       try {
         const r = await api<{ code: string }>(`/me/connections/${slug}/code`, { method: 'POST', body: { username } })
@@ -116,7 +109,6 @@ export function ConnectProviderSheet({ provider, onClose, onConnected }: { provi
     }
     setError('')
     setBusy(true)
-    if (!live) return void window.setTimeout(done, 1200)
     try {
       await api(`/me/connections/${slug}/verify`, { method: 'POST' })
       done()

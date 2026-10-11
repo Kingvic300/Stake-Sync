@@ -3,22 +3,18 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'rea
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../../auth/context'
 import { AddMoneySheet } from '../../components/AddMoneySheet'
-import { PayoutAccountForm } from '../../components/PayoutAccount'
-import { loadPayout, type Payout } from '../../lib/payout'
 import { Sheet } from '../../components/Sheet'
 import { Bone, WalletSkeleton } from '../../components/Skeleton'
 import { Button, Field, PageHeader } from '../../components/ui'
-import { getChallenge, transactions } from '../../data/mock'
 import { useMine } from '../../data/useMine'
 import { useApiData } from '../../lib/useApiData'
 import { signAndSubmit, type SignBytes } from '../../wallet/sendUsdc'
-import type { Txn } from '../../data/types'
 import { cx, usd, usdShort } from '../../lib/format'
-import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
+import { prefersMotion } from '../../lib/gsap'
 import { inputBase } from '../../lib/styles'
 import { useLedger } from '../../state/ledger-context'
 import { api, ApiError } from '../../lib/api'
-import { embeddedWalletsEnabled, openOnramp } from '../../lib/payments'
+import { embeddedWalletsEnabled, ONRAMP_SOON, onrampEnabled, openOnramp } from '../../lib/payments'
 import { useToast } from '../../toast/context'
 
 const SendPanel = lazy(() => import('../../wallet/SendPanel'))
@@ -35,14 +31,11 @@ export function Wallet() {
   const toast = useToast()
   const [sheet, setSheet] = useState<'add' | 'withdraw' | null>(null)
   const [filter, setFilter] = useState<Filter>('all')
-  const [note, setNote] = useState<string | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const [params, setParams] = useSearchParams()
   const returned = params.get('onramp')
   const { refresh } = ledger
   const announced = useRef(false)
-
-  const { contextSafe } = useGSAP({ scope: root })
 
   // Back from the payment partner. The money moves on their side; the balance follows when it lands.
   useEffect(() => {
@@ -62,25 +55,12 @@ export function Wallet() {
 
   const { mine } = useMine()
   const stakes = (mine?.active ?? []).map(({ c, p }) => ({ c, p }))
-  const history = useApiData<HistoryRow[]>('/payments/history', () => transactions.map(demoRow))
-  const claims = useApiData<Claim[], { claims: Claim[] }>(ledger.live ? '/payments/wallet' : null, () => [], (r) => r.claims).data ?? []
+  const history = useApiData<HistoryRow[]>('/payments/history')
+  const claims = useApiData<Claim[], { claims: Claim[] }>('/payments/wallet', (r) => r.claims).data ?? []
 
   function claim() {
     // Each payout is a transaction the person's wallet signs; they're listed under Ready to claim.
-    if (ledger.live) return document.getElementById('claims')?.scrollIntoView({ behavior: prefersMotion() ? 'smooth' : 'auto' })
-    if (!navigator.onLine) return toast({ tone: 'error', title: 'Couldn’t claim right now', body: 'You’re offline. Your money is safe in escrow; try again when you’re back online.' })
-    if (ledger.claimable <= 0) return toast({ tone: 'info', title: 'Nothing to claim yet', body: 'Rewards become claimable when a challenge settles.' })
-    const before = ledger.available
-    const amount = ledger.claim()
-    toast({ title: 'Money claimed', body: `${usd(amount, { cents: true })} is now in your available balance.` })
-    setNote(`${usd(amount, { cents: true })} claimed and added to your balance.`)
-    if (!prefersMotion()) return
-    contextSafe(() => {
-      const el = root.current?.querySelector<HTMLElement>('[data-available]')
-      const n = { v: before }
-      gsap.to(n, { v: before + amount, duration: 1, ease: 'power2.out', onUpdate: () => void (el && (el.textContent = usd(n.v, { cents: true }))) })
-      gsap.fromTo('[data-claim-tile]', { backgroundColor: '#fff2cc' }, { backgroundColor: '#ffffff', duration: 1.2, clearProps: 'backgroundColor' })
-    })()
+    document.getElementById('claims')?.scrollIntoView({ behavior: prefersMotion() ? 'smooth' : 'auto' })
   }
 
   const txns = (history.data ?? []).filter((t) => (filter === 'all' ? true : filter === 'in' ? t.amount > 0 : t.amount < 0))
@@ -108,11 +88,6 @@ export function Wallet() {
               <ArrowUpRight size={18} /> Withdraw
             </Button>
           </div>
-          {note && (
-            <p role="status" className="mt-4 text-sm text-white/70">
-              {note}
-            </p>
-          )}
         </div>
 
         <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-3xl bg-line ring-1 ring-line">
@@ -169,29 +144,19 @@ export function Wallet() {
                   </tr>
                 )
               })}
-              {ledger.live && stakes.length === 0 && (
+              {stakes.length === 0 && (
                 <tr>
                   <td colSpan={4} className="px-5 py-8 text-center text-slate sm:px-6">
                     Stakes for challenges you join show up here.
                   </td>
                 </tr>
               )}
-              {!ledger.live && <tr>
-                <td className="px-5 py-4 sm:px-6">
-                  <span className="font-semibold">Solana Ship Month</span>
-                </td>
-                <td className="py-4 text-right font-display font-semibold tabular">$12</td>
-                <td className="py-4 pl-4 text-sm sm:pl-8">
-                  {ledger.claimable > 0 ? <span className="font-semibold text-gold-ink">Completed, $26.20 ready</span> : <span className="text-calm">Claimed</span>}
-                </td>
-                <td className="hidden px-5 py-4 text-right text-slate sm:table-cell sm:px-6">Now</td>
-              </tr>}
             </tbody>
           </table>
         </div>
       </section>
 
-      {ledger.live && claims.length > 0 && (
+      {claims.length > 0 && (
         <section id="claims" className="mt-10 scroll-mt-24">
           <h2 className="text-2xl font-bold">Ready to claim</h2>
           <p className="mt-1 text-slate">Your wallet signs each payout from the challenge’s escrow. Stake-Sync pays the network fee.</p>
@@ -298,7 +263,7 @@ function PayMethod({ icon, title, body, active }: { icon: ReactNode; title: stri
   )
 }
 
-/** A money-history line, from GET /payments/history (or the demo's sample transactions). */
+/** A money-history line, from GET /payments/history. */
 interface HistoryRow {
   id: string
   at: string
@@ -319,7 +284,6 @@ interface Claim {
   kind: 'claim' | 'refund'
 }
 
-const demoRow = (t: Txn): HistoryRow => ({ id: t.id, at: t.at, kind: t.kind, challenge: getChallenge(t.challengeId)?.title ?? null, amount: t.amount, signature: t.signature })
 
 function ClaimRow({ claim, onClaimed }: { claim: Claim; onClaimed: () => void }) {
   const toast = useToast()
@@ -394,15 +358,11 @@ function TxnRow({ t }: { t: HistoryRow }) {
   )
 }
 
-function WithdrawSheet({ onClose }: { onClose: () => void }) {
-  return useLedger().live ? <LiveWithdrawSheet onClose={onClose} /> : <DemoWithdrawSheet onClose={onClose} />
-}
-
 /**
  * The money is in the person's own wallet. Cashing out to a bank goes through the payment partner
  * (they collect bank details, quote the rate and pay out); sending to a wallet is signed by theirs.
  */
-function LiveWithdrawSheet({ onClose }: { onClose: () => void }) {
+function WithdrawSheet({ onClose }: { onClose: () => void }) {
   const ledger = useLedger()
   const toast = useToast()
   const { session } = useAuth()
@@ -426,6 +386,7 @@ function LiveWithdrawSheet({ onClose }: { onClose: () => void }) {
   }
 
   async function toBank() {
+    if (!onrampEnabled) return toast(ONRAMP_SOON)
     setOpening(true)
     try {
       const r = await openOnramp('sell', { amount: value })
@@ -511,116 +472,3 @@ function LiveWithdrawSheet({ onClose }: { onClose: () => void }) {
   )
 }
 
-function DemoWithdrawSheet({ onClose }: { onClose: () => void }) {
-  const ledger = useLedger()
-  const toast = useToast()
-  const { session } = useAuth()
-  const hasWallet = session?.walletPath === 'connect'
-  const [amount, setAmount] = useState(String(Math.floor(ledger.available)))
-  const [to, setTo] = useState<'bank' | 'wallet'>('bank')
-  const [payout, setPayout] = useState<Payout | null>(loadPayout)
-  const [editing, setEditing] = useState(false)
-  const [done, setDone] = useState(false)
-  const value = Number(amount) || 0
-  const amountOk = value >= 1 && value <= ledger.available
-  const destinationOk = to === 'bank' ? !!payout && !editing : hasWallet
-  const masked = payout ? `${payout.bank}, ••••${payout.number.slice(-4)}` : ''
-
-  return (
-    <Sheet
-      title={done ? 'Withdrawal on its way' : 'Withdraw'}
-      onClose={onClose}
-      footer={
-        done ? (
-          <Button className="w-full" onClick={onClose}>
-            Done
-          </Button>
-        ) : (
-          <Button
-            className="w-full"
-            disabled={!amountOk || !destinationOk}
-            onClick={() => {
-              ledger.fund(value)
-              setDone(true)
-              toast({ title: 'Withdrawal on its way', body: `${usd(value, { cents: true })} to ${to === 'bank' ? masked : 'your wallet'}.` })
-            }}
-          >
-            Withdraw {usd(value, { cents: true })}
-          </Button>
-        )
-      }
-    >
-      {done ? (
-        <p className="text-[15px] text-slate">
-          {usd(value, { cents: true })} is on its way {to === 'bank' ? `to ${masked}. Bank transfers usually land within a few hours.` : 'to your wallet. It should arrive in under a minute.'}
-        </p>
-      ) : (
-        <div className="space-y-5">
-          <Field label="Amount" hint={`Up to ${usd(ledger.available, { cents: true })}. Money in challenges can’t be withdrawn until they settle.`}>
-            <div className="relative">
-              <span className="absolute top-1/2 left-4 -translate-y-1/2 font-display text-xl font-semibold text-slate">$</span>
-              <input
-                inputMode="decimal"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))}
-                aria-invalid={!amountOk}
-                className={cx(inputBase, 'pl-9 font-display text-2xl font-semibold tabular')}
-              />
-            </div>
-            {!amountOk && value > ledger.available && <span className="mt-1.5 block text-sm text-miss">That’s more than your available balance.</span>}
-          </Field>
-          <fieldset>
-            <legend className="text-sm font-semibold">Send to</legend>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              {(
-                [
-                  ['bank', 'Bank account', payout ? masked : 'Paid out in naira'],
-                  ['wallet', 'Solana wallet', hasWallet ? 'Your connected wallet' : 'No wallet connected'],
-                ] as const
-              ).map(([k, t, sub]) => (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={to === k}
-                  onClick={() => setTo(k)}
-                  className={cx('rounded-xl p-3.5 text-left ring-1 ring-inset', to === k ? 'bg-cobalt-soft ring-2 ring-cobalt' : 'ring-line hover:ring-slate/40')}
-                >
-                  <span className="block font-semibold">{t}</span>
-                  <span className="block truncate text-sm text-slate">{sub}</span>
-                </button>
-              ))}
-            </div>
-          </fieldset>
-
-          {to === 'bank' &&
-            (payout && !editing ? (
-              <div className="flex items-center justify-between gap-3 rounded-2xl bg-ground px-4 py-3">
-                <div className="min-w-0">
-                  <div className="truncate font-semibold">{payout.name}</div>
-                  <div className="text-sm text-slate tabular">{masked}</div>
-                </div>
-                <button type="button" onClick={() => setEditing(true)} className="text-sm font-semibold text-cobalt hover:underline">
-                  Change
-                </button>
-              </div>
-            ) : (
-              <PayoutAccountForm
-                holder={session?.name ?? ''}
-                onCancel={payout ? () => setEditing(false) : undefined}
-                onSaved={(p) => {
-                  setPayout(p)
-                  setEditing(false)
-                  toast({ title: 'Bank account saved', body: `${p.bank}, ••••${p.number.slice(-4)}` })
-                }}
-              />
-            ))}
-          {to === 'wallet' && !hasWallet && (
-            <p className="rounded-2xl bg-ground p-4 text-[15px] text-slate">
-              Connect a Solana wallet first: choose <span className="font-semibold text-ink">Add money</span>, then <span className="font-semibold text-ink">Solana wallet</span>.
-            </p>
-          )}
-        </div>
-      )}
-    </Sheet>
-  )
-}

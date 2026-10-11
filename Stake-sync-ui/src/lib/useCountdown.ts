@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react'
-import { NOW } from '../data/mock'
+const clock = () => Date.now()
 
-const offset = new Date(NOW).getTime() - Date.now()
-const clock = () => Date.now() + offset
-
-/** Time left until `deadline` on the placeholder clock, refreshed every 30 seconds. */
+/** Time left until `deadline` refreshed every 30 seconds. */
 export function useCountdown(deadline: string) {
   const [now, setNow] = useState(clock)
   useEffect(() => {

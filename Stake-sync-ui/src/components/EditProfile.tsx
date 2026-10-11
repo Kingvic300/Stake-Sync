@@ -1,7 +1,6 @@
 import { Camera } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/context'
-import { people } from '../data/mock'
 import { squareThumb } from '../lib/avatar'
 import { cx } from '../lib/format'
 import { ApiError } from '../lib/api'
@@ -78,7 +77,7 @@ export function EditProfileSheet({ onClose }: { onClose: () => void }) {
             className="group relative rounded-full focus-visible:outline-2"
             aria-label="Change profile photo"
           >
-            <Avatar person={{ ...people.you, name: name || 'You' }} src={avatar} size={72} />
+            <Avatar person={{ name: name || 'You', handle: '', hue: 230 }} src={avatar} size={72} />
             <span className="absolute inset-0 grid place-items-center rounded-full bg-ink/45 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
               <Camera size={20} />
             </span>

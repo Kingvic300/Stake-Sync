@@ -8,13 +8,12 @@ import { DayGrid } from '../../components/DayGrid'
 import { Tabs } from '../../components/Tabs'
 import { Sheet } from '../../components/Sheet'
 import { Avatar, Button, ProviderMark, Tag, Toggle } from '../../components/ui'
-import { achievements, getChallenge, participations, pastChallenges, peopleBoard, profile, wallet } from '../../data/mock'
 import { useMine, type PastItem } from '../../data/useMine'
-import { api, apiEnabled, ApiError } from '../../lib/api'
+import { api, ApiError } from '../../lib/api'
 import { useApiData } from '../../lib/useApiData'
 import { RetryPanel } from '../../components/RetryPanel'
 import { ProfilePageSkeleton } from '../../components/Skeleton'
-import type { Provider } from '../../data/types'
+import type { Achievement, Provider } from '../../data/types'
 import { cx, usd } from '../../lib/format'
 import { useLedger } from '../../state/ledger-context'
 import { useToast } from '../../toast/context'
@@ -22,12 +21,11 @@ import { gsap, useMotion } from '../../lib/gsap'
 
 type Tab = 'achievements' | 'active' | 'history' | 'settings'
 
-const breakdown = [
-  ['Completion', 93, 'Challenges finished out of those started'],
-  ['Consistency', 88, 'How evenly you hit your days'],
-  ['Difficulty', 76, 'How demanding your challenges were'],
-  ['Verification strength', 95, 'How strongly your work was proven'],
-] as const
+/** GET /me/score: one record per settled challenge, with what moved the score. */
+interface ScoreRecord {
+  factors: { difficulty: number; consistency: number; strength: number } | null
+}
+const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0)
 
 /** GET /users/:handle */
 interface ApiProfile {
@@ -41,21 +39,21 @@ interface ApiProfile {
   completionRate?: number | null
   connected?: { provider: Provider; account: string }[]
   orgs?: { slug: string; name: string }[]
-  achievements?: typeof achievements
+  achievements?: Achievement[]
   history?: PastItem[]
 }
 
 export function Profile() {
   const { handle = '' } = useParams()
-  const { session, live } = useAuth()
-  const own = live ? handle === session?.username : handle === (session?.username ?? 'ladipo') || handle === 'ladipo'
-  const remote = useApiData<ApiProfile | null>(live ? `/users/${encodeURIComponent(handle)}` : null, () => null)
-  if (live && !remote.data) {
+  const { session } = useAuth()
+  const own = handle === session?.username
+  const remote = useApiData<ApiProfile>(`/users/${encodeURIComponent(handle)}`)
+  if (!remote.data) {
     if (remote.status === 404) return <ProfileGone text="This profile doesn’t exist." />
     return remote.error ? <div className="mx-auto max-w-xl px-4 py-24"><RetryPanel onRetry={remote.refresh} /></div> : <ProfilePageSkeleton />
   }
-  if (live && remote.data?.private && !own) return <ProfileGone text="This profile is private." />
-  return <ProfileBody handle={handle} own={own} live={live} remote={remote.data} />
+  if (remote.data.private && !own) return <ProfileGone text="This profile is private." />
+  return <ProfileBody handle={handle} own={own} remote={remote.data} />
 }
 
 function ProfileGone({ text }: { text: string }) {
@@ -69,7 +67,7 @@ function ProfileGone({ text }: { text: string }) {
   )
 }
 
-function ProfileBody({ handle, own, live, remote }: { handle: string; own: boolean; live: boolean; remote: ApiProfile | null }) {
+function ProfileBody({ handle, own, remote }: { handle: string; own: boolean; remote: ApiProfile }) {
   const { session } = useAuth()
   const toast = useToast()
   const [params, setParams] = useSearchParams()
@@ -78,47 +76,29 @@ function ProfileBody({ handle, own, live, remote }: { handle: string; own: boole
   const tab: Tab = asked && tabs.includes(asked) && (asked !== 'settings' || own) ? asked : 'achievements'
   const setTab = (t: Tab) => setParams(t === 'achievements' ? {} : { tab: t }, { replace: true })
   const root = useRef<HTMLDivElement>(null)
-  const other = own ? undefined : peopleBoard.find((x) => x.person.handle === handle)
-  const providerFor: Record<string, Provider> = { Coding: 'GitHub', Web3: 'Solana', Fitness: 'Health', Learning: 'LeetCode', Writing: 'GitHub', Building: 'GitHub' }
-  // Your own profile shows everything; other people's show only what they’ve made public.
-  const v = live && remote
-    ? {
-        person: remote.person,
-        score: remote.score ?? 0,
-        entered: remote.entered ?? 0,
-        completed: remote.completed ?? 0,
-        rate: remote.completionRate === null || remote.completionRate === undefined ? '—' : remote.completionRate.toFixed(1),
-        bio: remote.bio ?? undefined,
-        orgs: (remote.orgs ?? []).map((o) => o.name),
-        verified: (remote.connected ?? []).map((a) => a.provider),
-        last: ['Score', String(remote.score ?? 0)] as const,
-        achievements: remote.achievements ?? [],
-      }
-    : other
-    ? {
-        person: other.person,
-        score: other.score,
-        entered: Math.round(other.completed / (other.rate / 100)),
-        completed: other.completed,
-        rate: other.rate.toFixed(1),
-        bio: `Best at ${other.top.toLowerCase()} challenges, on a ${other.streak}-day streak.`,
-        orgs: other.org ? [other.org] : [],
-        verified: [providerFor[other.top] ?? 'GitHub'] as Provider[],
-        last: ['Streak', `${other.streak} days`] as const,
-        achievements: achievements.slice(0, 2).map((a, i) => ({ ...a, id: `${other.person.handle}-${i}` })),
-      }
-    : {
-        person: session?.name ? { ...profile.person, name: session.name } : profile.person,
-        score: profile.score,
-        entered: profile.entered,
-        completed: profile.completed,
-        rate: ((profile.completed / profile.entered) * 100).toFixed(1),
-        bio: session?.bio,
-        orgs: profile.orgs,
-        verified: profile.connected.map((a) => a.provider),
-        last: ['Rewards', usd(wallet.lifetimeRewards, { cents: true })] as const,
-        achievements,
-      }
+  const v = {
+    person: remote.person,
+    score: remote.score ?? 0,
+    rate: remote.completionRate === null || remote.completionRate === undefined ? '—' : remote.completionRate.toFixed(1),
+    entered: remote.entered ?? 0,
+    completed: remote.completed ?? 0,
+    bio: remote.bio ?? undefined,
+    orgs: (remote.orgs ?? []).map((o) => o.name),
+    verified: (remote.connected ?? []).map((a) => a.provider),
+    last: ['Score', String(remote.score ?? 0)] as const,
+    achievements: remote.achievements ?? [],
+  }
+  // What builds the score, averaged over settled challenges. Only you see yours.
+  const records = useApiData<{ items: ScoreRecord[] }>(own ? '/me/score' : null).data?.items ?? []
+  const f = records.flatMap((r) => (r.factors ? [r.factors] : []))
+  const breakdown = f.length
+    ? ([
+        ['Completion', Math.round(remote.completionRate ?? 0), 'Challenges finished out of those started'],
+        ['Consistency', Math.round(avg(f.map((x) => x.consistency)) * 100), 'How evenly you hit your days'],
+        ['Difficulty', Math.round((avg(f.map((x) => x.difficulty)) / 2) * 100), 'How demanding your challenges were'],
+        ['Verification strength', Math.min(100, Math.round(avg(f.map((x) => x.strength)) * 100)), 'How strongly your work was proven'],
+      ] as const)
+    : []
   const person = v.person
   const rate = v.rate
   const [editing, setEditing] = useState(false)
@@ -129,18 +109,6 @@ function ProfileBody({ handle, own, live, remote }: { handle: string; own: boole
     gsap.to(n, { v: v.score, duration: 1.3, ease: 'power2.out', onUpdate: () => void (el && (el.textContent = String(Math.round(n.v)))) })
     gsap.from('[data-bar]', { scaleX: 0, transformOrigin: 'left center', duration: 1, ease: 'power3.out', stagger: 0.1, delay: 0.2 })
   }, root)
-
-  if (!own && !other) {
-    return (
-      <div className="mx-auto max-w-lg px-4 py-24 text-center">
-        <h1 className="text-4xl font-bold">We couldn’t find @{handle}</h1>
-        <p className="mt-3 text-slate">The username may have changed, or their profile is private.</p>
-        <Button to="/leaderboard" className="mt-8">
-          Back to the leaderboard
-        </Button>
-      </div>
-    )
-  }
 
   return (
     <div ref={root} className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
@@ -153,7 +121,7 @@ function ProfileBody({ handle, own, live, remote }: { handle: string; own: boole
             <div className="order-3 col-span-2 min-w-0 sm:order-2 sm:col-span-1">
               <h1 className="text-3xl font-bold sm:text-4xl">{person.name}</h1>
               <p className="text-slate">
-                @{own ? (session?.username ?? handle) : handle}, member since {live ? (remote?.joined ?? '') : profile.joined}
+                @{own ? (session?.username ?? handle) : handle}, member since {remote.joined ?? ''}
               </p>
               {own && !session?.bio ? (
                 <button type="button" onClick={() => setEditing(true)} className="mt-3 text-[15px] font-semibold text-cobalt hover:underline">
@@ -207,7 +175,7 @@ function ProfileBody({ handle, own, live, remote }: { handle: string; own: boole
               {v.verified.map((pr) => (
                 <li key={pr} className="inline-flex items-center gap-2 rounded-full bg-ground py-1.5 pr-3.5 pl-2 text-sm font-semibold">
                   <ProviderMark provider={pr} size={16} />
-                  {live ? (remote?.connected?.find((a) => a.provider === pr)?.account ?? pr) : own ? profile.connected.find((a) => a.provider === pr)?.account : pr}
+                  {remote.connected?.find((a) => a.provider === pr)?.account ?? pr}
                   <BadgeCheck size={16} className="text-cobalt" />
                 </li>
               ))}
@@ -223,8 +191,8 @@ function ProfileBody({ handle, own, live, remote }: { handle: string; own: boole
                 {v.score}
               </div>
             </div>
-            <span className="rounded-full bg-white/10 px-3 py-1 text-sm">Top 4%</span>
           </div>
+          {own && breakdown.length === 0 && <p className="mt-6 text-[15px] text-white/65">Finish a challenge to see what builds your score.</p>}
           <ul className="mt-6 space-y-4">
             {breakdown.map(([k, v, hint]) => (
               <li key={k}>
@@ -247,7 +215,7 @@ function ProfileBody({ handle, own, live, remote }: { handle: string; own: boole
           label="Profile sections"
           tabs={[
             { id: 'achievements', label: 'Achievements', count: v.achievements.length },
-            ...(own ? [{ id: 'active' as const, label: 'Active', count: live ? undefined : participations.length }] : []),
+            ...(own ? [{ id: 'active' as const, label: 'Active', }] : []),
             { id: 'history', label: 'History' },
             ...(own ? [{ id: 'settings' as const, label: 'Settings' }] : []),
           ]}
@@ -257,7 +225,7 @@ function ProfileBody({ handle, own, live, remote }: { handle: string; own: boole
         <div className="pt-6">
           {tab === 'achievements' && <Achievements list={v.achievements} />}
           {tab === 'active' && own && <Active />}
-          {tab === 'history' && <History items={live ? (remote?.history ?? []) : (pastChallenges as PastItem[])} />}
+          {tab === 'history' && <History items={remote.history ?? []} />}
           {tab === 'settings' && own && <Settings />}
         </div>
       </div>
@@ -266,7 +234,7 @@ function ProfileBody({ handle, own, live, remote }: { handle: string; own: boole
   )
 }
 
-function Achievements({ list }: { list: typeof achievements }) {
+function Achievements({ list }: { list: Achievement[] }) {
   const [copied, setCopied] = useState<string | null>(null)
   return (
     <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -300,10 +268,9 @@ function Achievements({ list }: { list: typeof achievements }) {
 }
 
 function Active() {
-  const { live } = useAuth()
   const { mine } = useMine()
-  const items = live ? (mine?.active ?? []) : participations.map((p) => ({ c: getChallenge(p.challengeId)!, p }))
-  if (live && !mine) return <div className="h-40 animate-pulse rounded-3xl bg-tile" />
+  const items = mine?.active ?? []
+  if (!mine) return <div className="h-40 animate-pulse rounded-3xl bg-tile" />
   if (!items.length) return <p className="rounded-3xl bg-surface px-6 py-10 text-center text-slate ring-1 ring-line/70">No active challenges right now.</p>
   return (
     <ul className="grid gap-4 md:grid-cols-3">
@@ -353,13 +320,13 @@ interface MeSettings {
 }
 
 function Settings() {
-  const { live } = useAuth()
   const toast = useToast()
-  const me = useApiData<MeSettings | null>(live ? '/me' : null, () => null)
+  const me = useApiData<MeSettings>('/me')
+  const { mine } = useMine()
   const [privacy, setPrivacyLocal] = useState({ public: true, active: true, amounts: false, leaderboard: true })
   const [notify, setNotifyLocal] = useState({ reminders: true, results: true, chat: true, leaderboard: false, orgs: true, email: false })
   const [loaded, setLoaded] = useState(false)
-  if (live && me.data && !loaded) {
+  if (me.data && !loaded) {
     const muted = me.data.notificationPrefs.muted ?? []
     setLoaded(true)
     setPrivacyLocal((x) => ({ ...x, public: me.data!.privacy.profile !== 'private', leaderboard: me.data!.privacy.showOnLeaderboards }))
@@ -375,7 +342,6 @@ function Settings() {
 
   /** Saves instantly; puts the switch back if the server refuses. */
   function save(body: object, undo: () => void) {
-    if (!live) return
     api('/me', { method: 'PATCH', body }).catch((err) => {
       undo()
       toast({ tone: 'error', title: 'Setting not saved', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
@@ -435,7 +401,7 @@ function Settings() {
           </Button>
         </div>
         {calendar && (
-          <CalendarReminderSheet challenges={participations.map((p) => getChallenge(p.challengeId)!)} onClose={() => setCalendar(false)} />
+          <CalendarReminderSheet challenges={(mine?.active ?? []).map((x) => x.c)} onClose={() => setCalendar(false)} />
         )}
       </section>
       <AccountSection />
@@ -449,11 +415,10 @@ function AccountSection() {
   const [closing, setClosing] = useState(false)
   const [exported, setExported] = useState(false)
   const [exporting, setExporting] = useState(false)
-  const { live, signOut, session } = useAuth()
+  const { signOut, session } = useAuth()
   const toast = useToast()
 
   async function downloadData() {
-    if (!apiEnabled || !live) return setExported(true)
     setExporting(true)
     try {
       const token = session?.accessToken
@@ -488,7 +453,7 @@ function AccountSection() {
   }
 
   const blockers = [
-    ledger.live ? ledger.locked > 0 && `${usd(ledger.locked, { cents: true })} is still in challenges that need to finish first` : participations.length > 0 && `${participations.length} active challenges need to finish first`,
+    ledger.locked > 0 && `${usd(ledger.locked, { cents: true })} is still in challenges that need to finish first`,
     ledger.claimable > 0 && `${usd(ledger.claimable, { cents: true })} is waiting to be claimed`,
     ledger.available > 0 && `${usd(ledger.available, { cents: true })} is in your balance. Withdraw it first`,
   ].filter(Boolean) as string[]
@@ -503,7 +468,7 @@ function AccountSection() {
             <div className="text-sm text-slate">Your profile, challenge history, verifications and transactions as a file</div>
           </div>
           <Button size="sm" variant="secondary" busy={exporting} onClick={() => void downloadData()}>
-            {live ? (exported ? 'Downloaded' : 'Download') : exported ? 'We’ll email it within a day' : 'Request download'}
+            {exported ? 'Downloaded' : 'Download'}
           </Button>
         </li>
         <li className="flex flex-wrap items-center justify-between gap-4 py-4">
@@ -526,7 +491,7 @@ function AccountSection() {
               <Button variant="secondary" className="flex-1" onClick={() => setClosing(false)}>
                 Keep my account
               </Button>
-              <Button className="flex-1 bg-miss hover:bg-miss/90" disabled={blockers.length > 0} onClick={() => live && void closeAccount()}>
+              <Button className="flex-1 bg-miss hover:bg-miss/90" disabled={blockers.length > 0} onClick={() => void closeAccount()}>
                 Close account
               </Button>
             </div>

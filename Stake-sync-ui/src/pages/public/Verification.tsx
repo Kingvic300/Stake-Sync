@@ -34,7 +34,7 @@ const adapters: { provider: Provider; counts: string[]; ignored: string[]; examp
     provider: 'LeetCode',
     counts: ['Accepted submissions', 'Number of problems solved', 'Difficulty: Easy, Medium, Hard', 'Problems you hadn’t solved before'],
     ignored: ['Resubmitting a problem you already solved', 'Submissions that didn’t pass'],
-    example: 'UNILAG DSA Grind: 50 new problems, 10 or more Medium or Hard',
+    example: 'A campus DSA sprint: 50 new problems, 10 or more Medium or Hard',
   },
   {
     provider: 'Codeforces',

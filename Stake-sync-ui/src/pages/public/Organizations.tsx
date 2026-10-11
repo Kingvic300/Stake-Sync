@@ -2,21 +2,22 @@ import { Building2, Check, GraduationCap, Megaphone, Users } from 'lucide-react'
 import { useRef } from 'react'
 import { CtaBand, Faq, PageIntro, SectionHead } from '../../components/marketing'
 import { Avatar, Button, ProviderMark } from '../../components/ui'
-import { org, people } from '../../data/mock'
-import { cx } from '../../lib/format'
+import type { OrgRank } from '../../data/types'
+import { cx, usd } from '../../lib/format'
+import { useApiData } from '../../lib/useApiData'
 import { useReveal } from '../../lib/useReveal'
 
 const uses = [
   {
     icon: Users,
     who: 'Communities and ecosystems',
-    example: 'Superteam Nigeria runs a 30-Day Solana Builder Challenge for 500 builders, with a $10 commitment and a $10,000 sponsored pool.',
+    example: 'A developer community runs a 30-day builder challenge for hundreds of members, with a small commitment and a sponsored reward pool.',
     tags: ['GitHub', 'Solana'] as const,
   },
   {
     icon: GraduationCap,
     who: 'Universities and student groups',
-    example: 'UNILAG CS Society runs a private DSA Grind: 20 students, a $5 stake and 50 new LeetCode problems each.',
+    example: 'A campus coding society runs a private problem-solving sprint: 20 students, a small stake and 50 new LeetCode problems each.',
     tags: ['LeetCode'] as const,
   },
   {
@@ -36,8 +37,7 @@ const uses = [
 export function Organizations() {
   const root = useRef<HTMLDivElement>(null)
   useReveal(root)
-  const days = org.stats.dailyCompletion
-  const total = org.stats.active
+  const top = (useApiData<OrgRank[]>('/leaderboards/orgs').data ?? []).slice(0, 3)
 
   return (
     <div ref={root}>
@@ -53,84 +53,40 @@ export function Organizations() {
         </Button>
       </PageIntro>
 
-      <section className="mx-auto max-w-[120rem] px-4 pb-20 sm:px-6 lg:px-12 2xl:px-16">
-        <div className="relative overflow-hidden rounded-[32px] bg-ink p-5 text-white sm:p-8">
-          <div className="relative flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <Avatar person={people.superteam} size={44} />
-              <div>
-                <div className="font-semibold">Superteam Nigeria</div>
-                <div className="text-sm text-white/60">30-Day Solana Builder Challenge, day 6 of 30</div>
-              </div>
-            </div>
-            <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-sm">
-              <span className="size-2 rounded-full bg-calm" /> Live
-            </span>
-          </div>
-
-          <dl className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-white/10 md:grid-cols-4">
-            {[
-              ['Builders', total, ''],
-              ['On track', org.stats.onTrack, ''],
-              ['Sponsored', 10000, 'usd'],
-              ['Members', org.members, ''],
-            ].map(([k, v, f]) => (
-              <div key={k as string} className="bg-ink/80 p-5">
-                <dt className="text-sm text-white/55">{k as string}</dt>
-                <dd className="mt-1 font-display text-3xl font-semibold tabular">
-                  <span data-count={v as number} data-format={f as string}>
-                    {f === 'usd' ? `$${(v as number).toLocaleString('en-US')}` : (v as number).toLocaleString('en-US')}
-                  </span>
-                </dd>
-              </div>
-            ))}
-          </dl>
-
-          <div className="relative mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-            <div className="rounded-2xl bg-white/[0.05] p-5 ring-1 ring-white/10">
-              <div className="flex items-baseline justify-between">
-                <h3 className="font-sans font-semibold">Daily completion</h3>
-                <span className="text-sm text-white/55">% of builders verified each day</span>
-              </div>
-              <div className="mt-6 flex h-48 items-end gap-2 sm:gap-3">
-                {days.map((d, i) => (
-                  <div key={i} className="flex h-full flex-1 flex-col items-center gap-2">
-                    <span className="text-xs text-white/60 tabular">{d}%</span>
-                    <span className="relative w-full flex-1">
-                      <span data-grow="y" className="absolute inset-x-0 bottom-0 rounded-t-md bg-cobalt" style={{ height: `${d}%` }} />
-                    </span>
-                    <span className="text-xs text-white/45 tabular">Day {i + 1}</span>
+      {top.length > 0 && (
+        <section className="mx-auto max-w-[120rem] px-4 pb-20 sm:px-6 lg:px-12 2xl:px-16">
+          <SectionHead title="Leading organizations this month" />
+          <ul className="mt-6 grid gap-4 md:grid-cols-3">
+            {top.map((o) => (
+              <li key={o.slug} className="rounded-3xl bg-surface p-6 ring-1 ring-line/70">
+                <div className="flex items-center gap-3">
+                  <Avatar person={o.person} size={44} />
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold">{o.name}</div>
+                    <div className="text-sm text-slate">
+                      {o.challenges} {o.challenges === 1 ? 'challenge' : 'challenges'}
+                    </div>
                   </div>
-                ))}
-              </div>
-            </div>
-            <div className="rounded-2xl bg-white/[0.05] p-5 ring-1 ring-white/10">
-              <h3 className="font-sans font-semibold">Participant health</h3>
-              <div className="mt-5 flex h-3 overflow-hidden rounded-full bg-white/10">
-                <span data-grow="x" className="bg-cobalt" style={{ width: `${(org.stats.onTrack / total) * 100}%` }} />
-                <span data-grow="x" className="bg-gold" style={{ width: `${(org.stats.atRisk / total) * 100}%` }} />
-                <span data-grow="x" className="bg-miss" style={{ width: `${(org.stats.out / total) * 100}%` }} />
-              </div>
-              <ul className="mt-5 space-y-3 text-[15px]">
-                {[
-                  ['On track', org.stats.onTrack, 'bg-cobalt'],
-                  ['At risk, used 2+ strikes', org.stats.atRisk, 'bg-gold'],
-                  ['Out of strikes', org.stats.out, 'bg-miss'],
-                ].map(([k, v, c]) => (
-                  <li key={k as string} className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-2 text-white/75">
-                      <span className={cx('size-2.5 rounded-full', c as string)} />
-                      {k as string}
-                    </span>
-                    <span className="font-semibold tabular">{v as number}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </div>
-        <p className="mt-4 text-center text-sm text-slate">An example of the dashboard your organization gets.</p>
-      </section>
+                </div>
+                <dl className="mt-5 grid grid-cols-3 gap-2 border-t border-line pt-4 text-sm">
+                  <div>
+                    <dt className="text-slate">Active</dt>
+                    <dd className="font-display text-xl font-semibold tabular">{o.active.toLocaleString('en-US')}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate">Completion</dt>
+                    <dd className="font-display text-xl font-semibold tabular">{Math.round(o.rate)}%</dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate">Sponsored</dt>
+                    <dd className="font-display text-xl font-semibold text-gold-ink tabular">{usd(o.sponsored)}</dd>
+                  </div>
+                </dl>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="border-y border-line bg-surface">
         <div className="mx-auto max-w-[120rem] px-4 py-20 sm:px-6 lg:px-12 2xl:px-16">
