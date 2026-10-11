@@ -12,7 +12,7 @@ import { RetryPanel } from '../../components/RetryPanel'
 import { AppPageSkeleton } from '../../components/Skeleton'
 import { useApiData } from '../../lib/useApiData'
 import { useInbox } from '../../notifications/context'
-import { cx, usd, usdShort } from '../../lib/format'
+import { cx, shortDate, usd, usdShort } from '../../lib/format'
 import { gsap, useMotion } from '../../lib/gsap'
 import { stakeLabel, tileClass } from '../../lib/styles'
 import { useCountdown } from '../../lib/useCountdown'
@@ -196,7 +196,7 @@ function TodayRow({ p, c }: { p: Participation; c: Challenge }) {
         <span className="min-w-0">
           <span className="block truncate font-semibold">{c.title}</span>
           <span className="block truncate text-sm text-slate">
-            {count ? `Due ${new Date(p.nextDeadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : `Day ${p.today} of ${c.durationDays}`}
+            {p.today < 1 || !p.nextDeadline ? `Starts ${shortDate(c.startsAt)}` : count ? `Due ${shortDate(p.nextDeadline)}` : `Day ${p.today} of ${c.durationDays}`}
             {!count && today !== 'verified' && p.history[0] && `. ${p.history[0].detail}`}
           </span>
         </span>

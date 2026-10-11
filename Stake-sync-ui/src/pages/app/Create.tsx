@@ -131,6 +131,12 @@ function verificationLevel(d: Draft) {
   return 'Verified user'
 }
 
+/** Tomorrow as YYYY-MM-DD in local time, the earliest start date. */
+const tomorrow = () => {
+  const d = new Date(Date.now() + 86_400_000)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 export function Create() {
   const ledger = useLedger()
   const [params] = useSearchParams()
@@ -528,7 +534,7 @@ function Requirement({ d, set }: { d: Draft; set: SetFn }) {
           />
         </Field>
         <Field label="Starts">
-          <input type="date" value={d.start} min="2026-10-09" onChange={(e) => set('start', e.target.value)} className={inputClass} />
+          <input type="date" value={d.start} min={tomorrow()} onChange={(e) => set('start', e.target.value)} className={inputClass} />
         </Field>
       </div>
       {d.mode === 'days' ? (

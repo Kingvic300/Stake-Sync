@@ -96,9 +96,11 @@ export interface Participation {
   count?: number
   strikesUsed: number
   stake: number
-  position: number
+  /** Null until the challenge starts */
+  position: number | null
   freezeUsed: boolean
-  nextDeadline: string
+  /** Null before the challenge starts and after it ends */
+  nextDeadline: string | null
   history: VerificationEvent[]
 }
 

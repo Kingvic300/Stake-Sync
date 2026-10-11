@@ -593,7 +593,7 @@ function InCard({ c }: { c: Challenge }) {
           </div>
           <div className="mt-3 flex items-center justify-between">
             <span className="text-sm text-white/60">Position</span>
-            <span className="font-semibold tabular">#{p.position}</span>
+            <span className="font-semibold tabular">{p.position ? `#${p.position}` : '—'}</span>
           </div>
         </>
       ) : (

@@ -1,4 +1,5 @@
-import { CalendarPlus, Check, ChevronDown, Hourglass, Plus, Snowflake, Trophy } from 'lucide-react'
+import { CalendarPlus, Check, ChevronDown, Hourglass, Plus, Share2, Snowflake, Trophy } from 'lucide-react'
+import { ShareSheet } from '../../components/ShareSheet'
 import { lazy, Suspense, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { DayGrid, GridLegend, Strikes } from '../../components/DayGrid'
@@ -10,7 +11,7 @@ import { useMine, type PastItem } from '../../data/useMine'
 import { RetryPanel } from '../../components/RetryPanel'
 import { PanelSkeleton } from '../../components/Skeleton'
 import type { Challenge, Participation } from '../../data/types'
-import { cx, usd } from '../../lib/format'
+import { cx, shortDate, usd } from '../../lib/format'
 import { gsap, useMotion } from '../../lib/gsap'
 import { color } from '../../lib/tokens'
 import { useCountdown } from '../../lib/useCountdown'
@@ -109,12 +110,16 @@ function ChallengeProgress({ p, c, onChanged }: { p: Participation; c: Challenge
   const toast = useToast()
   const [history, setHistory] = useState(false)
   const [remind, setRemind] = useState(false)
+  const [sharing, setSharing] = useState(false)
+  const inviteCode = (c as { inviteCode?: string }).inviteCode
   const left = useCountdown(p.nextDeadline)
   const count = c.mode === 'count'
   const verified = p.days.filter((d) => d.state === 'verified').length
   const missed = p.days.filter((d) => d.state === 'failed').length
   const strikesLeft = c.freeStrikes - p.strikesUsed
   const todayState = p.days[p.today - 1]?.state
+  // Before day 1 there's no deadline or rank yet.
+  const notStarted = p.today < 1 || !p.nextDeadline
   const pct = count ? (p.count ?? 0) / (c.targetCount ?? 1) : 0
 
   return (
@@ -140,7 +145,7 @@ function ChallengeProgress({ p, c, onChanged }: { p: Participation; c: Challenge
               </>
             ) : (
               <>
-                Day {p.today}
+                {notStarted ? `Starts ${shortDate(c.startsAt)}` : <>Day {p.today}</>}
                 <span className="text-slate/60"> / {c.durationDays}</span>
               </>
             )}
@@ -183,7 +188,7 @@ function ChallengeProgress({ p, c, onChanged }: { p: Participation; c: Challenge
             )}
             <div className="min-w-0">
               <div className="font-semibold">
-                {todayState === 'verified' ? 'Today is verified' : count ? `Due in ${left.label.replace(' left', '')}` : `Today: ${left.label}`}
+                {notStarted ? `Starts ${shortDate(c.startsAt)}. Nothing is due yet.` : todayState === 'verified' ? 'Today is verified' : count ? `Due in ${left.label.replace(' left', '')}` : `Today: ${left.label}`}
               </div>
               <div className="truncate text-sm text-slate">{p.history[0]?.detail}</div>
             </div>
@@ -203,12 +208,15 @@ function ChallengeProgress({ p, c, onChanged }: { p: Participation; c: Challenge
               </dd>
             </div>
             <Stat label="Your stake" value={usd(p.stake)} sub={strikesLeft > 0 || c.freeStrikes === 0 ? 'No penalties yet' : 'Penalties apply'} />
-            <Stat label="Position" value={`#${p.position}`} sub={`of ${c.participants.toLocaleString('en-US')}`} />
+            <Stat label="Position" value={p.position ? `#${p.position}` : '—'} sub={p.position ? `of ${c.participants.toLocaleString('en-US')}` : 'Ranked once days are verified'} />
           </dl>
 
           <div className="mt-auto flex flex-wrap gap-2">
             <Button to={`/c/${c.id}`} size="sm" variant="secondary">
               Open challenge
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setSharing(true)}>
+              <Share2 size={15} /> Share
             </Button>
             {c.freeze.allowed && (
               <Button size="sm" variant="ghost" onClick={() => setFreeze(true)} disabled={frozen}>
@@ -256,6 +264,16 @@ function ChallengeProgress({ p, c, onChanged }: { p: Participation; c: Challenge
       </div>
 
       {remind && <CalendarReminderSheet challenges={[c]} onClose={() => setRemind(false)} />}
+      {sharing && (
+        <ShareSheet
+          title={`Share ${c.title}`}
+          intro={c.privacy === 'public' ? 'Anyone with the link can see the rules and join.' : 'This challenge is invite only. People need this link or code to join.'}
+          link={inviteCode ? `${window.location.origin}/i/${inviteCode}` : `${window.location.origin}/c/${c.id}`}
+          code={inviteCode}
+          message={`I’m doing ${c.title} on Stake-Sync. Join me: ${c.summary}`}
+          onClose={() => setSharing(false)}
+        />
+      )}
       {freeze && (
         <FreezeSheet
           c={c}
