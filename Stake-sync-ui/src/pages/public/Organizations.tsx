@@ -208,7 +208,7 @@ export function Organizations() {
               },
               {
                 q: 'Can we pay sponsorship in local currency?',
-                a: 'Yes. Fund in naira, cedi, shilling or dollars by bank transfer or card, and it’s converted to USDC for the pool.',
+                a: 'Coming soon. Funding in naira, cedi, shilling or dollars by bank transfer or card is on the way. For now, fund in USDC. Later, it’s converted to USDC for the pool.',
               },
               {
                 q: 'Can we restrict a challenge to our members?',

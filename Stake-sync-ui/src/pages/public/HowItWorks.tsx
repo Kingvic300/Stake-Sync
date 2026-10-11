@@ -66,7 +66,7 @@ export function HowItWorks() {
               },
               {
                 q: 'Do I need to understand crypto?',
-                a: 'No. You can add money in naira or your local currency and LocalRamp, our payment partner, converts it to USDC, a digital dollar. If you already have a Solana wallet, you can connect it instead.',
+                a: 'No. Soon you’ll be able to add money in naira or your local currency, converted to USDC, a digital dollar, by our payment partner. If you already have a Solana wallet, you can connect it instead.',
               },
               {
                 q: 'Why USDC, and what does converting cost?',

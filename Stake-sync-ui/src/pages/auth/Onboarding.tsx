@@ -11,7 +11,7 @@ import { cx } from '../../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
 import { takeNext } from '../../lib/next'
 import { ApiError } from '../../lib/api'
-import { embeddedWalletsEnabled } from '../../lib/payments'
+import { embeddedWalletsEnabled, onrampEnabled } from '../../lib/payments'
 import { inputClass } from '../../lib/styles'
 import { useToast } from '../../toast/context'
 
@@ -174,8 +174,8 @@ export function Onboarding() {
                 title="No, I’m new to this"
                 body={
                   live && !embeddedWalletsEnabled
-                    ? 'Add money in naira or your local currency. You’ll connect a free wallet app to hold your USDC.'
-                    : 'We’ll create a wallet for you. Add money in naira or your local currency and it’s converted to USDC.'
+                    ? `${onrampEnabled ? 'Add money in naira or your local currency.' : 'Paying in naira is coming soon.'} You’ll connect a free wallet app to hold your USDC.`
+                    : `We’ll create a wallet for you. ${onrampEnabled ? 'Add money in naira or your local currency and it’s converted to USDC.' : 'Paying in naira is coming soon; until then, receive USDC from a friend or exchange.'}`
                 }
                 selected={path === 'local'}
                 onClick={() => setPath('local')}

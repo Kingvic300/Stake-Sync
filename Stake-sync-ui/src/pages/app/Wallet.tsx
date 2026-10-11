@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../../auth/context'
 import { AddMoneySheet } from '../../components/AddMoneySheet'
 import { Sheet } from '../../components/Sheet'
+import { OnrampSoon } from '../../components/OnrampSoon'
 import { Bone, WalletSkeleton } from '../../components/Skeleton'
 import { Button, Field, PageHeader } from '../../components/ui'
 import { useMine } from '../../data/useMine'
@@ -439,7 +440,7 @@ function WithdrawSheet({ onClose }: { onClose: () => void }) {
             <div className="mt-2 grid grid-cols-2 gap-2">
               {(
                 [
-                  ['bank', 'Bank account', 'Paid in naira through LocalRamp'],
+                  ['bank', 'Bank account', onrampEnabled ? 'Paid in naira through LocalRamp' : 'Coming soon'],
                   ['wallet', 'Another wallet', 'Any Solana address you choose'],
                 ] as const
               ).map(([k, t, sub]) => (
@@ -456,7 +457,9 @@ function WithdrawSheet({ onClose }: { onClose: () => void }) {
               ))}
             </div>
           </fieldset>
-          {to === 'bank' ? (
+          {to === 'bank' && !onrampEnabled ? (
+            <OnrampSoon what="Cashing out to your bank" onUseWallet={() => setTo('wallet')} />
+          ) : to === 'bank' ? (
             <p className="rounded-2xl bg-ground p-4 text-[15px] text-slate">
               Next, LocalRamp asks for your bank details and shows the exact rate, its fee and
               what you’ll receive. Nothing leaves your wallet until you confirm there.

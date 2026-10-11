@@ -94,8 +94,8 @@ function WalletBody({ onDone, onSuccess, compact }: { onDone?: (usdc: number) =>
 
       {!loading && empty && (
         <p className="mt-4 rounded-2xl bg-gold-soft p-4 text-[15px] text-gold-ink">
-          This wallet has no USDC yet. Send some to {shortAddress(publicKey.toBase58())} from an exchange, or add money
-          in local currency instead.
+          This wallet has no USDC yet. Send some to {shortAddress(publicKey.toBase58())} from an exchange or
+          another wallet.
           {cluster === 'devnet' && (
             <>
               {' '}

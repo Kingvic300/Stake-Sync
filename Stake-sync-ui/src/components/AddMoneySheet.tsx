@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { onrampEnabled } from '../lib/payments'
 import { useAuth, type WalletPath } from '../auth/context'
 import { cx } from '../lib/format'
 import { useLedger } from '../state/ledger-context'
@@ -14,13 +15,13 @@ export function AddMoneySheet({ onClose, onAdded, need }: { onClose: () => void;
   const ledger = useLedger()
   const toast = useToast()
   const { session } = useAuth()
-  const [path, setPath] = useState<WalletPath>(session?.walletPath ?? 'local')
+  const [path, setPath] = useState<WalletPath>(onrampEnabled ? (session?.walletPath ?? 'local') : 'connect')
   return (
     <Sheet title={need ? `Add at least $${need.toFixed(2)}` : 'Add money'} onClose={onClose}>
       <div className={cx('grid grid-cols-2 gap-1 rounded-xl bg-ground p-1')} role="tablist" aria-label="How to add money">
         {(
           [
-            ['local', 'Local currency'],
+            ['local', onrampEnabled ? 'Local currency' : 'Local currency (soon)'],
             ['connect', 'Solana wallet'],
           ] as const
         ).map(([k, l]) => (

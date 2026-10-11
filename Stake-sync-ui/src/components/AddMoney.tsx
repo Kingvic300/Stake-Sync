@@ -9,6 +9,7 @@ import { inputBase } from '../lib/styles'
 import { WalletSkeleton } from './Skeleton'
 import { Button } from './ui'
 import { Select } from './Select'
+import { OnrampSoon } from './OnrampSoon'
 
 // Currencies people can pay in; the partner quotes the live rate.
 const currencies = [
@@ -94,6 +95,8 @@ function FromLocal({ compact }: { onDone?: (usdc: number) => void; onSuccess?: (
       </div>
     )
   }
+
+  if (!onrampEnabled) return <OnrampSoon />
 
   return (
     <div>
