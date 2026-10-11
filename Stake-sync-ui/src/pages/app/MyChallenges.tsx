@@ -271,6 +271,7 @@ function ChallengeProgress({ p, c, onChanged }: { p: Participation; c: Challenge
           link={inviteCode ? `${window.location.origin}/i/${inviteCode}` : `${window.location.origin}/c/${c.id}`}
           code={inviteCode}
           message={`I’m doing ${c.title} on Stake-Sync. Join me: ${c.summary}`}
+          challengeId={c.id}
           onClose={() => setSharing(false)}
         />
       )}

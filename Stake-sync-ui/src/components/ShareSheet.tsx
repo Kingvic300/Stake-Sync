@@ -1,4 +1,5 @@
 import { Check, Copy, Mail, Share2 } from 'lucide-react'
+import { InviteByUsername } from './InviteByUsername'
 import { useState } from 'react'
 import { Sheet } from './Sheet'
 import { Button } from './ui'
@@ -18,6 +19,7 @@ export function ShareSheet({
   code,
   message,
   onClose,
+  challengeId,
 }: {
   title: string
   intro: string
@@ -25,6 +27,8 @@ export function ShareSheet({
   code?: string
   message: string
   onClose: () => void
+  /** Shows the invite-by-username field for this challenge */
+  challengeId?: string
 }) {
   const [copied, setCopied] = useState<'link' | 'code' | null>(null)
   const toast = useToast()
@@ -74,6 +78,8 @@ export function ShareSheet({
           <span className="font-semibold text-ink">{window.location.host}/join</span>.
         </p>
       )}
+
+      {challengeId && <InviteByUsername challengeId={challengeId} />}
 
       <div className="mt-6 text-sm font-semibold">Share with</div>
       <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">

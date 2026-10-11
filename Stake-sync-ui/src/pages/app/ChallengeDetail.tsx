@@ -204,6 +204,7 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
           link={c.inviteCode ? `${window.location.origin}/i/${c.inviteCode}` : `${window.location.origin}/c/${c.id}`}
           code={c.inviteCode}
           message={`Join me in ${c.title} on Stake-Sync. ${c.summary}`}
+          challengeId={c.id}
           onClose={() => setSharing(false)}
         />
       )}
