@@ -12,5 +12,6 @@ export function useCountdown(deadline: string | null) {
   const h = Math.floor(ms / 3_600_000)
   const m = Math.floor((ms % 3_600_000) / 60_000)
   const d = Math.floor(h / 24)
+  if (!deadline) return { ms: 0, label: '', urgent: false }
   return { ms, label: d >= 1 ? `${d} day${d > 1 ? 's' : ''} left` : `${h}h ${m}m left`, urgent: ms < 6 * 3_600_000 }
 }

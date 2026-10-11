@@ -12,7 +12,7 @@ import { RetryPanel } from '../../components/RetryPanel'
 import { AppPageSkeleton } from '../../components/Skeleton'
 import { useApiData } from '../../lib/useApiData'
 import { useInbox } from '../../notifications/context'
-import { cx, shortDate, usd, usdShort } from '../../lib/format'
+import { cx, daysUntil, shortDate, usd, usdShort } from '../../lib/format'
 import { gsap, useMotion } from '../../lib/gsap'
 import { stakeLabel, tileClass } from '../../lib/styles'
 import { useCountdown } from '../../lib/useCountdown'
@@ -102,8 +102,12 @@ export function Overview() {
 
 /* ------------------------------------------------------------------ Today */
 
+/** Before day 1 there's nothing due and no deadline. */
+const notStarted = (p: Participation) => p.today < 1 || !p.nextDeadline
+
 function Today({ items }: { items: MineItem[] }) {
-  const done = items.filter(({ p }) => p.days[p.today - 1]?.state === 'verified').length
+  const running = items.filter(({ p }) => !notStarted(p))
+  const done = running.filter(({ p }) => p.days[p.today - 1]?.state === 'verified').length
   if (!items.length) {
     return (
       <Panel>
@@ -121,10 +125,10 @@ function Today({ items }: { items: MineItem[] }) {
         <div>
           <h2 className="text-2xl font-bold">Today</h2>
           <p className="text-slate">
-            {done} of {items.length} challenges done today
+            {running.length ? `${done} of ${running.length} ${running.length === 1 ? 'challenge' : 'challenges'} done today` : 'Nothing due yet. Your challenges haven’t started.'}
           </p>
         </div>
-        <Ring value={done} total={items.length} />
+        {running.length > 0 && <Ring value={done} total={running.length} />}
       </div>
       <ul className="mt-4 divide-y divide-line">
         {items.map(({ c, p }) => (
@@ -167,7 +171,10 @@ function TodayRow({ p, c }: { p: Participation; c: Challenge }) {
   const count = c.mode === 'count'
 
   let status
-  if (count) {
+  if (notStarted(p)) {
+    const days = Math.max(1, daysUntil(c.startsAt))
+    status = <span className="text-sm text-slate">{days === 1 ? 'Starts tomorrow' : `Starts in ${days} days`}</span>
+  } else if (count) {
     status = (
       <span className="text-sm text-slate tabular">
         {p.count} of {c.targetCount} {c.countUnit}

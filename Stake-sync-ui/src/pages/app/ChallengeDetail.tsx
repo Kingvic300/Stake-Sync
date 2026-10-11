@@ -1,7 +1,8 @@
-import { ArrowLeft, CalendarPlus, Check, CornerDownRight, Lock, Megaphone, Pin, Send, Settings2, UserPlus, Users } from 'lucide-react'
+import { ArrowLeft, CalendarPlus, Check, Lock, Settings2, UserPlus, Users } from 'lucide-react'
+import { ChallengeChat } from '../../components/ChallengeChat'
 import { AtStake, RulesMatrix } from '../../components/RulesMatrix'
 import { matrixFor, matrixRows, outcomes } from '../../lib/matrix'
-import { Fragment, lazy, Suspense, useRef, useState, type FormEvent } from 'react'
+import { Fragment, lazy, Suspense, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { Strikes } from '../../components/DayGrid'
 import { CalendarReminderSheet } from '../../components/CalendarReminder'
@@ -10,12 +11,12 @@ import { AddMoneySheet } from '../../components/AddMoneySheet'
 import { ShareSheet } from '../../components/ShareSheet'
 import { Sheet } from '../../components/Sheet'
 import { Tabs } from '../../components/Tabs'
-import { personOf, useAuth } from '../../auth/context'
+import { useAuth } from '../../auth/context'
 import { ConnectProviderSheet } from '../../components/ConnectProvider'
 import { RetryPanel } from '../../components/RetryPanel'
 import { DetailPageSkeleton, PanelSkeleton } from '../../components/Skeleton'
 import { Avatar, Button, Providers, ProviderMark, Tag } from '../../components/ui'
-import type { Challenge, ChatMessage, FeedItem, LeaderRow, Participation, Provider } from '../../data/types'
+import type { Challenge, FeedItem, LeaderRow, Participation, Provider } from '../../data/types'
 import { api, ApiError } from '../../lib/api'
 import { cx, daysUntil, shortDate, usd } from '../../lib/format'
 import { FEES, feesText, joinFee } from '../../lib/fees'
@@ -151,7 +152,7 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
             <div className="pt-6">
               {tab === 'overview' && <Rules c={c} />}
               {tab === 'leaderboard' && <Leaderboard id={c.id} />}
-              {tab === 'chat' && <Chat id={c.id} joined={joined} />}
+              {tab === 'chat' && <ChallengeChat id={c.id} joined={joined} canModerate={c.canManage} />}
               {tab === 'progress' && <Progress id={c.id} />}
             </div>
           </div>
@@ -345,184 +346,7 @@ function Leaderboard({ id }: { id: string }) {
 
 /* ------------------------------------------------------------------ Chat */
 
-const byTime = (list: ChatMessage[]) => [...list].sort((a, b) => a.at.localeCompare(b.at))
 
-function Chat({ id, joined }: { id: string; joined: boolean }) {
-  const { session } = useAuth()
-  const toast = useToast()
-  // Only people in the challenge (and its hosts) can read the chat.
-  const src = useApiData<ChatMessage[], { items: ChatMessage[] }>(joined ? `/challenges/${encodeURIComponent(id)}/messages` : null, (r) => byTime(r.items))
-  const messages = src.data ?? []
-  const setMessages = (update: (ms: ChatMessage[]) => ChatMessage[]) => src.setData((prev) => update(prev ?? []))
-  const me = session?.username
-  const [draft, setDraft] = useState('')
-  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null)
-  const list = useRef<HTMLDivElement>(null)
-  // Only messages that arrive after the first load animate in.
-  const [firstCount, setFirstCount] = useState<number | null>(null)
-  if (src.data && firstCount === null) setFirstCount(src.data.length)
-  const pinned = messages.find((m) => m.pinned)
-  const rest = messages.filter((m) => !m.pinned)
-
-  useGSAP(
-    () => {
-      if (!prefersMotion()) return
-      const last = list.current?.querySelector('[data-msg]:last-child')
-      if (last && messages.length > (firstCount ?? Infinity)) gsap.from(last, { y: 12, autoAlpha: 0, duration: 0.35, ease: 'power2.out' })
-    },
-    { scope: list, dependencies: [messages.length] },
-  )
-
-  function react(id: string, emoji: string) {
-    {
-      // Instant, then corrected from the API's count.
-      void api<NonNullable<ChatMessage['reactions']>>(`/messages/${id}/reactions`, { method: 'POST', body: { emoji } })
-        .then((reactions) => setMessages((ms) => ms.map((m) => (m.id === id ? { ...m, reactions } : m))))
-        .catch((err) => {
-          src.refresh()
-          toast({ tone: 'error', title: 'Reaction didn’t save', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
-        })
-    }
-    setMessages((ms) =>
-      ms.map((m) => {
-        if (m.id !== id) return m
-        const rs = m.reactions ?? []
-        const r = rs.find((x) => x.emoji === emoji)
-        if (!r) return { ...m, reactions: [...rs, { emoji, count: 1, mine: true }] }
-        return { ...m, reactions: rs.map((x) => (x.emoji === emoji ? { ...x, count: x.count + (x.mine ? -1 : 1), mine: !x.mine } : x)).filter((x) => x.count > 0) }
-      }),
-    )
-  }
-
-  function send(e: FormEvent) {
-    e.preventDefault()
-    if (!draft.trim()) return
-    const body = draft.trim()
-    const tempId = `pending-${Date.now()}`
-    const you = personOf(session)
-    setMessages((ms) => [...ms, { id: tempId, person: you, at: new Date().toISOString(), body, replyTo: replyTo?.id }])
-    setDraft('')
-    setReplyTo(null)
-    api<ChatMessage>(`/challenges/${encodeURIComponent(id)}/messages`, { method: 'POST', body: { body, replyTo: replyTo?.id } })
-      .then((saved) => setMessages((ms) => ms.map((m) => (m.id === tempId ? saved : m))))
-      .catch((err) => {
-        setMessages((ms) => ms.filter((m) => m.id !== tempId))
-        setDraft(body)
-        toast({ tone: 'error', title: 'Message not sent', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
-      })
-  }
-
-  if (joined && !src.data) return src.error ? <RetryPanel onRetry={src.refresh} /> : <PanelSkeleton rows={4} />
-
-  return (
-    <div ref={list}>
-      {pinned && (
-        <div className="mb-5 rounded-2xl bg-gold-soft p-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-gold-ink">
-            <Pin size={14} /> Pinned
-            {pinned.announcement && (
-              <>
-                <Megaphone size={14} className="ml-2" /> Announcement from {pinned.person.name}
-              </>
-            )}
-          </div>
-          <p className="mt-1.5 text-[15px]">{pinned.body}</p>
-        </div>
-      )}
-      <ul className="space-y-5">
-        {rest.map((m) => {
-          const parent = m.replyTo ? messages.find((x) => x.id === m.replyTo) : null
-          return (
-            <li key={m.id} data-msg className="flex gap-3">
-              <Avatar person={m.person} size={36} />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-baseline gap-2">
-                  <span className="font-semibold">{m.person.handle === me ? 'You' : m.person.name}</span>
-                  <span className="text-xs text-slate">{new Date(m.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span>
-                </div>
-                {parent && (
-                  <div className="mt-1 flex items-center gap-1.5 text-sm text-slate">
-                    <CornerDownRight size={14} /> Replying to {parent.person.name.split(' ')[0]}
-                  </div>
-                )}
-                <p className="mt-0.5 text-[15px]">
-                  {m.body.split(/(@\w+)/).map((part, i) =>
-                    part.startsWith('@') ? (
-                      <span key={i} className="font-semibold text-cobalt">
-                        {part}
-                      </span>
-                    ) : (
-                      part
-                    ),
-                  )}
-                </p>
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  {m.reactions?.map((r) => (
-                    <button
-                      key={r.emoji}
-                      type="button"
-                      onClick={() => react(m.id, r.emoji)}
-                      aria-pressed={!!r.mine}
-                      className={cx(
-                        'inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-sm ring-1 ring-inset transition-colors',
-                        r.mine ? 'bg-cobalt-soft ring-cobalt/40' : 'bg-surface ring-line hover:ring-slate/40',
-                      )}
-                    >
-                      {r.emoji} <span className="tabular">{r.count}</span>
-                    </button>
-                  ))}
-                  {joined && (
-                    <>
-                      <button type="button" onClick={() => react(m.id, '🔥')} className="h-7 rounded-full px-2 text-sm text-slate hover:bg-ink/5" aria-label="React with fire">
-                        🔥+
-                      </button>
-                      <button type="button" onClick={() => setReplyTo(m)} className="h-7 rounded-full px-2.5 text-sm font-semibold text-slate hover:bg-ink/5 hover:text-ink">
-                        Reply
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-            </li>
-          )
-        })}
-      </ul>
-
-      {joined ? (
-        <form onSubmit={send} className="sticky bottom-20 mt-6 rounded-2xl bg-surface p-2 ring-1 ring-line lg:bottom-4">
-          {replyTo && (
-            <div className="flex items-center justify-between px-2 pt-1 pb-2 text-sm text-slate">
-              <span>Replying to {replyTo.person.name}</span>
-              <button type="button" onClick={() => setReplyTo(null)} className="font-semibold hover:text-ink">
-                Cancel
-              </button>
-            </div>
-          )}
-          <div className="flex items-end gap-2">
-            <label className="flex-1">
-              <span className="sr-only">Message</span>
-              <textarea
-                rows={1}
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) send(e)
-                }}
-                placeholder="Share progress or cheer someone on. Use @ to mention"
-                className="max-h-32 min-h-11 w-full resize-none bg-transparent px-3 py-2.5 text-[15px] outline-none"
-              />
-            </label>
-            <Button type="submit" size="sm" className="mb-1" disabled={!draft.trim()} aria-label="Send">
-              <Send size={16} />
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <p className="mt-6 rounded-2xl bg-ground p-4 text-center text-[15px] text-slate">Join the challenge to post in the chat.</p>
-      )}
-    </div>
-  )
-}
 
 /* -------------------------------------------------------------- Progress */
 
