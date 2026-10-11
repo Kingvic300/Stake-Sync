@@ -1,5 +1,5 @@
 import { Check, Copy, Lock, Snowflake, Users } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { AddMoneySheet } from '../../components/AddMoneySheet'
 import { Strikes } from '../../components/DayGrid'
 import { Avatar, Button, Field, ProviderMark, Tag, Toggle } from '../../components/ui'
@@ -12,7 +12,12 @@ import { inputClass } from '../../lib/styles'
 import { canManage, useMyOrgs, type MyOrg } from '../../lib/useMyOrgs'
 import { useLedger } from '../../state/ledger-context'
 import { useSearchParams } from 'react-router'
+import { useAuth } from '../../auth/context'
+import { api, ApiError } from '../../lib/api'
 import { useToast } from '../../toast/context'
+import { signAndSubmit, type SignBytes } from '../../wallet/sendUsdc'
+
+const SignButton = lazy(() => import('../../wallet/SignButton'))
 import { Select } from '../../components/Select'
 
 const steps = ['Basics', 'Requirement', 'Stake', 'Strikes', 'Rewards', 'Review'] as const
@@ -74,7 +79,8 @@ const initial: Draft = {
   duration: 30,
   required: 25,
   target: 20,
-  start: '2026-10-19',
+  // A week from today, so a new challenge has time to fill up.
+  start: new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10),
   stakeMode: 'fixed',
   stake: 10,
   range: [5, 50],
@@ -147,6 +153,10 @@ export function Create() {
   }, [d])
   const [step, setStep] = useState<Step>('Basics')
   const [published, setPublished] = useState(false)
+  const { live } = useAuth()
+  const [banner, setBanner] = useState<{ file: File; url: string } | null>(null)
+  const [publishing, setPublishing] = useState(false)
+  const [created, setCreated] = useState<{ id: string; inviteCode?: string } | null>(null)
   // Consent isn't saved with the draft: it's given fresh each time you publish.
   const [agreed, setAgreed] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -177,14 +187,61 @@ export function Create() {
     window.scrollTo({ top: 0, behavior: prefersMotion() ? 'smooth' : 'auto' })
   }
 
+  /** PRD §8 through the API: the rules are fixed and hashed on the server, then the banner uploads. */
+  async function publishLive() {
+    if (publishing) return
+    setPublishing(true)
+    try {
+      const body = {
+        agreeToRules: agreed,
+        host: d.host,
+        title: d.title.trim(),
+        description: d.description.trim(),
+        category: d.category,
+        privacy: d.privacy,
+        ...(d.limit ? { limit: Number(d.limit) } : {}),
+        providers: [d.provider.toLowerCase()],
+        mode: d.mode,
+        duration: d.duration,
+        ...(d.mode === 'days' ? { required: d.required } : { target: d.target }),
+        start: d.start,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        stakeMode: d.stakeMode,
+        ...(d.stakeMode === 'fixed' ? { stake: d.stake } : d.stakeMode === 'range' ? { range: d.range } : {}),
+        preset: d.preset,
+        freeze: d.freeze,
+        ...(d.freeze ? { freezeDays: d.freezeDays } : {}),
+        ...(d.pool > 0 ? { pool: d.pool } : {}),
+        forfeits: d.forfeits,
+      }
+      const c = await api<{ id: string; inviteCode?: string }>('/challenges', { method: 'POST', body })
+      if (banner) {
+        const form = new FormData()
+        form.append('file', banner.file)
+        await api(`/challenges/${encodeURIComponent(c.id)}/banner`, { method: 'POST', body: form }).catch(() =>
+          toast({ tone: 'error', title: 'Banner didn’t upload', body: 'Your challenge is published; you can add the banner again later.', inbox: false }),
+        )
+      }
+      clearDraft()
+      setCreated(c)
+      setPublished(true)
+      toast({ title: 'Challenge published' })
+    } catch (err) {
+      toast({ tone: 'error', title: 'Couldn’t publish', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+    } finally {
+      setPublishing(false)
+    }
+  }
+
   function publish() {
+    if (live) return void publishLive()
     if (d.pool > 0) ledger.fund(d.pool)
     clearDraft()
     setPublished(true)
     toast({ title: 'Challenge published', body: d.pool > 0 ? `${usd(d.pool)} moved into the sponsor pool.` : undefined })
   }
 
-  if (published) return <Published d={d} root={root} />
+  if (published) return <Published d={d} root={root} created={created} />
 
   return (
     <div ref={root} className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
@@ -230,7 +287,7 @@ export function Create() {
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-8">
           <div data-create-step key={step}>
-            {step === 'Basics' && <Basics d={d} set={set} hosts={hosts} />}
+            {step === 'Basics' && <Basics d={d} set={set} hosts={hosts} banner={banner} onBanner={setBanner} />}
             {step === 'Requirement' && <Requirement d={d} set={set} />}
             {step === 'Stake' && <StakeStep d={d} set={set} />}
             {step === 'Strikes' && <StrikesStep d={d} set={set} />}
@@ -242,8 +299,8 @@ export function Create() {
               Back
             </Button>
             {step === 'Review' ? (
-              <Button onClick={publish} disabled={!valid.Review}>
-                {d.pool > 0 ? `Fund ${usd(d.pool)} and publish` : 'Publish challenge'}
+              <Button onClick={publish} disabled={!valid.Review} busy={publishing}>
+                {publishing ? 'Publishing' : d.pool > 0 && !live ? `Fund ${usd(d.pool)} and publish` : 'Publish challenge'}
               </Button>
             ) : (
               <Button onClick={() => go(i + 1)} disabled={!valid[step]}>
@@ -287,8 +344,18 @@ function Choice({ on, onClick, children, className }: { on: boolean; onClick: ()
   )
 }
 
-function Basics({ d, set, hosts }: { d: Draft; set: SetFn; hosts: MyOrg[] }) {
+function Basics({ d, set, hosts, banner, onBanner }: { d: Draft; set: SetFn; hosts: MyOrg[]; banner: { file: File; url: string } | null; onBanner: (b: { file: File; url: string } | null) => void }) {
   const hostOrg = hosts.find((h) => h.slug === d.host)
+  const toast = useToast()
+  const { session, live } = useAuth()
+  const you = live && session ? { name: session.name, handle: session.username ?? '', hue: 230 } : people.you
+  function pickBanner(f: File | undefined) {
+    if (!f) return
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(f.type)) return toast({ tone: 'error', title: 'Use a PNG, JPG or WebP image.', inbox: false })
+    if (f.size > 8 * 1024 * 1024) return toast({ tone: 'error', title: 'That image is over 8 MB. Try a smaller one.', inbox: false })
+    if (banner) URL.revokeObjectURL(banner.url)
+    onBanner({ file: f, url: URL.createObjectURL(f) })
+  }
   return (
     <div className="space-y-6">
       <StepHead title="The basics" intro="A clear name and a description of what people are signing up for." />
@@ -304,7 +371,7 @@ function Basics({ d, set, hosts }: { d: Draft; set: SetFn; hosts: MyOrg[] }) {
             }}
             className="flex items-center gap-3"
           >
-            <Avatar person={people.you} size={32} />
+            <Avatar person={you} size={32} />
             <span>
               <span className="block font-semibold">Just me</span>
               <span className="text-sm text-slate">A personal challenge</span>
@@ -334,6 +401,37 @@ function Basics({ d, set, hosts }: { d: Draft; set: SetFn; hosts: MyOrg[] }) {
           placeholder="Ship real Rust code every day for a month. Any public repository counts…"
           className={cx(inputClass, 'resize-y')}
         />
+      </Field>
+      <Field label="Banner image" hint="Optional. Shown at the top of the challenge. A wide image works best (PNG, JPG or WebP, up to 8 MB).">
+        {banner ? (
+          <div className="relative overflow-hidden rounded-2xl ring-1 ring-line">
+            <img src={banner.url} alt="" className="aspect-[3/1] w-full object-cover" />
+            <Button
+              size="sm"
+              variant="secondary"
+              className="absolute top-2 right-2"
+              onClick={() => {
+                URL.revokeObjectURL(banner.url)
+                onBanner(null)
+              }}
+            >
+              Remove
+            </Button>
+          </div>
+        ) : (
+          <label className="flex aspect-[3/1] cursor-pointer items-center justify-center rounded-2xl border-2 border-dashed border-line bg-ground text-[15px] font-semibold text-slate hover:border-slate/40">
+            Choose an image
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="sr-only"
+              onChange={(e) => {
+                pickBanner(e.target.files?.[0])
+                e.target.value = ''
+              }}
+            />
+          </label>
+        )}
       </Field>
       <fieldset>
         <legend className="text-sm font-semibold">Category</legend>
@@ -719,10 +817,12 @@ function Preview({ d, hosts }: { d: Draft; hosts: MyOrg[] }) {
   )
 }
 
-function Published({ d, root }: { d: Draft; root: RefObject<HTMLDivElement | null> }) {
+function Published({ d, root, created }: { d: Draft; root: RefObject<HTMLDivElement | null>; created: { id: string; inviteCode?: string } | null }) {
   const [copied, setCopied] = useState(false)
-  const code = (d.title.replace(/[^a-z]/gi, '').slice(0, 4) || 'JOIN').toUpperCase() + '-' + String(d.duration).padStart(2, '0')
-  const link = `https://stakesync.app/c/${d.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'new-challenge'}`
+  const code = created ? (created.inviteCode ?? '') : (d.title.replace(/[^a-z]/gi, '').slice(0, 4) || 'JOIN').toUpperCase() + '-' + String(d.duration).padStart(2, '0')
+  const link = created
+    ? `${window.location.origin}/${d.privacy === 'public' ? `c/${created.id}` : `i/${created.inviteCode}`}`
+    : `https://stakesync.app/c/${d.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'new-challenge'}`
 
   useGSAP(
     () => {
@@ -742,8 +842,9 @@ function Published({ d, root }: { d: Draft; root: RefObject<HTMLDivElement | nul
         <h1 className="mt-6 text-4xl font-bold">{d.title} is live</h1>
         <p className="mt-3 text-lg text-slate">
           {d.privacy === 'public' ? 'It’s listed in Explore now.' : 'Share the link or code with the people you want in.'}
-          {d.pool > 0 && ` ${usd(d.pool)} is in escrow for the sponsor pool.`}
+          {d.pool > 0 && !created && ` ${usd(d.pool)} is in escrow for the sponsor pool.`}
         </p>
+        {created && d.pool > 0 && <FundPool id={created.id} amount={d.pool} />}
         <div className="mt-8 space-y-2 text-left">
           <div className="flex items-center gap-2 rounded-2xl bg-surface p-2 pl-4 ring-1 ring-line">
             <span className="min-w-0 flex-1 truncate text-[15px]">{link}</span>
@@ -758,7 +859,7 @@ function Published({ d, root }: { d: Draft; root: RefObject<HTMLDivElement | nul
               <Copy size={15} /> {copied ? 'Copied' : 'Copy link'}
             </Button>
           </div>
-          {d.privacy !== 'public' && (
+          {d.privacy !== 'public' && code && (
             <div className="flex items-center justify-between rounded-2xl bg-surface p-4 ring-1 ring-line">
               <span className="text-[15px] text-slate">Invite code</span>
               <span className="font-display text-xl font-bold tracking-wider">{code}</span>
@@ -769,10 +870,48 @@ function Published({ d, root }: { d: Draft; root: RefObject<HTMLDivElement | nul
           <Button to="/overview" variant="secondary">
             Back to overview
           </Button>
-          <Button to="/explore">
-            <Users size={17} /> See it in Explore
+          <Button to={created ? `/c/${created.id}` : '/explore'}>
+            <Users size={17} /> {created ? 'Open the challenge' : 'See it in Explore'}
           </Button>
         </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * A pledged sponsor pool is paid from the host's wallet into the challenge's escrow. The escrow is
+ * created on Solana a moment after publishing, so this waits for that, then the wallet signs.
+ */
+function FundPool({ id, amount }: { id: string; amount: number }) {
+  const toast = useToast()
+  const [done, setDone] = useState(false)
+  async function fund(sign: SignBytes) {
+    try {
+      const r = await api<{ status: 'needs_signature'; contributionId: string; transaction: string }>(`/payments/sponsor/${encodeURIComponent(id)}`, { method: 'POST', body: { amount } })
+      const signature = await signAndSubmit(r.transaction, sign)
+      await api(`/payments/sponsorships/${r.contributionId}/confirm`, { method: 'POST', body: { signature } })
+      setDone(true)
+      toast({ title: 'Sponsor pool funded', body: `${usd(amount)} is in escrow for the people who finish.` })
+    } catch (err) {
+      const declined = /reject|declin|cancel/i.test(String(err))
+      toast({
+        tone: 'error',
+        title: declined ? 'Funding cancelled' : 'Pool not funded yet',
+        body: err instanceof ApiError ? err.message : declined ? 'Nothing was taken.' : 'Try again in a minute: the challenge may still be setting up.',
+        inbox: false,
+      })
+    }
+  }
+  if (done) return <p className="mt-6 rounded-2xl bg-calm-soft p-4 text-[15px] font-semibold text-calm">{usd(amount)} sponsor pool funded.</p>
+  return (
+    <div className="mt-6 rounded-2xl bg-gold-soft p-4 text-left">
+      <p className="font-semibold text-gold-ink">One more step: fund the {usd(amount)} sponsor pool</p>
+      <p className="mt-1 text-sm text-gold-ink">It goes from your wallet into the challenge’s escrow, for everyone who finishes. Setting up the escrow takes about a minute after publishing.</p>
+      <div className="mt-3">
+        <Suspense fallback={<Button className="w-full" busy>Fund {usd(amount)}</Button>}>
+          <SignButton label={`Fund ${usd(amount)}`} onSign={fund} />
+        </Suspense>
       </div>
     </div>
   )

@@ -1,5 +1,5 @@
 import { ArrowLeft, CalendarPlus, Check, CornerDownRight, Lock, Megaphone, Pin, Send, UserPlus, Users } from 'lucide-react'
-import { Fragment, useRef, useState, type FormEvent } from 'react'
+import { Fragment, lazy, Suspense, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { Strikes } from '../../components/DayGrid'
 import { CalendarReminderSheet } from '../../components/CalendarReminder'
@@ -11,17 +11,24 @@ import { Sheet } from '../../components/Sheet'
 import { Tabs } from '../../components/Tabs'
 import { useAuth } from '../../auth/context'
 import { ConnectProviderSheet } from '../../components/ConnectProvider'
+import { RetryPanel } from '../../components/RetryPanel'
+import { DetailPageSkeleton, PanelSkeleton } from '../../components/Skeleton'
 import { Avatar, Button, Providers, ProviderMark, Tag } from '../../components/ui'
 import { chat as seedChat, feed, getChallenge, getParticipation, inviteCodeFor, leaderboard, people } from '../../data/mock'
-import type { Challenge, ChatMessage, Provider } from '../../data/types'
+import type { Challenge, ChatMessage, FeedItem, LeaderRow, Participation, Provider } from '../../data/types'
+import { api, ApiError } from '../../lib/api'
 import { cx, daysUntil, shortDate, usd } from '../../lib/format'
 import { FEES, feesText, joinFee } from '../../lib/fees'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
 import { howChecked, stakeLabel } from '../../lib/styles'
+import { useApiData } from '../../lib/useApiData'
 import { useCountdown } from '../../lib/useCountdown'
 import { useMyOrgs } from '../../lib/useMyOrgs'
 import { useLedger } from '../../state/ledger-context'
 import { useToast } from '../../toast/context'
+import { signAndSubmit, type SignBytes } from '../../wallet/sendUsdc'
+
+const SignButton = lazy(() => import('../../wallet/SignButton'))
 
 type Tab = 'overview' | 'leaderboard' | 'chat' | 'progress'
 
@@ -31,35 +38,55 @@ function endDate(c: Challenge) {
   return d.toISOString()
 }
 
+/** What the API adds to a challenge for the person viewing it. */
+type ViewedChallenge = Challenge & { joined?: boolean; inviteCode?: string; canManage?: boolean }
+
 export function ChallengeDetail() {
   const { id = '' } = useParams()
-  const c = getChallenge(id)
+  const [params] = useSearchParams()
+  const code = params.get('code')
+  const src = useApiData<ViewedChallenge | null>(`/challenges/${encodeURIComponent(id)}${code ? `?code=${encodeURIComponent(code)}` : ''}`, () => getChallenge(id) ?? null)
+  if (src.live && !src.data && !src.error) return <DetailPageSkeleton />
+  if (src.live && src.error && src.status !== 404) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-24">
+        <RetryPanel onRetry={src.refresh} />
+      </div>
+    )
+  }
+  if (!src.data) return <NotAvailable />
+  return <ChallengeBody c={src.data} live={src.live} accessCode={code} onChanged={src.refresh} />
+}
+
+function NotAvailable() {
+  return (
+    <div className="mx-auto max-w-xl px-4 py-24 text-center">
+      <h1 className="text-4xl font-bold">This challenge isn’t available</h1>
+      <p className="mt-3 text-slate">It may have ended, or the link may be private. Check with whoever shared it.</p>
+      <Button to="/explore" className="mt-8">
+        Browse challenges
+      </Button>
+    </div>
+  )
+}
+
+function ChallengeBody({ c, live, accessCode, onChanged }: { c: ViewedChallenge; live: boolean; accessCode: string | null; onChanged: () => void }) {
+  const id = c.id
   const ledger = useLedger()
   const [tab, setTab] = useState<Tab>('overview')
   const [params, setParams] = useSearchParams()
   // Invite links land here with ?join=1, which opens the join flow straight away.
-  const [joining, setJoining] = useState(() => params.get('join') === '1' && !ledger.joined.includes(id))
+  const [joining, setJoining] = useState(() => params.get('join') === '1' && !(live ? c.joined : ledger.joined.includes(id)))
   const [sharing, setSharing] = useState(false)
   const [code, setCode] = useState(false)
   const myOrgs = useMyOrgs()
 
-  if (!c) {
-    return (
-      <div className="mx-auto max-w-xl px-4 py-24 text-center">
-        <h1 className="text-4xl font-bold">This challenge isn’t available</h1>
-        <p className="mt-3 text-slate">It may have ended, or the link may be private. Check with whoever shared it.</p>
-        <Button to="/explore" className="mt-8">
-          Browse challenges
-        </Button>
-      </div>
-    )
-  }
-
-  const joined = ledger.joined.includes(c.id)
+  const joined = live ? Boolean(c.joined) : ledger.joined.includes(c.id)
   // Private challenges need an invite (links land with ?join=1); members-only need membership.
   const invited = params.get('join') === '1'
   const orgMember = !c.org || myOrgs.some((o) => o.name === c.org?.name)
-  const gate: 'invite' | 'members' | null = joined ? null : c.privacy === 'private' && !invited ? 'invite' : c.privacy === 'org' && !orgMember ? 'members' : null
+  // With the API, a challenge you can't join isn't shown at all, so there's nothing to gate here.
+  const gate: 'invite' | 'members' | null = live || joined ? null : c.privacy === 'private' && !invited ? 'invite' : c.privacy === 'org' && !orgMember ? 'members' : null
   const status = { open: 'Open for joining', live: 'In progress', settling: 'Settling', ended: 'Ended' }[c.status]
 
   return (
@@ -92,6 +119,7 @@ export function ChallengeDetail() {
             <Avatar person={c.org ? { ...c.creator, name: c.org.name } : c.creator} size={28} />
             <span>
               by <span className="font-semibold">{c.org?.name ?? c.creator.name}</span>
+              {c.org && <span className="text-slate"> · created by {c.creator.name}</span>}
             </span>
           </div>
           <p className="mt-4 max-w-2xl text-lg text-slate">{c.summary}</p>
@@ -116,7 +144,7 @@ export function ChallengeDetail() {
               tabs={[
                 { id: 'overview', label: 'Rules' },
                 { id: 'leaderboard', label: 'Leaderboard' },
-                { id: 'chat', label: 'Chat', count: 128 },
+                { id: 'chat', label: 'Chat', count: live ? undefined : 128 },
                 { id: 'progress', label: 'Progress' },
               ]}
               active={tab}
@@ -124,16 +152,16 @@ export function ChallengeDetail() {
             />
             <div className="pt-6">
               {tab === 'overview' && <Rules c={c} />}
-              {tab === 'leaderboard' && <Leaderboard />}
-              {tab === 'chat' && <Chat joined={joined} />}
-              {tab === 'progress' && <Progress />}
+              {tab === 'leaderboard' && <Leaderboard id={c.id} />}
+              {tab === 'chat' && <Chat id={c.id} joined={joined} />}
+              {tab === 'progress' && <Progress id={c.id} />}
             </div>
           </div>
         </div>
 
         <aside className="lg:sticky lg:top-24 lg:self-start">
           {joined ? (
-            <InCard c={c} />
+            <InCard c={c} live={live} />
           ) : gate ? (
             <GateCard c={c} gate={gate} onCode={() => setCode(true)} />
           ) : (
@@ -160,6 +188,8 @@ export function ChallengeDetail() {
       {joining && (
         <JoinSheet
           c={c}
+          accessCode={accessCode}
+          onJoined={onChanged}
           onClose={() => {
             setJoining(false)
             if (params.has('join')) setParams({}, { replace: true })
@@ -175,8 +205,8 @@ export function ChallengeDetail() {
               ? 'Anyone with the link can see the rules and join.'
               : 'This challenge is invite only. People need this link or code to join.'
           }
-          link={`${window.location.origin}/i/${inviteCodeFor(c.id)}`}
-          code={inviteCodeFor(c.id)}
+          link={c.inviteCode ? `${window.location.origin}/i/${c.inviteCode}` : live ? `${window.location.origin}/c/${c.id}` : `${window.location.origin}/i/${inviteCodeFor(c.id)}`}
+          code={c.inviteCode ?? (live ? undefined : inviteCodeFor(c.id))}
           message={`Join me in ${c.title} on Stake-Sync. ${c.summary}`}
           onClose={() => setSharing(false)}
         />
@@ -187,26 +217,34 @@ export function ChallengeDetail() {
 
 /* ----------------------------------------------------------------- Rules */
 
-function Rules({ c }: { c: Challenge }) {
+/** PRD §7: everything a challenge must show before anyone stakes. The API supplies exact wording. */
+type RulesChallenge = Challenge & { disputeRules?: string; eligibility?: string; endsAt?: string; fees?: { summary: string } }
+
+function Rules({ c }: { c: RulesChallenge }) {
   const finishers = Math.max(1, Math.round(c.participants * 0.62))
   // Sponsor prizes go entirely to finishers; their share of forfeits is added at settlement.
   const share = c.sponsorPool / finishers
   const penalties = c.penalties.length
     ? c.penalties.map((p, i) => `${i === 0 ? '' : 'another '}${p}%`).join(', then ')
     : 'None. Missing the requirement forfeits the stake'
+  const privacy = c.privacy === 'public' ? 'Public: anyone can find and join it' : c.privacy === 'org' ? `Members of ${c.org?.name ?? 'the organization'} only` : 'Private: invite only'
   const rows: [string, string][] = [
+    ['Created by', c.org ? `${c.creator.name}, for ${c.org.name}` : c.creator.name],
     ['Requirement', c.requirement],
     ['Dates', `${shortDate(c.startsAt)} to ${shortDate(endDate(c))}. Join by ${shortDate(c.joinBy)}`],
+    ['Ends', `After day ${c.durationDays}. Results settle once the dispute window closes and every day has a result`],
     ['Stake', c.stakeMode === 'none' ? 'No stake' : c.stakeMode === 'range' ? `Choose ${stakeLabel(c)}` : `${usd(c.stake)}, the same for everyone`],
     ['Sponsor reward', c.sponsorPool ? `${usd(c.sponsorPool)} from ${c.org?.name ?? 'the sponsor'}` : 'None'],
     ['Reward split', c.distribution],
-    ['Fees', feesText(c.stakeMode !== 'none')],
+    ['Fees', c.fees?.summary ?? feesText(c.stakeMode !== 'none')],
     ['Free strikes', c.freeStrikes ? `${c.freeStrikes} missed ${c.mode === 'days' ? 'days' : 'checkpoints'} cost nothing` : 'None'],
     ['Penalties after that', penalties],
     ['Emergency freeze', c.freeze.allowed ? `One freeze of up to ${c.freeze.days} days` : 'Not allowed'],
     ['Verification', howChecked(c.providers)],
-    ['Disputes', 'Open within 48 hours of a result. Affected money stays locked until resolved'],
-    ['Who can join', `${c.verificationLevel} level. ${c.privacy === 'public' ? 'Open to everyone' : c.privacy === 'org' ? 'Organization members only' : 'Invite only'}`],
+    ['Disputes', c.disputeRules ?? 'Open within 48 hours of a result. Affected money stays locked until resolved'],
+    ['Who can join', c.eligibility ?? `${c.verificationLevel} level. ${c.privacy === 'public' ? 'Open to everyone' : c.privacy === 'org' ? 'Organization members only' : 'Invite only'}`],
+    ['Privacy', privacy],
+    ['Participants', `${c.participants.toLocaleString('en-US')}${c.limit ? ` of ${c.limit} places` : ', no limit'}`],
   ]
   return (
     <div className="space-y-8">
@@ -253,7 +291,11 @@ function Rules({ c }: { c: Challenge }) {
 
 /* ----------------------------------------------------------- Leaderboard */
 
-function Leaderboard() {
+function Leaderboard({ id }: { id: string }) {
+  const src = useApiData<LeaderRow[]>(`/challenges/${encodeURIComponent(id)}/leaderboard`, () => leaderboard)
+  if (!src.data) return src.error ? <RetryPanel onRetry={src.refresh} /> : <PanelSkeleton rows={5} />
+  const rows = src.data
+  if (!rows.length) return <p className="rounded-2xl bg-ground p-6 text-center text-slate">The leaderboard fills in once people start verifying days.</p>
   return (
     <div>
       <p className="text-[15px] text-slate">Ranked by verified days, then consistency. How much someone staked never affects rank.</p>
@@ -267,9 +309,9 @@ function Leaderboard() {
           </tr>
         </thead>
         <tbody>
-          {leaderboard.map((r, i) => (
+          {rows.map((r, i) => (
             <Fragment key={r.rank}>
-              {i > 0 && r.rank - leaderboard[i - 1].rank > 1 && (
+              {i > 0 && r.rank - rows[i - 1].rank > 1 && (
                 <tr aria-hidden>
                   <td colSpan={4} className="py-1 text-center text-slate">
                     ⋯
@@ -297,8 +339,17 @@ function Leaderboard() {
 
 /* ------------------------------------------------------------------ Chat */
 
-function Chat({ joined }: { joined: boolean }) {
-  const [messages, setMessages] = useState<ChatMessage[]>(seedChat)
+const byTime = (list: ChatMessage[]) => [...list].sort((a, b) => a.at.localeCompare(b.at))
+
+function Chat({ id, joined }: { id: string; joined: boolean }) {
+  const { live, session } = useAuth()
+  const toast = useToast()
+  const [local, setLocal] = useState<ChatMessage[]>(seedChat)
+  // Only people in the challenge (and its hosts) can read the chat.
+  const src = useApiData<ChatMessage[], { items: ChatMessage[] }>(joined ? `/challenges/${encodeURIComponent(id)}/messages` : null, () => seedChat, (r) => byTime(r.items))
+  const messages = live ? (src.data ?? []) : local
+  const setMessages = (update: (ms: ChatMessage[]) => ChatMessage[]) => (live ? src.setData((prev) => update(prev ?? [])) : setLocal(update))
+  const me = live ? session?.username : 'ladipo'
   const [draft, setDraft] = useState('')
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -315,6 +366,15 @@ function Chat({ joined }: { joined: boolean }) {
   )
 
   function react(id: string, emoji: string) {
+    if (live) {
+      // Instant, then corrected from the API's count.
+      void api<NonNullable<ChatMessage['reactions']>>(`/messages/${id}/reactions`, { method: 'POST', body: { emoji } })
+        .then((reactions) => setMessages((ms) => ms.map((m) => (m.id === id ? { ...m, reactions } : m))))
+        .catch((err) => {
+          src.refresh()
+          toast({ tone: 'error', title: 'Reaction didn’t save', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+        })
+    }
     setMessages((ms) =>
       ms.map((m) => {
         if (m.id !== id) return m
@@ -329,10 +389,23 @@ function Chat({ joined }: { joined: boolean }) {
   function send(e: FormEvent) {
     e.preventDefault()
     if (!draft.trim()) return
-    setMessages((ms) => [...ms, { id: `m${ms.length + 1}`, person: people.you, at: new Date().toISOString(), body: draft.trim(), replyTo: replyTo?.id }])
+    const body = draft.trim()
+    const tempId = `pending-${Date.now()}`
+    const you = live && session ? { name: session.name, handle: session.username ?? '', hue: 230 } : people.you
+    setMessages((ms) => [...ms, { id: tempId, person: you, at: new Date().toISOString(), body, replyTo: replyTo?.id }])
     setDraft('')
     setReplyTo(null)
+    if (!live) return
+    api<ChatMessage>(`/challenges/${encodeURIComponent(id)}/messages`, { method: 'POST', body: { body, replyTo: replyTo?.id } })
+      .then((saved) => setMessages((ms) => ms.map((m) => (m.id === tempId ? saved : m))))
+      .catch((err) => {
+        setMessages((ms) => ms.filter((m) => m.id !== tempId))
+        setDraft(body)
+        toast({ tone: 'error', title: 'Message not sent', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+      })
   }
+
+  if (joined && live && !src.data) return src.error ? <RetryPanel onRetry={src.refresh} /> : <PanelSkeleton rows={4} />
 
   return (
     <div ref={list}>
@@ -357,7 +430,7 @@ function Chat({ joined }: { joined: boolean }) {
               <Avatar person={m.person} size={36} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline gap-2">
-                  <span className="font-semibold">{m.person.handle === 'ladipo' ? 'You' : m.person.name}</span>
+                  <span className="font-semibold">{m.person.handle === me ? 'You' : m.person.name}</span>
                   <span className="text-xs text-slate">{new Date(m.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span>
                 </div>
                 {parent && (
@@ -446,10 +519,13 @@ function Chat({ joined }: { joined: boolean }) {
 
 /* -------------------------------------------------------------- Progress */
 
-function Progress() {
+function Progress({ id }: { id: string }) {
+  const src = useApiData<FeedItem[]>(`/challenges/${encodeURIComponent(id)}/feed`, () => feed)
+  if (!src.data) return src.error ? <RetryPanel onRetry={src.refresh} /> : <PanelSkeleton rows={4} />
+  if (!src.data.length) return <p className="rounded-2xl bg-ground p-6 text-center text-slate">Progress from everyone in the challenge shows up here.</p>
   return (
     <ul className="space-y-3">
-      {feed.map((f) => (
+      {src.data.map((f) => (
         <li key={f.id} className="flex items-center gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line/70">
           <span className={cx('size-2.5 rounded-full', f.kind === 'milestone' ? 'bg-gold' : f.kind === 'rank' ? 'bg-calm' : 'bg-cobalt')} />
           <span className="flex-1 text-[15px]">
@@ -523,8 +599,9 @@ function JoinCard({ c, onJoin }: { c: Challenge; onJoin: () => void }) {
   )
 }
 
-function InCard({ c }: { c: Challenge }) {
-  const p = getParticipation(c.id)
+function InCard({ c, live }: { c: Challenge; live: boolean }) {
+  const src = useApiData<Participation | null>(live ? `/challenges/${encodeURIComponent(c.id)}/progress` : null, () => getParticipation(c.id) ?? null)
+  const p = src.data
   const [remind, setRemind] = useState(false)
   const [proof, setProof] = useState<'photo' | 'health' | null>(null)
   const toast = useToast()
@@ -590,7 +667,7 @@ function InCard({ c }: { c: Challenge }) {
 
 type JoinStep = 'rules' | 'accounts' | 'stake' | 'done'
 
-function JoinSheet({ c, onClose }: { c: Challenge; onClose: () => void }) {
+function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessCode?: string | null; onJoined?: () => void; onClose: () => void }) {
   const ledger = useLedger()
   const toast = useToast()
   const { session, live } = useAuth()
@@ -624,6 +701,53 @@ function JoinSheet({ c, onClose }: { c: Challenge; onClose: () => void }) {
     { scope: body, dependencies: [step] },
   )
 
+  const q = accessCode ? `?code=${encodeURIComponent(accessCode)}` : ''
+  const path = `/challenges/${encodeURIComponent(c.id)}`
+
+  /**
+   * The real join: accept the exact rules document (by its hash), then, for a stake, the person's
+   * wallet signs the escrow deposit and we confirm it. Backing out of the signature undoes the join.
+   */
+  async function joinLive(sign?: SignBytes) {
+    try {
+      const rules = await api<{ hash: string }>(`${path}/rules${q}`)
+      const r = await api<{ status: 'active' | 'needs_signature'; transaction?: string }>(`${path}/join`, {
+        method: 'POST',
+        body: { acceptedRulesHash: rules.hash, ...(c.stakeMode !== 'none' ? { stake: amount } : {}), ...(accessCode ? { code: accessCode } : {}) },
+      })
+      if (r.status === 'needs_signature') {
+        if (!sign || !r.transaction) throw new ApiError('Connect your wallet to join this challenge.', 'needs_wallet', 0)
+        try {
+          const signature = await signAndSubmit(r.transaction, sign)
+          await api(`${path}/join/confirm`, { method: 'POST', body: { signature } })
+        } catch (e) {
+          void api(`${path}/join`, { method: 'DELETE' }).catch(() => {})
+          throw e
+        }
+      }
+      ledger.refresh()
+      onJoined?.()
+      toast({ title: `You’re in ${c.title}`, body: c.stakeMode === 'none' ? 'No stake needed. Good luck.' : `${usd(amount)} is in escrow, plus a ${usd(fee, { cents: true })} joining fee.` })
+      setStep('done')
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : ''
+      const declined = /reject|declin|cancel/i.test(String(err))
+      if (code === 'insufficient_balance') setTopUp(true)
+      toast({
+        tone: 'error',
+        title: declined ? 'Join cancelled' : 'Couldn’t join',
+        body: err instanceof ApiError ? err.message : declined ? 'You declined it in your wallet, so nothing was taken.' : 'Nothing was taken. Please try again.',
+        inbox: false,
+      })
+    }
+  }
+
+  async function joinFree() {
+    setPaying(true)
+    await joinLive()
+    setPaying(false)
+  }
+
   // Optimistic: you're in immediately; the escrow transaction confirms in the background.
   function pay() {
     setPaying(true)
@@ -640,14 +764,20 @@ function JoinSheet({ c, onClose }: { c: Challenge; onClose: () => void }) {
         Continue
       </Button>
     ) : step === 'accounts' ? (
-      <Button className="w-full" disabled={!allLinked} onClick={() => (c.stakeMode === 'none' ? pay() : setStep('stake'))}>
+      <Button className="w-full" disabled={!allLinked} busy={paying} onClick={() => (c.stakeMode === 'none' ? (live ? void joinFree() : pay()) : setStep('stake'))}>
         {c.stakeMode === 'none' ? 'Join challenge' : 'Continue'}
       </Button>
     ) : step === 'stake' ? (
       enough ? (
-        <Button className="w-full" onClick={pay}>
-          Pay {usd(total, { cents: true })} and join
-        </Button>
+        live ? (
+          <Suspense fallback={<Button className="w-full" busy>Pay {usd(total, { cents: true })} and join</Button>}>
+            <SignButton label={`Pay ${usd(total, { cents: true })} and join`} busyLabel="Waiting for your wallet" onSign={joinLive} />
+          </Suspense>
+        ) : (
+          <Button className="w-full" onClick={pay}>
+            Pay {usd(total, { cents: true })} and join
+          </Button>
+        )
       ) : (
         <Button className="w-full" onClick={() => setTopUp(true)}>
           Add {usd(total - ledger.available, { cents: true })} to continue

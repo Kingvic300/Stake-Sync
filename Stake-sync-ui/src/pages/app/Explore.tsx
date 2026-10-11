@@ -3,12 +3,15 @@ import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChallengeRow, ListHeader, SponsoredBlock } from '../../components/ChallengeItem'
 import { JoinCodeSheet } from '../../components/JoinCode'
 import { Sheet } from '../../components/Sheet'
+import { RetryPanel } from '../../components/RetryPanel'
+import { ChallengeRowsSkeleton } from '../../components/Skeleton'
 import { Button, ProviderMark } from '../../components/ui'
 import { categories, challenges } from '../../data/mock'
 import type { Category, Challenge, Difficulty, Privacy, Provider } from '../../data/types'
 import { cx } from '../../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
 import { inputBase } from '../../lib/styles'
+import { useApiData } from '../../lib/useApiData'
 import { Select } from '../../components/Select'
 
 interface Filters {
@@ -67,7 +70,9 @@ export function Explore() {
   const [sheet, setSheet] = useState<'filters' | 'code' | null>(null)
   const list = useRef<HTMLDivElement>(null)
 
-  const visible = challenges.filter((c) => c.status !== 'ended')
+  // Open and running challenges; filtering and sorting happen here so they respond instantly.
+  const source = useApiData('/challenges?limit=50', () => challenges, (r: { items: Challenge[] }) => r.items)
+  const visible = useMemo(() => (source.data ?? []).filter((c) => c.status !== 'ended'), [source.data])
   const filtering = q !== '' || cat !== null || activeCount(filters) > 0
   const results = useMemo(() => {
     const r = visible.filter((c) => matches(c, q, cat, filters))
@@ -138,7 +143,9 @@ export function Explore() {
         </div>
       </div>
 
-      {filtering ? (
+      {!source.data ? (
+        source.error ? <RetryPanel className="mt-8" onRetry={source.refresh} /> : <ChallengeRowsSkeleton className="mt-8" rows={6} />
+      ) : filtering ? (
         <section className="mt-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-[15px] text-slate" role="status">

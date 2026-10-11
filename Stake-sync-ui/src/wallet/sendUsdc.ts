@@ -18,6 +18,15 @@ export const adapterSigner =
  * platform pays the network fee), the person's wallet signs it, and the API checks the result
  * on-chain before recording it.
  */
+/**
+ * Signs a transaction the API prepared (base64, already signed by the platform as fee payer) with
+ * the person's wallet and sends it. Returns the signature for the API's confirm step.
+ */
+export async function signAndSubmit(transaction: string, sign: SignBytes, connection: Connection = new Connection(endpoint, 'confirmed')) {
+  const signed = await sign(fromBase64(transaction))
+  return connection.sendRawTransaction(signed)
+}
+
 export async function sendUsdc(to: string, amount: number, sign: SignBytes, connection: Connection = new Connection(endpoint, 'confirmed')) {
   const r = await api<{ sendId: string; transaction: string; to: string }>('/payments/send', { method: 'POST', body: { to, amount } })
   const signed = await sign(fromBase64(r.transaction))
