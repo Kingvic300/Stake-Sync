@@ -18,20 +18,34 @@ const scopes: Partial<Record<Provider, string[]>> = {
 }
 
 /** Sites without OAuth: ownership is proven by a one-time code placed on the public profile. */
-const codeSites: Partial<Record<Provider, { field: string; hint: string; where: string; open: (u: string) => string; openLabel: string }>> = {
+const codeSites: Partial<Record<Provider, { field: string; hint: string; where: string; open: (u: string) => string; openLabel: string; steps: string[] }>> = {
   LeetCode: {
     field: 'LeetCode username',
     hint: 'From your profile link: leetcode.com/u/username',
-    where: 'the “About me” (Summary) section of your LeetCode profile',
-    open: (u) => `https://leetcode.com/u/${encodeURIComponent(u)}/`,
-    openLabel: 'Open my LeetCode profile',
+    where: 'the Summary on your LeetCode profile',
+    open: () => 'https://leetcode.com/profile/',
+    openLabel: 'Open LeetCode’s Edit Profile page',
+    steps: [
+      'Copy the code above.',
+      'On LeetCode, open your profile and click the green “Edit Profile” button under your name (or use the link below).',
+      'In “Basic Info”, find “Summary” and click “Edit” next to it.',
+      'Paste the code anywhere in the Summary box and click “Save”.',
+      'Come back here and tap “I’ve added the code”. Once you’re connected you can delete it.',
+    ],
   },
   Codeforces: {
     field: 'Codeforces handle',
     hint: 'From your profile link: codeforces.com/profile/handle',
     where: 'your first name, last name or organisation on Codeforces (Settings → Social)',
     open: () => 'https://codeforces.com/settings/social',
-    openLabel: 'Open my Codeforces settings',
+    openLabel: 'Open Codeforces Settings → Social',
+    steps: [
+      'Copy the code above.',
+      'On Codeforces, open Settings and choose the “Social” tab (or use the link below).',
+      'Paste the code into the “Organization” field (or First name / Last name).',
+      'Click “Save changes” at the bottom.',
+      'Come back here and tap “I’ve added the code”. Once you’re connected you can delete it.',
+    ],
   },
 }
 
@@ -185,8 +199,13 @@ export function ConnectProviderSheet({ provider, onClose, onConnected }: { provi
                   <Copy size={15} /> Copy
                 </Button>
               </div>
-              <a href={site.open(username)} target="_blank" rel="noreferrer" className="mt-3 inline-block text-sm font-semibold text-cobalt hover:underline">
-                {site.openLabel}
+              <ol className="mt-4 list-decimal space-y-1.5 pl-5 text-[15px] text-slate marker:font-semibold marker:text-ink">
+                {site.steps.map((s) => (
+                  <li key={s}>{s}</li>
+                ))}
+              </ol>
+              <a href={site.open(username)} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-cobalt hover:underline">
+                {site.openLabel} ↗
               </a>
             </div>
           )}
