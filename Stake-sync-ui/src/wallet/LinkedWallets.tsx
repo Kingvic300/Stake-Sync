@@ -57,6 +57,7 @@ export function LinkedWallets({ onAdd }: { onAdd: () => void }) {
                 </span>
               )}
               <span className="text-sm text-slate">{created.has(a) ? 'Created by Stake-Sync' : 'Your own wallet'}</span>
+              {ledger.walletBalances[a] != null && <span className="text-sm font-semibold tabular">{ledger.walletBalances[a]!.toFixed(2)} USDC</span>}
               <span className="ml-auto flex gap-2">
                 {i !== 0 && (
                   <Button size="sm" variant="secondary" busy={busy === `main:${a}`} onClick={() => void act(a, 'main')}>

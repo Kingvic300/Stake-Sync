@@ -9,6 +9,8 @@ export interface Ledger {
   ready: boolean
   /** The last read failed (API or chain unreachable), so `available` may be out of date */
   failed: boolean
+  /** USDC in each linked wallet by address; null when that wallet couldn't be read */
+  walletBalances: Record<string, number | null>
   /** Re-reads the balances, e.g. after money arrives or leaves */
   refresh: () => void
   /** USDC in the main wallet: what stakes and transfers can use */

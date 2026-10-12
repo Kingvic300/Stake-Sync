@@ -12,6 +12,7 @@ interface WalletSummary {
   claimable: number
   forfeited: number
   lifetimeRewards: number
+  wallets: { address: string; usdc: number | null }[]
 }
 
 export function LedgerProvider({ children }: { children: ReactNode }) {
@@ -19,6 +20,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
   const [s, set] = useState({ available: 0, locked: 0, claimable: 0, forfeited: 0, lifetimeRewards: 0 })
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [walletBalances, setWalletBalances] = useState<Record<string, number | null>>({})
   const [tick, setTick] = useState(0)
   const refresh = useCallback(() => setTick((t) => t + 1), [])
 
@@ -30,6 +32,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       .then((w) => {
         if (!alive) return
         set((v) => ({ available: w.available ?? v.available, locked: w.locked, claimable: w.claimable, forfeited: w.forfeited, lifetimeRewards: w.lifetimeRewards }))
+        setWalletBalances(Object.fromEntries(w.wallets.map((x) => [x.address, x.usdc])))
         setFailed(w.available === null)
         setLoaded(true)
       })
@@ -47,11 +50,12 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       ...s,
       ready: loaded,
       failed,
+      walletBalances,
       refresh,
       add: (usdc: number) => set((v) => ({ ...v, available: round(v.available + usdc) })),
       fund: (usdc: number) => set((v) => ({ ...v, available: round(v.available - usdc) })),
     }),
-    [s, loaded, failed, refresh],
+    [s, loaded, failed, walletBalances, refresh],
   )
 
   return <LedgerContext.Provider value={value}>{children}</LedgerContext.Provider>

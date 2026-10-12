@@ -38,6 +38,10 @@ export function Wallet() {
   const [params, setParams] = useSearchParams()
   const returned = params.get('onramp')
   const { refresh, failed, ready } = ledger
+  // Money in linked wallets other than the main one can't be staked until it's made main.
+  const others = Object.entries(ledger.walletBalances).filter(([a, v]) => a !== session?.wallets?.[0] && (v ?? 0) > 0)
+  const elsewhere = others.reduce((sum, [, v]) => sum + (v ?? 0), 0)
+  const otherCount = others.length
   const announced = useRef(false)
 
   useEffect(() => {
@@ -90,6 +94,11 @@ export function Wallet() {
             <Bone dark className="mt-2 h-14 w-56" />
           )}
           <div className="text-sm text-white/50">USDC in your main wallet, ready to stake or withdraw. SOL isn’t counted.</div>
+          {elsewhere > 0 && (
+            <p className="mt-2 text-sm text-gold">
+              {usd(elsewhere, { cents: true })} is in your other {otherCount === 1 ? 'wallet' : 'wallets'}. Make {otherCount === 1 ? 'it' : 'one'} your main wallet below to use it.
+            </p>
+          )}
           <div className="mt-8 flex flex-wrap gap-2">
             <Button variant="gold" onClick={() => setSheet('add')}>
               <Plus size={18} /> Add money
