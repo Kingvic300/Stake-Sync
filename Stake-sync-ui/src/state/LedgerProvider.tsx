@@ -6,7 +6,8 @@ import { LedgerContext } from './ledger-context'
 const round = (n: number) => Math.round(n * 100) / 100
 
 interface WalletSummary {
-  available: number
+  /** null when the API couldn't read the main wallet from the chain */
+  available: number | null
   locked: number
   claimable: number
   forfeited: number
@@ -17,6 +18,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
   const { live } = useAuth()
   const [s, set] = useState({ available: 0, locked: 0, claimable: 0, forfeited: 0, lifetimeRewards: 0 })
   const [loaded, setLoaded] = useState(false)
+  const [failed, setFailed] = useState(false)
   const [tick, setTick] = useState(0)
   const refresh = useCallback(() => setTick((t) => t + 1), [])
 
@@ -27,11 +29,13 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     api<WalletSummary>('/payments/wallet')
       .then((w) => {
         if (!alive) return
-        set({ available: w.available, locked: w.locked, claimable: w.claimable, forfeited: w.forfeited, lifetimeRewards: w.lifetimeRewards })
+        set((v) => ({ available: w.available ?? v.available, locked: w.locked, claimable: w.claimable, forfeited: w.forfeited, lifetimeRewards: w.lifetimeRewards }))
+        setFailed(w.available === null)
         setLoaded(true)
       })
       .catch(() => {
         // Keep the last numbers; the wallet screen offers a retry.
+        if (alive) setFailed(true)
       })
     return () => {
       alive = false
@@ -42,11 +46,12 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     () => ({
       ...s,
       ready: loaded,
+      failed,
       refresh,
       add: (usdc: number) => set((v) => ({ ...v, available: round(v.available + usdc) })),
       fund: (usdc: number) => set((v) => ({ ...v, available: round(v.available - usdc) })),
     }),
-    [s, loaded, refresh],
+    [s, loaded, failed, refresh],
   )
 
   return <LedgerContext.Provider value={value}>{children}</LedgerContext.Provider>

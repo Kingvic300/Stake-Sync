@@ -1,7 +1,7 @@
 import type { WalletError } from '@solana/wallet-adapter-base'
 import { ConnectionProvider, WalletProvider } from '@solana/wallet-adapter-react'
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
-import { endpoint } from './config'
+import { connectionConfig, endpoint } from './config'
 import { WalletUiContext } from './context'
 import { WalletModal } from './WalletModal'
 
@@ -35,7 +35,7 @@ export function SolanaProvider({ children }: { children: ReactNode }) {
   )
 
   return (
-    <ConnectionProvider endpoint={endpoint}>
+    <ConnectionProvider endpoint={endpoint} config={connectionConfig}>
       <WalletProvider wallets={[]} autoConnect onError={onError}>
         <WalletUiContext.Provider value={ui}>
           {children}

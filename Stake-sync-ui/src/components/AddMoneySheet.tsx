@@ -44,7 +44,8 @@ export function AddMoneySheet({ onClose, onAdded, need }: { onClose: () => void;
           compact
           onDone={(usdc) => {
             if (path === 'local') ledger.add(usdc)
-            toast({ title: 'Money added', body: path === 'local' ? `${usdc.toFixed(2)} USDC is in your balance.` : 'Your wallet is connected and ready.' })
+            else ledger.refresh() // USDC sent to the wallet from elsewhere shows up here
+            toast(path === 'local' ? { title: 'Money added', body: `${usdc.toFixed(2)} USDC is in your balance.` } : { title: 'Wallet ready', body: `It holds ${usdc.toFixed(2)} USDC.` })
             onAdded?.(usdc)
             onClose()
           }}

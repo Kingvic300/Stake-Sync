@@ -7,8 +7,11 @@ import { createContext, useContext } from 'react'
 export interface Ledger {
   /** False until the first read lands, so screens show a skeleton instead of a wrong number */
   ready: boolean
+  /** The last read failed (API or chain unreachable), so `available` may be out of date */
+  failed: boolean
   /** Re-reads the balances, e.g. after money arrives or leaves */
   refresh: () => void
+  /** USDC in the main wallet: what stakes and transfers can use */
   available: number
   locked: number
   claimable: number

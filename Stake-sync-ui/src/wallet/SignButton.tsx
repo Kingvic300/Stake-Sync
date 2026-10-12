@@ -89,8 +89,11 @@ function AdapterSign({ label, busyLabel, disabled, className, onSign, primary }:
 function EmbeddedSign({ label, busyLabel, disabled, className, onSign, primary }: SignButtonProps & { primary?: string }) {
   const { signTransaction } = useSignTransaction()
   const { busy, run } = useRun(onSign)
-  const found = useEmbeddedWallet().wallet
+  const { ready, wallet: found } = useEmbeddedWallet()
   const wallet = found && (!primary || found.address === primary) ? found : null
+  if (ready && !wallet) {
+    return <p className="rounded-2xl bg-gold-soft p-3 text-center text-sm text-gold-ink">Your wallet isn’t available right now. Refresh the page and try again.</p>
+  }
   return (
     <Button
       className={cx('w-full', className)}

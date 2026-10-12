@@ -39,11 +39,12 @@ function WalletBody({ onDone, onSuccess, compact }: { onDone?: (usdc: number) =>
     if (error) toast({ tone: 'error', title: 'Couldn’t load your balance', body: error, action: { label: 'Try again', onClick: refresh }, inbox: false })
   }, [error, refresh, toast])
 
-  // A connected wallet counts as set up for flows that track completion.
-  const connected = !!publicKey
+  // A connected wallet counts as set up once it's linked to the account (stakes and payouts need that).
+  const { session, live } = useAuth()
+  const ready = !!publicKey && (!live || !!session?.wallets?.includes(publicKey.toBase58()))
   useEffect(() => {
-    if (connected) onSuccess?.(usdc ?? 0)
-  }, [connected, usdc, onSuccess])
+    if (ready) onSuccess?.(usdc ?? 0)
+  }, [ready, usdc, onSuccess])
 
   if (!publicKey) {
     return (
@@ -128,7 +129,7 @@ function WalletBody({ onDone, onSuccess, compact }: { onDone?: (usdc: number) =>
       )}
 
       {onDone && (
-        <Button className="mt-5 w-full" onClick={() => onDone(usdc ?? 0)}>
+        <Button className="mt-5 w-full" disabled={!ready} onClick={() => onDone(usdc ?? 0)}>
           Continue
         </Button>
       )}

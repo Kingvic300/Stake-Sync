@@ -1,6 +1,6 @@
-import { Connection, Transaction } from '@solana/web3.js'
+import { Transaction, type Connection } from '@solana/web3.js'
 import { api, ApiError } from '../lib/api'
-import { cluster, endpoint } from './config'
+import { cluster, newConnection } from './config'
 
 const fromBase64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
 
@@ -43,12 +43,12 @@ export function adapterSigner(signTransaction: (tx: Transaction) => Promise<Tran
  * Signs a transaction the API prepared (base64, already signed by the platform as fee payer) with
  * the person's wallet and sends it. Returns the signature for the API's confirm step.
  */
-export async function signAndSubmit(transaction: string, sign: SignBytes, connection: Connection = new Connection(endpoint, 'confirmed')) {
+export async function signAndSubmit(transaction: string, sign: SignBytes, connection: Connection = newConnection()) {
   const signed = await sign(fromBase64(transaction))
   return connection.sendRawTransaction(signed)
 }
 
-export async function sendUsdc(to: string, amount: number, sign: SignBytes, connection: Connection = new Connection(endpoint, 'confirmed')) {
+export async function sendUsdc(to: string, amount: number, sign: SignBytes, connection: Connection = newConnection()) {
   const r = await api<{ sendId: string; transaction: string; to: string }>('/payments/send', { method: 'POST', body: { to, amount } })
   const signed = await sign(fromBase64(r.transaction))
   const signature = await connection.sendRawTransaction(signed)

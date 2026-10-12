@@ -37,8 +37,12 @@ export function Wallet() {
   const root = useRef<HTMLDivElement>(null)
   const [params, setParams] = useSearchParams()
   const returned = params.get('onramp')
-  const { refresh } = ledger
+  const { refresh, failed, ready } = ledger
   const announced = useRef(false)
+
+  useEffect(() => {
+    if (failed) toast({ tone: 'error', title: 'Couldn’t read your wallet', body: ready ? 'Your balance may be out of date.' : 'Your balance will show once we can reach the network.', action: { label: 'Try again', onClick: refresh }, inbox: false })
+  }, [failed, ready, refresh, toast])
 
   // Back from the payment partner. The money moves on their side; the balance follows when it lands.
   useEffect(() => {
@@ -47,7 +51,7 @@ export function Wallet() {
     announced.current = true
     toast(
       returned === 'buy'
-        ? { title: 'Payment received', body: 'Your USDC usually arrives in your wallet within a few minutes. Your balance updates when it does.' }
+        ? { title: 'Payment submitted', body: 'Once the payment partner confirms it, your USDC usually arrives within a few minutes. Your balance updates when it does.' }
         : { title: 'Cash-out started', body: 'Our payment partner pays your bank once your USDC reaches it, usually within a few hours.' },
     )
     setParams({}, { replace: true })
@@ -59,7 +63,8 @@ export function Wallet() {
   const { mine } = useMine()
   const stakes = (mine?.active ?? []).map(({ c, p }) => ({ c, p }))
   const history = useApiData<HistoryRow[]>('/payments/history')
-  const claims = useApiData<Claim[], { claims: Claim[] }>('/payments/wallet', (r) => r.claims).data ?? []
+  const claimsData = useApiData<Claim[], { claims: Claim[] }>('/payments/wallet', (r) => r.claims)
+  const claims = claimsData.data ?? []
 
   function claim() {
     // Each payout is a transaction the person's wallet signs; they're listed under Ready to claim.
@@ -79,10 +84,12 @@ export function Wallet() {
             <div className="mt-1 font-display text-5xl font-bold tabular sm:text-6xl" data-available>
               {usdShort(ledger.available)}
             </div>
+          ) : ledger.failed ? (
+            <div className="mt-1 font-display text-5xl font-bold text-white/40 sm:text-6xl">—</div>
           ) : (
             <Bone dark className="mt-2 h-14 w-56" />
           )}
-          <div className="text-sm text-white/50">USDC, ready to stake or withdraw</div>
+          <div className="text-sm text-white/50">USDC in your main wallet, ready to stake or withdraw. SOL for network fees isn’t counted.</div>
           <div className="mt-8 flex flex-wrap gap-2">
             <Button variant="gold" onClick={() => setSheet('add')}>
               <Plus size={18} /> Add money
@@ -173,6 +180,7 @@ export function Wallet() {
                 onClaimed={() => {
                   ledger.refresh()
                   history.refresh()
+                  claimsData.refresh()
                 }}
               />
             ))}
@@ -311,9 +319,13 @@ function ClaimRow({ claim, onClaimed }: { claim: Claim; onClaimed: () => void })
     try {
       const r = await api<{ transaction: string }>(path, { method: 'POST' })
       const signature = await signAndSubmit(r.transaction, sign)
-      await api(`${path}/confirm`, { method: 'POST', body: { signature } })
+      const c = await api<{ status: 'claimed' | 'pending' }>(`${path}/confirm`, { method: 'POST', body: { signature } })
       setDone(true)
-      toast({ title: claim.kind === 'refund' ? 'Refund received' : 'Money claimed', body: `${usd(claim.amount, { cents: true })} from ${claim.title} is in your wallet.` })
+      toast(
+        c.status === 'pending'
+          ? { tone: 'info', title: 'Claim sent', body: `The network is still confirming ${usd(claim.amount, { cents: true })} from ${claim.title}. It shows in your wallet once it lands.` }
+          : { title: claim.kind === 'refund' ? 'Refund received' : 'Money claimed', body: `${usd(claim.amount, { cents: true })} from ${claim.title} is in your wallet.` },
+      )
       onClaimed()
     } catch (err) {
       const declined = /reject|declin|cancel/i.test(String(err))
@@ -385,7 +397,7 @@ function WithdrawSheet({ onClose }: { onClose: () => void }) {
   const toast = useToast()
   const { session } = useAuth()
   const [amount, setAmount] = useState(String(Math.floor(ledger.available)))
-  const [to, setTo] = useState<'bank' | 'wallet'>('bank')
+  const [to, setTo] = useState<'bank' | 'wallet'>(onrampEnabled ? 'bank' : 'wallet')
   const [opening, setOpening] = useState(false)
   const [sentTo, setSentTo] = useState<string | null>(null)
   const value = Number(amount) || 0
