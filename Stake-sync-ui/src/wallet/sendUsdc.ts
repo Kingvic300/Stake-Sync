@@ -1,4 +1,4 @@
-import { Transaction, type Connection } from '@solana/web3.js'
+import { Transaction, VersionedTransaction, type Connection } from '@solana/web3.js'
 import { api, ApiError } from '../lib/api'
 import { cluster, newConnection } from './config'
 
@@ -17,7 +17,7 @@ type StandardWallet = { name?: string; accounts: { address: string; chains?: rea
  * told which network the transaction is for; the adapter's own signTransaction doesn't pass it, so
  * wallets like MetaMask would simulate a devnet transaction on mainnet and reject it.
  */
-export function adapterSigner(signTransaction: (tx: Transaction) => Promise<Transaction>, adapter?: unknown, address?: string): SignBytes {
+export function adapterSigner(signTransaction: <T extends Transaction | VersionedTransaction>(tx: T) => Promise<T>, adapter?: unknown, address?: string): SignBytes {
   const std = (adapter as { wallet?: StandardWallet } | undefined)?.wallet
   const feature = std?.features['solana:signTransaction'] as StandardSign | undefined
   const account = std?.accounts.find((a) => a.address === address)
@@ -31,7 +31,12 @@ export function adapterSigner(signTransaction: (tx: Transaction) => Promise<Tran
       return (await feature.signTransaction({ account, chain, transaction: bytes }))[0].signedTransaction
     }
   }
-  return async (bytes) => (await signTransaction(Transaction.from(bytes))).serialize()
+  // Our API builds legacy transactions; swaps (Jupiter) are versioned.
+  return async (bytes) => {
+    const tx = VersionedTransaction.deserialize(bytes)
+    if (tx.version === 'legacy') return (await signTransaction(Transaction.from(bytes))).serialize()
+    return (await signTransaction(tx)).serialize()
+  }
 }
 
 /**

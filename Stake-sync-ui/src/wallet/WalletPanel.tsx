@@ -2,13 +2,17 @@ import { useWallet } from '@solana/wallet-adapter-react'
 import { useEffect, useState } from 'react'
 import { CopyAddress } from '../components/CopyAddress'
 import { useAuth } from '../auth/context'
-import { Button } from '../components/ui'
+import { Button, Field } from '../components/ui'
 import { ApiError } from '../lib/api'
+import { cx } from '../lib/format'
+import { inputClass } from '../lib/styles'
 import { linkWallet } from '../lib/payments'
 import { makeMainWallet } from './walletApi'
 import { useLedger } from '../state/ledger-context'
 import { useToast } from '../toast/context'
-import { cluster, shortAddress } from './config'
+import { cluster, newConnection, shortAddress } from './config'
+import { buildSwap, quoteSolToUsdc, SOL_RESERVE, type SwapQuote } from './jupiter'
+import { adapterSigner, signAndSubmit } from './sendUsdc'
 import { useWalletUi } from './context'
 import { SolanaProvider } from './SolanaProvider'
 import { useBalances } from './useBalances'
@@ -106,6 +110,7 @@ function WalletBody({ onDone, onSuccess, compact }: { onDone?: (usdc: number) =>
           <dd className="mt-1 text-xs text-slate">Stake-Sync pays network fees, so you don’t need SOL.</dd>
         </div>
       </dl>
+      {!loading && sol !== null && <SwapSol sol={sol} onSwapped={refresh} />}
 
       {!loading && empty && (
         <p className="mt-4 rounded-2xl bg-gold-soft p-4 text-[15px] text-gold-ink">
@@ -222,6 +227,114 @@ function LinkWallet({ address }: { address: string }) {
       </p>
       <Button className="mt-3 w-full" onClick={() => void link()} busy={busy}>
         {busy ? 'Waiting for your wallet' : 'Confirm it’s mine'}
+      </Button>
+    </div>
+  )
+}
+
+/**
+ * Turns spare SOL into USDC through Jupiter, a Solana exchange. The person's own wallet signs the
+ * swap and pays its small fee in SOL; Stake-Sync never holds the money. Jupiter only trades on
+ * mainnet, so devnet points to Circle's faucet for test USDC instead.
+ */
+function SwapSol({ sol, onSwapped }: { sol: number; onSwapped: () => void }) {
+  const { publicKey, signTransaction, wallet } = useWallet()
+  const ledger = useLedger()
+  const toast = useToast()
+  const max = Math.max(0, Math.floor((sol - SOL_RESERVE) * 10_000) / 10_000)
+  const [open, setOpen] = useState(false)
+  const [amount, setAmount] = useState(String(max))
+  const [quote, setQuote] = useState<{ for: number; q: SwapQuote } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const value = Number(amount) || 0
+  const amountOk = value > 0 && value <= max
+
+  // A fresh price shortly after the amount stops changing.
+  useEffect(() => {
+    if (!open || !amountOk) return
+    let alive = true
+    const t = window.setTimeout(() => {
+      quoteSolToUsdc(value)
+        .then((q) => alive && setQuote({ for: value, q }))
+        .catch(() => alive && toast({ tone: 'error', title: 'Couldn’t get a price', body: 'Please try again in a moment.', inbox: false }))
+    }, 400)
+    return () => {
+      alive = false
+      window.clearTimeout(t)
+    }
+  }, [open, amountOk, value, toast])
+
+  if (max <= 0) return null
+  if (cluster !== 'mainnet-beta') {
+    return (
+      <p className="mt-4 rounded-2xl bg-ground p-4 text-[15px] text-slate">
+        Converting SOL to USDC works on mainnet. On devnet, get test USDC from{' '}
+        <a href="https://faucet.circle.com" target="_blank" rel="noreferrer" className="font-semibold text-cobalt underline">
+          Circle’s faucet
+        </a>
+        .
+      </p>
+    )
+  }
+  if (!open) {
+    return (
+      <Button variant="secondary" className="mt-4 w-full" onClick={() => setOpen(true)}>
+        Convert SOL to USDC
+      </Button>
+    )
+  }
+
+  const current = quote && quote.for === value ? quote.q : null
+  async function swap() {
+    if (!publicKey || !signTransaction || !current) return
+    setBusy(true)
+    try {
+      const sign = adapterSigner(signTransaction, wallet?.adapter, publicKey.toBase58())
+      const tx = await buildSwap(current, publicKey)
+      const signature = await signAndSubmit(tx, sign)
+      await newConnection().confirmTransaction(signature, 'confirmed')
+      toast({ title: 'Converted to USDC', body: `${money(value, 4)} SOL became about ${money(current.usdc)} USDC.` })
+      setOpen(false)
+      onSwapped()
+      ledger.refresh()
+    } catch (err) {
+      const declined = /reject|declin|cancel/i.test(String(err))
+      toast({
+        tone: 'error',
+        title: declined ? 'Conversion cancelled' : 'Couldn’t convert',
+        body: err instanceof ApiError ? err.message : declined ? 'You declined it in your wallet, so nothing changed.' : 'The price may have moved. Nothing was converted; please try again.',
+        inbox: false,
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="mt-4 space-y-3 rounded-2xl bg-ground p-4">
+      <Field label="SOL to convert" hint={`Up to ${money(max, 4)}. We leave ${SOL_RESERVE} SOL for fees.`}>
+        <input
+          inputMode="decimal"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))}
+          aria-invalid={!amountOk}
+          className={cx(inputClass, 'tabular', !amountOk && amount !== '' && 'ring-miss')}
+        />
+      </Field>
+      <p className="text-[15px] text-slate">
+        {!amountOk ? (
+          'Enter an amount to see the price.'
+        ) : current ? (
+          <>
+            You get about <span className="font-semibold text-ink">{money(current.usdc)} USDC</span>, at least {money(current.minUsdc)}.
+          </>
+        ) : (
+          <span className="inline-block h-5 w-48 animate-pulse rounded-md bg-tile align-middle" />
+        )}
+      </p>
+      <p className="text-sm text-slate">Jupiter, a Solana exchange, makes the swap. Your wallet signs it and pays a small network fee in SOL.</p>
+      <Button className="w-full" disabled={!amountOk || !current || !signTransaction} busy={busy} onClick={() => void swap()}>
+        {busy ? 'Waiting for your wallet' : current && amountOk ? `Convert to ${money(current.usdc)} USDC` : 'Convert'}
       </Button>
     </div>
   )
