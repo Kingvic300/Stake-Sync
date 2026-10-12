@@ -99,10 +99,11 @@ function WalletBody({ onDone, onSuccess, compact }: { onDone?: (usdc: number) =>
           </dd>
         </div>
         <div className="rounded-2xl bg-surface p-4 ring-1 ring-line">
-          <dt className="text-sm text-slate">SOL for network fees</dt>
+          <dt className="text-sm text-slate">SOL (optional)</dt>
           <dd className="mt-1 font-display text-2xl font-semibold tabular">
             {loading ? <span className="inline-block h-7 w-16 animate-pulse rounded-md bg-tile" /> : money(sol ?? 0, 4)}
           </dd>
+          <dd className="mt-1 text-xs text-slate">Stake-Sync pays network fees, so you don’t need SOL.</dd>
         </div>
       </dl>
 

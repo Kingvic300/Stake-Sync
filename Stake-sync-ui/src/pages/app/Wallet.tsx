@@ -89,7 +89,7 @@ export function Wallet() {
           ) : (
             <Bone dark className="mt-2 h-14 w-56" />
           )}
-          <div className="text-sm text-white/50">USDC in your main wallet, ready to stake or withdraw. SOL for network fees isn’t counted.</div>
+          <div className="text-sm text-white/50">USDC in your main wallet, ready to stake or withdraw. SOL isn’t counted.</div>
           <div className="mt-8 flex flex-wrap gap-2">
             <Button variant="gold" onClick={() => setSheet('add')}>
               <Plus size={18} /> Add money
