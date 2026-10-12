@@ -115,7 +115,11 @@ export function outcomes(m: MatrixInput & { freeStrikes: number; penalties: numb
         ? `Missing more than ${plural(misses, 'day')}. A day counts as missed when any required rule isn’t met.`
         : `Ending below ${plural(m.targetCount ?? 0, m.countUnit ?? 'unit')}.`,
     strikes: m.freeStrikes ? `${plural(m.freeStrikes, 'free strike')}: the first misses cost nothing.` : 'No free strikes.',
-    penalties: !m.staked ? 'No stake, so misses cost no money.' : m.penalties.length ? `After that, each miss costs ${m.penalties.join('%, then ')}% of your stake.` : 'Failing forfeits the stake.',
+    penalties: !m.staked
+      ? m.mode === 'days'
+        ? 'No stake, so misses cost no money, but the next miss after your free strikes takes you out of the challenge.'
+        : 'No stake, so misses cost no money.'
+      : m.penalties.length ? `After that, each miss costs ${m.penalties.join('%, then ')}% of your stake.` : 'Failing forfeits the stake.',
   }
 }
 

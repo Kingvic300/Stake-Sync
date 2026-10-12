@@ -145,6 +145,15 @@ function clearDraft() {
   }
 }
 
+/**
+ * Days a participant must complete. With no stake there's no penalty, so the server makes the
+ * next miss after the free strikes put you out: needed days rise to match the strikes.
+ */
+function neededDays(d: Draft) {
+  if (d.stakeMode !== 'none') return d.required
+  return d.duration - Math.min(presets[d.preset].free, d.duration - d.required)
+}
+
 /** The headline requirement, built from the matrix so it says exactly what's checked. */
 function requirementText(d: Draft) {
   const t = templates[d.provider]
@@ -155,7 +164,7 @@ function requirementText(d: Draft) {
     .slice(1)
     .filter((r) => r.key.startsWith('gh-'))
     .map((r) => r.rule.replace(/^Changes are in /, 'in ').replace(/^Changes touch /, 'touching ').replace(/^Commits go to /, 'to '))
-  return `${first}${scope.length ? `, ${scope.join(', ')}` : ''}, on at least ${d.required} of ${d.duration} days`
+  return `${first}${scope.length ? `, ${scope.join(', ')}` : ''}, on at least ${neededDays(d)} of ${d.duration} days`
 }
 
 function verificationLevel(d: Draft) {
@@ -761,7 +770,12 @@ function StrikesStep({ d, set }: { d: Draft; set: SetFn }) {
           )
         })}
       </div>
-      {d.stakeMode === 'none' && <p className="text-sm text-slate">With no stake, penalties don’t apply. Strikes still decide who completes.</p>}
+      {d.stakeMode === 'none' && (
+        <p className="text-sm text-slate">
+          With no stake, penalties don’t apply. Once the free strikes are used, the next miss takes a participant out of the challenge.
+          {d.mode === 'days' && ` They need ${neededDays(d)} of ${d.duration} days.`}
+        </p>
+      )}
       <div className="flex items-start justify-between gap-6 rounded-2xl bg-ground p-4">
         <div>
           <div className="flex items-center gap-2 font-semibold">
@@ -1166,7 +1180,7 @@ function draftMatrix(d: Draft): MatrixInput {
     providers: photoRules ? [d.provider, 'Photo'] : [d.provider],
     mode: d.mode,
     durationDays: d.duration,
-    requiredDays: d.required,
+    requiredDays: neededDays(d),
     targetCount: d.target,
     countUnit: templates[d.provider].unit,
     // The headline is built from these rows (requirementText), so it isn't an input here.
@@ -1207,7 +1221,7 @@ function rulesList(d: Draft): [string, string][] {
     ['Requirement', requirementText(d)],
     ['Starts', new Date(d.start).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })],
     ['Stake', d.stakeMode === 'none' ? 'No stake' : d.stakeMode === 'fixed' ? usd(d.stake) : `${usd(d.range[0])}–${usd(d.range[1])}`],
-    ['Strikes', `${p.name}: ${p.free} free, then ${p.penalties.join('%, ')}%`],
+    ['Strikes', d.stakeMode === 'none' ? `${p.name}: ${p.free} free, then the next miss is out` : `${p.name}: ${p.free} free, then ${p.penalties.join('%, ')}%`],
     ['Freeze', d.freeze ? `Up to ${d.freezeDays} days, once` : 'Not allowed'],
     ['Sponsor pool', d.pool ? `${usd(d.pool)}, ${d.split === 'equal' ? 'equal shares' : 'by progress'}` : 'None'],
     ['Verification', `${d.provider}, ${verificationLevel(d)} level`],
