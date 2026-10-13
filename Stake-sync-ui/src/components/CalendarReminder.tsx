@@ -31,6 +31,13 @@ function label(time: string) {
   return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase()
 }
 
+/** The date of the last reminder, YYYY-MM-DD. */
+function lastDay(first: string, count: number) {
+  const d = new Date(`${first}T00:00:00`)
+  d.setDate(d.getDate() + count - 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 function hoursBeforeClose(time: string) {
   const [h, m] = time.split(':').map(Number)
   const mins = 23 * 60 + 59 - (h * 60 + m)
@@ -94,8 +101,8 @@ export function CalendarReminderSheet({ challenges, onClose }: { challenges: Cha
       }
     >
       <p className="text-[15px] text-slate">
-        Get a calendar alert every day before the deadline, so you never lose a strike to forgetting. It works with your
-        phone’s calendar, Google, Outlook and Apple Calendar.
+        One repeating event: a calendar alert every day of the challenge, before that day’s deadline, ending on its last day.
+        It works with your phone’s calendar, Google, Outlook and Apple Calendar.
       </p>
 
       <fieldset className="mt-6">
@@ -127,10 +134,12 @@ export function CalendarReminderSheet({ challenges, onClose }: { challenges: Cha
 
       <ul className="mt-6 divide-y divide-line rounded-2xl bg-ground px-4">
         {plans.map((p) => (
-          <li key={p.challenge.id} className="flex items-center justify-between gap-4 py-3 text-[15px]">
-            <span className="min-w-0 truncate font-semibold">{p.challenge.title}</span>
-            <span className="shrink-0 text-sm text-slate">
-              {p.count} {p.count === 1 ? 'day' : 'days'} from {from(p.from)}
+          <li key={p.challenge.id} className="py-3 text-[15px]">
+            <span className="block truncate font-semibold">{p.challenge.title}</span>
+            <span className="block text-sm text-slate">
+              {p.count === 1
+                ? `One reminder, ${from(p.from)} at ${label(time)}`
+                : `Every day at ${label(time)}, ${from(p.from)} to ${from(lastDay(p.from, p.count))}: ${p.count} reminders, then it stops`}
             </span>
           </li>
         ))}
@@ -139,8 +148,8 @@ export function CalendarReminderSheet({ challenges, onClose }: { challenges: Cha
       {added && (
         <p role="status" className="mt-4 rounded-2xl bg-calm-soft p-4 text-[15px] text-calm">
           {added === 'file'
-            ? 'Open the downloaded file and tap Add. On iPhone it opens straight in Calendar.'
-            : 'Google Calendar opened in a new tab. Save the event there to finish.'}
+            ? 'Open the downloaded file and tap Add. It adds one event that repeats every day until the challenge ends. On iPhone it opens straight in Calendar.'
+            : 'Google Calendar opened in a new tab, already set to repeat daily until the challenge ends. Press Save there to finish.'}
         </p>
       )}
     </Sheet>

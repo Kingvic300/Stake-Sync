@@ -47,7 +47,7 @@ export function buildIcs(plans: ReminderPlan[], time: string, origin: string) {
     const url = `${origin}/c/${c.id}`
     return [
       'BEGIN:VEVENT',
-      `UID:${c.id}-${day}@stakesync.app`,
+      `UID:${c.id}-${day}@usestakesync.xyz`,
       `DTSTAMP:${stamp}`,
       `DTSTART:${day}T${startT}`,
       `DTEND:${day}T${endT}`,
