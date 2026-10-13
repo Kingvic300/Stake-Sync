@@ -294,10 +294,14 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
 
   // Why a step can't continue yet, in plain words (null = good to go). The button says so instead of going grey.
   const badRule = d.criteria.findIndex((r) => r.text.trim().length < 5)
+  // A saved draft can point at an organization that isn't verified yet.
+  const unverifiedHost = d.host !== 'me' ? hosts.find((h) => h.slug === d.host && h.verification !== 'verified') : undefined
   const short = (n: number, min: number) => Math.max(0, min - n)
   const why: Record<Step, string | null> = {
     Basics:
-      d.title.trim().length < 4
+      unverifiedHost
+        ? `${unverifiedHost.name} can host challenges once Stake-Sync verifies it (usually within two working days). Choose “Just me” for now.`
+        : d.title.trim().length < 4
         ? 'Give it a title of at least 4 characters.'
         : d.description.trim().length < 20
           ? `Add ${short(d.description.trim().length, 20)} more ${short(d.description.trim().length, 20) === 1 ? 'character' : 'characters'} to the description (20 minimum).`
@@ -313,7 +317,9 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
     Stake: d.stakeMode === 'range' && d.range[0] >= d.range[1] ? 'The highest stake has to be more than the lowest.' : null,
     Strikes: null,
     Rewards: d.pool > ledger.available ? `Your sponsor pool (${usd(d.pool)}) is more than your balance (${usd(ledger.available, { cents: true })}). Lower it or add money.` : null,
-    Review: d.pool > ledger.available ? `Your sponsor pool is more than your balance. Go back to Rewards to lower it.` : !agreed ? 'Tick the box to agree to the challenge rules and terms.' : null,
+    Review: unverifiedHost
+      ? `${unverifiedHost.name} isn’t verified yet. Go back to Basics and choose “Just me”.`
+      : d.pool > ledger.available ? `Your sponsor pool is more than your balance. Go back to Rewards to lower it.` : !agreed ? 'Tick the box to agree to the challenge rules and terms.' : null,
   }
   const valid = Object.fromEntries(steps.map((s) => [s, why[s] === null])) as Record<Step, boolean>
 
@@ -538,17 +544,26 @@ function Basics({ d, set, hosts, banner, onBanner }: { d: Draft; set: SetFn; hos
               <span className="text-sm text-slate">A personal challenge</span>
             </span>
           </Choice>
-          {hosts.map((h) => (
-            <Choice key={h.slug} on={d.host === h.slug} onClick={() => set('host', h.slug)} className="flex items-center gap-3">
-              <Avatar person={h.person} size={32} />
-              <span className="min-w-0">
-                <span className="block truncate font-semibold">{h.name}</span>
-                <span className="text-sm text-slate">
-                  {h.role}, {h.members.toLocaleString('en-US')} members
+          {hosts.map((h) => {
+            // Organizations can host once Stake-Sync has verified them; say so here, not at publish.
+            const pending = h.verification !== 'verified'
+            return (
+              <Choice
+                key={h.slug}
+                on={d.host === h.slug}
+                onClick={() => (pending ? undefined : set('host', h.slug))}
+                className={cx('flex items-center gap-3', pending && 'cursor-not-allowed opacity-60')}
+              >
+                <Avatar person={h.person} size={32} />
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold">{h.name}</span>
+                  <span className="text-sm text-slate">
+                    {pending ? 'Waiting for Stake-Sync to verify it' : `${h.role}, ${h.members.toLocaleString('en-US')} members`}
+                  </span>
                 </span>
-              </span>
-            </Choice>
-          ))}
+              </Choice>
+            )
+          })}
         </div>
       </fieldset>
       <Field label="Challenge name">
