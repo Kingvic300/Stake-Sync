@@ -12,6 +12,7 @@ import { AddMoneySheet } from '../../components/AddMoneySheet'
 import { ShareSheet } from '../../components/ShareSheet'
 import { Sheet } from '../../components/Sheet'
 import { Tabs } from '../../components/Tabs'
+import { HostReview } from '../../components/HostReview'
 import { useAuth } from '../../auth/context'
 import { ConnectProviderSheet } from '../../components/ConnectProvider'
 import { RetryPanel } from '../../components/RetryPanel'
@@ -31,7 +32,7 @@ import { signAndSubmit, type SignBytes } from '../../wallet/sendUsdc'
 
 const SignButton = lazy(() => import('../../wallet/SignButton'))
 
-type Tab = 'overview' | 'leaderboard' | 'chat' | 'progress'
+type Tab = 'overview' | 'leaderboard' | 'chat' | 'progress' | 'submissions'
 
 function endDate(c: Challenge) {
   const d = new Date(c.startsAt)
@@ -72,8 +73,11 @@ function NotAvailable() {
 }
 
 function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; accessCode: string | null; onChanged: () => void }) {
-  const [tab, setTab] = useState<Tab>('overview')
+  // Hosts can look through every participant's submissions and checks.
+  const reviewable = Boolean(c.canManage)
   const [params, setParams] = useSearchParams()
+  // Host notifications ("Check a photo…") link here with ?tab=submissions.
+  const [tab, setTab] = useState<Tab>(() => (params.get('tab') === 'submissions' && reviewable ? 'submissions' : 'overview'))
   // Invite links land here with ?join=1, which opens the join flow straight away.
   const [joining, setJoining] = useState(() => params.get('join') === '1' && !c.joined)
   const [sharing, setSharing] = useState(false)
@@ -146,6 +150,8 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
                 { id: 'leaderboard', label: 'Leaderboard' },
                 { id: 'chat', label: 'Chat', },
                 { id: 'progress', label: 'Progress' },
+                // Hosts review photos and flagged camera sets for their own challenge.
+                ...(reviewable ? [{ id: 'submissions' as const, label: 'Submissions' }] : []),
               ]}
               active={tab}
               onChange={setTab}
@@ -155,6 +161,7 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
               {tab === 'leaderboard' && <Leaderboard id={c.id} />}
               {tab === 'chat' && <ChallengeChat id={c.id} joined={joined} canModerate={c.canManage} />}
               {tab === 'progress' && <Progress id={c.id} />}
+              {tab === 'submissions' && reviewable && <HostReview challengeId={c.id} />}
             </div>
           </div>
         </div>
@@ -422,6 +429,8 @@ function InCard({ c }: { c: Challenge }) {
   const [proof, setProof] = useState<'photo' | 'health' | null>(null)
   const toast = useToast()
   const [submitted, setSubmitted] = useState(false)
+  // Proof can only be captured once day 1 has begun.
+  const started = Boolean(p && p.today >= 1 && p.nextDeadline)
   return (
     <div className="rounded-3xl bg-ink p-6 text-white">
       <div className="flex items-center gap-2 text-sm font-semibold text-calm">
@@ -448,22 +457,22 @@ function InCard({ c }: { c: Challenge }) {
       ) : (
         <p className="mt-2 text-white/70">Day 1 starts {shortDate(c.startsAt)}. We’ll remind you the day before.</p>
       )}
-      {c.providers.includes('Camera') && (
+      {started && c.providers.includes('Camera') && (
         <Button to={`/workout/${c.id}`} variant="gold" className="mt-6 w-full">
           Start today’s set
         </Button>
       )}
-      {c.providers.includes('Photo') && (
+      {started && c.providers.includes('Photo') && (
         <Button variant="gold" className="mt-6 w-full" disabled={submitted} onClick={() => setProof('photo')}>
           {submitted ? 'Today’s photo is being reviewed' : 'Submit today’s photo'}
         </Button>
       )}
-      {c.providers.includes('Health') && (
+      {started && c.providers.includes('Health') && (
         <Button variant="gold" className="mt-6 w-full" onClick={() => setProof('health')}>
           Sync steps from my phone
         </Button>
       )}
-      <Button to="/dashboard" variant="secondary" className={cx('w-full ring-0', ['Camera', 'Photo', 'Health'].some((x) => c.providers.includes(x as never)) ? 'mt-2' : 'mt-6')}>
+      <Button to="/dashboard" variant="secondary" className={cx('w-full ring-0', started && ['Camera', 'Photo', 'Health'].some((x) => c.providers.includes(x as never)) ? 'mt-2' : 'mt-6')}>
         Open my progress
       </Button>
       <Button variant="ghost" className="mt-2 w-full text-white hover:bg-white/10" onClick={() => setRemind(true)}>

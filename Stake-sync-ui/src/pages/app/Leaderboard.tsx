@@ -9,6 +9,7 @@ import { useAuth } from '../../auth/context'
 import { RetryPanel } from '../../components/RetryPanel'
 import { PanelSkeleton } from '../../components/Skeleton'
 import { useApiData } from '../../lib/useApiData'
+import { useMyOrgs } from '../../lib/useMyOrgs'
 import type { Category } from '../../data/types'
 import { cx, usd } from '../../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
@@ -256,6 +257,7 @@ function PersonRow({ r, rank }: { r: PersonRank; rank: number }) {
 }
 
 function Orgs({ rows }: { rows: OrgRank[] }) {
+  const joined = new Set(useMyOrgs().map((m) => m.slug))
   return (
     <div className="mt-6 overflow-x-auto rounded-3xl bg-surface ring-1 ring-line/70">
       <table className="w-full text-[15px]">
@@ -271,7 +273,7 @@ function Orgs({ rows }: { rows: OrgRank[] }) {
         </thead>
         <tbody data-rows className="divide-y divide-line">
           {rows.map((o, i) => {
-            const mine = o.slug === 'superteam-ng' || o.slug === 'unilag-cs'
+            const mine = joined.has(o.slug)
             return (
               <tr key={o.slug} className={cx(mine && 'bg-cobalt-soft/50')}>
                 <td className="px-5 py-3.5">
@@ -284,7 +286,9 @@ function Orgs({ rows }: { rows: OrgRank[] }) {
                   <span className="flex items-center gap-3">
                     <Avatar person={o.person} size={32} />
                     <span>
-                      <span className="block font-semibold">{o.name}</span>
+                      <Link to={`/orgs/${o.slug}`} className="block font-semibold hover:text-cobalt">
+                        {o.name}
+                      </Link>
                       {mine && <span className="block text-sm text-cobalt-deep">You’re a member</span>}
                     </span>
                   </span>

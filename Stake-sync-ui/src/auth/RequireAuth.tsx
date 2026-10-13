@@ -10,3 +10,9 @@ export function RequireAuth({ onboarding = false }: { onboarding?: boolean }) {
   if (onboarding && session.onboarded) return <Navigate to="/overview" replace />
   return <Outlet />
 }
+
+/** Opens your own profile's Settings tab, where verification accounts are connected. */
+export function MySettings() {
+  const { session } = useAuth()
+  return <Navigate to={session?.username ? `/u/${encodeURIComponent(session.username)}?tab=settings` : '/overview'} replace />
+}

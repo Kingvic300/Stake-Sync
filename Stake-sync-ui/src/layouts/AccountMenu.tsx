@@ -147,7 +147,7 @@ export function AccountMenu() {
             {orgs.map((o) => (
               <Item
                 key={o.slug}
-                to={canManage(o.role) ? `/org/${o.slug}` : `/join/${o.inviteCode}`}
+                to={canManage(o.role) ? `/org/${o.slug}` : `/orgs/${o.slug}`}
                 onClick={close}
                 icon={<Avatar person={o.person} size={22} />}
                 trail={<span className="text-xs text-slate">{o.role}</span>}

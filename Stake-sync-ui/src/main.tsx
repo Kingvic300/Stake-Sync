@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import { GuestOnly } from './auth/GuestOnly'
-import { RequireAuth } from './auth/RequireAuth'
+import { MySettings, RequireAuth } from './auth/RequireAuth'
 import {
   AppPageSkeleton,
   AuthSkeleton,
@@ -37,6 +37,7 @@ const router = createBrowserRouter([
       { path: 'verification', element: lazyPage(() => import('./pages/public/Verification'), 'Verification', <MarketingSkeleton />) },
       { path: 'organizations', element: lazyPage(() => import('./pages/public/Organizations'), 'Organizations', <MarketingSkeleton />) },
       { path: 'i/:code', element: lazyPage(() => import('./pages/public/Invite'), 'ChallengeInvite', <MarketingSkeleton />) },
+      { path: 'orgs/:slug', element: lazyPage(() => import('./pages/public/OrgProfile'), 'OrgProfile', <MarketingSkeleton />) },
       { path: 'join/:code', element: lazyPage(() => import('./pages/public/Invite'), 'OrgInvite', <MarketingSkeleton />) },
       { path: 'terms', element: lazyPage(() => import('./pages/public/Legal'), 'Terms', <MarketingSkeleton />) },
       { path: 'privacy', element: lazyPage(() => import('./pages/public/Legal'), 'Privacy', <MarketingSkeleton />) },
@@ -82,6 +83,8 @@ const router = createBrowserRouter([
           { path: 'u/:handle', element: lazyPage(() => import('./pages/app/Profile'), 'Profile', <ProfilePageSkeleton />) },
           { path: 'disputes', element: lazyPage(() => import('./pages/app/Disputes'), 'Disputes', <ListPageSkeleton />) },
           { path: 'home', element: <Navigate to="/overview" replace /> },
+          // Notifications (e.g. "Reconnect GitHub") link here: your own settings, where accounts are connected.
+          { path: 'profile', element: <MySettings /> },
         ],
       },
       {

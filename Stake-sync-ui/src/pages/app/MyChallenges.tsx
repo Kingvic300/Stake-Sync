@@ -1,9 +1,10 @@
-import { CalendarPlus, Check, ChevronDown, Hourglass, Plus, Share2, Snowflake, Trophy } from 'lucide-react'
+import { Camera, CalendarPlus, Check, ChevronDown, Hourglass, ImagePlus, Plus, Scale, Share2, Snowflake, Trophy } from 'lucide-react'
 import { ShareSheet } from '../../components/ShareSheet'
 import { lazy, Suspense, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { DayGrid, GridLegend, Strikes } from '../../components/DayGrid'
 import { CalendarReminderSheet } from '../../components/CalendarReminder'
+import { PhotoProofSheet } from '../../components/ProofSheets'
 import { Sheet } from '../../components/Sheet'
 import { Tabs } from '../../components/Tabs'
 import { Button, PageHeader, ProofChip, ProviderMark } from '../../components/ui'
@@ -111,6 +112,8 @@ function ChallengeProgress({ p, c, onChanged }: { p: Participation; c: Challenge
   const [history, setHistory] = useState(false)
   const [remind, setRemind] = useState(false)
   const [sharing, setSharing] = useState(false)
+  const [photo, setPhoto] = useState(false)
+  const [sent, setSent] = useState(false)
   const inviteCode = (c as { inviteCode?: string }).inviteCode
   const left = useCountdown(p.nextDeadline)
   const count = c.mode === 'count'
@@ -121,6 +124,12 @@ function ChallengeProgress({ p, c, onChanged }: { p: Participation; c: Challenge
   // Before day 1 there's no deadline or rank yet.
   const notStarted = p.today < 1 || !p.nextDeadline
   const pct = count ? (p.count ?? 0) / (c.targetCount ?? 1) : 0
+  // The latest day that went against you, so the dispute opens on it.
+  const lastMiss = [...p.days].reverse().find((d) => d.day <= p.today && (d.state === 'failed' || d.state === 'unavailable'))
+  // Fitness and photo challenges are proved here, not by a connected account.
+  const due = !notStarted && todayState !== 'verified'
+  const camera = due && c.providers.includes('Camera')
+  const photoDue = due && c.providers.includes('Photo') && todayState !== 'pending'
 
   return (
     <article className="overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70">
@@ -194,6 +203,21 @@ function ChallengeProgress({ p, c, onChanged }: { p: Participation; c: Challenge
             </div>
           </div>
 
+          {(camera || photoDue) && (
+            <div className="grid gap-2">
+              {camera && (
+                <Button to={`/workout/${c.id}`} variant="gold" className="w-full">
+                  <Camera size={18} /> Record today’s set
+                </Button>
+              )}
+              {photoDue && (
+                <Button variant={camera ? 'secondary' : 'gold'} className="w-full" disabled={sent} onClick={() => setPhoto(true)}>
+                  <ImagePlus size={18} /> {sent ? 'Photo sent for review' : 'Submit today’s photo'}
+                </Button>
+              )}
+            </div>
+          )}
+
           <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
             {!count && (
               <>
@@ -226,9 +250,11 @@ function ChallengeProgress({ p, c, onChanged }: { p: Participation; c: Challenge
             <Button size="sm" variant="ghost" onClick={() => setRemind(true)}>
               <CalendarPlus size={15} /> Reminder
             </Button>
-            <Button to="/disputes" size="sm" variant="ghost">
-              Dispute a result
-            </Button>
+            {lastMiss && (
+              <Button to={`/disputes?challenge=${encodeURIComponent(c.id)}&day=${lastMiss.day}`} size="sm" variant="ghost">
+                <Scale size={15} /> Dispute day {lastMiss.day}
+              </Button>
+            )}
           </div>
         </div>
       </div>
@@ -263,6 +289,17 @@ function ChallengeProgress({ p, c, onChanged }: { p: Participation; c: Challenge
         )}
       </div>
 
+      {photo && (
+        <PhotoProofSheet
+          c={c}
+          onClose={() => setPhoto(false)}
+          onSubmitted={() => {
+            setSent(true)
+            toast({ title: 'Photo sent for review', body: 'Today counts as checking until a reviewer approves it.' })
+            onChanged?.()
+          }}
+        />
+      )}
       {remind && <CalendarReminderSheet challenges={[c]} onClose={() => setRemind(false)} />}
       {sharing && (
         <ShareSheet

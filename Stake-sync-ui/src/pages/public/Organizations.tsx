@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { Building2, Check, GraduationCap, Megaphone, Users } from 'lucide-react'
 import { useRef } from 'react'
 import { CtaBand, Faq, PageIntro, SectionHead } from '../../components/marketing'
@@ -62,7 +63,9 @@ export function Organizations() {
                 <div className="flex items-center gap-3">
                   <Avatar person={o.person} size={44} />
                   <div className="min-w-0">
-                    <div className="truncate font-semibold">{o.name}</div>
+                    <Link to={`/orgs/${o.slug}`} className="block truncate font-semibold hover:text-cobalt">
+                      {o.name}
+                    </Link>
                     <div className="text-sm text-slate">
                       {o.challenges} {o.challenges === 1 ? 'challenge' : 'challenges'}
                     </div>

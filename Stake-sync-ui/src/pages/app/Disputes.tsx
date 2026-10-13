@@ -1,6 +1,6 @@
 import { Check, ChevronRight, CloudOff, FileText, Link2, Lock, Plus, Scale, X } from 'lucide-react'
 import { lazy, Suspense, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { ImageDrop, type EvidenceImage } from '../../components/ImageDrop'
 import { Sheet } from '../../components/Sheet'
 import { Button, Field, PageHeader, ProofChip, ProviderMark } from '../../components/ui'
@@ -52,7 +52,13 @@ export function Disputes() {
   const setCases = (fn: (cs: Case[]) => Case[]) => src.setData((prev) => fn(prev ?? []))
   const [chosen, setSelected] = useState<string | null>(null)
   const selected = chosen ?? cases[0]?.id ?? null
-  const [opening, setOpening] = useState(false)
+  // "Dispute a result" on a challenge links here with ?challenge=…&day=… to open the form prefilled.
+  const [params, setParams] = useSearchParams()
+  const [initial] = useState(() => {
+    const day = Number(params.get('day'))
+    return params.get('challenge') ? { challenge: params.get('challenge')!, day: day > 0 ? day : undefined } : null
+  })
+  const [opening, setOpening] = useState(Boolean(initial))
   const detail = useRef<HTMLDivElement>(null)
   const current = cases.find((c) => c.id === selected)
   const open = cases.filter((c) => c.status === 'Under review' || c.status === 'Needs evidence')
@@ -171,7 +177,11 @@ export function Disputes() {
 
       {opening && (
         <OpenSheet
-          onClose={() => setOpening(false)}
+          initial={initial}
+          onClose={() => {
+            setOpening(false)
+            if (params.has('challenge')) setParams({}, { replace: true })
+          }}
           onSubmit={(d) => {
             setCases((cs) => [d, ...cs.filter((c) => c.id !== d.id)])
             setSelected(d.id)
@@ -348,13 +358,13 @@ const reasons = [
 
 /** Builds a freshly opened dispute. Runs from the submit handler, never during render. */
 
-function OpenSheet({ onClose, onSubmit }: { onClose: () => void; onSubmit: (d: Case) => void }) {
+function OpenSheet({ initial, onClose, onSubmit }: { initial?: { challenge: string; day?: number } | null; onClose: () => void; onSubmit: (d: Case) => void }) {
   const [step, setStep] = useState<'result' | 'why' | 'done'>('result')
   const { mine } = useMine()
   const mineItems = mine?.active ?? []
-  const [picked, setChallengeId] = useState<string | null>(null)
+  const [picked, setChallengeId] = useState<string | null>(initial?.challenge ?? null)
   const challengeId = picked ?? mineItems[0]?.c.id ?? ''
-  const [event, setEvent] = useState<VerificationEvent | null>(null)
+  const [chosenEvent, setEvent] = useState<VerificationEvent | null>(null)
   const [reason, setReason] = useState<(typeof reasons)[number][0] | null>(null)
   const [details, setDetails] = useState('')
   const [links, setLinks] = useState<string[]>([''])
@@ -366,7 +376,16 @@ function OpenSheet({ onClose, onSubmit }: { onClose: () => void; onSubmit: (d: C
   const p = item?.p ?? { history: [], today: 0, stake: 0 }
   const onChain = Boolean((item?.c as { escrow?: unknown } | undefined)?.escrow)
   const [sending, setSending] = useState(false)
-  const contestable = p.history.filter((h) => h.state === 'failed' || h.state === 'unavailable' || h.state === 'pending')
+  // Every missed, stuck or unchecked day so far, not only the few in recent history.
+  const contestable: VerificationEvent[] = (item?.p.days ?? [])
+    .filter((d) => d.day <= p.today && (d.state === 'failed' || d.state === 'unavailable' || d.state === 'pending'))
+    .reverse()
+    .map((d) => {
+      const h = p.history.find((x) => x.day === d.day)
+      return h ?? { id: `day-${d.day}`, at: '', day: d.day, state: d.state, provider: item!.c.providers[0], detail: d.note ?? (d.state === 'failed' ? 'Marked as missed' : 'Not checked yet') }
+    })
+  // Opened from a specific day: start with that day picked.
+  const event = chosenEvent ?? (challengeId === initial?.challenge ? (contestable.find((h) => h.day === initial.day) ?? null) : null)
 
   useGSAP(
     () => {

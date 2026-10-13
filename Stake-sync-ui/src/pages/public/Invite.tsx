@@ -244,7 +244,7 @@ function OrgInviteCard({ o, code, onJoined }: { o: ApiOrg; code: string; onJoine
               <p className="flex items-center justify-center gap-2 rounded-2xl bg-calm-soft px-4 py-3 font-semibold text-calm">
                 <Check size={18} strokeWidth={3} /> {justJoined ? `Welcome to ${o.name}` : `You’re a ${role.toLowerCase()} of ${o.name}`}
               </p>
-              <Button to={canManage(role) ? `/org/${o.slug}` : '/explore'} size="lg" className="w-full">
+              <Button to={canManage(role) ? `/org/${o.slug}` : `/orgs/${o.slug}`} size="lg" className="w-full">
                 {canManage(role) ? 'Open organization dashboard' : 'See its challenges'}
               </Button>
             </div>
