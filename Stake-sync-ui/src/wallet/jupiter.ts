@@ -25,7 +25,7 @@ export async function quoteSolToUsdc(sol: number): Promise<SwapQuote> {
 }
 
 /** The swap as an unsigned transaction (base64) for the person's wallet to sign; they pay its fee in SOL. */
-export async function buildSwap(quote: SwapQuote, owner: PublicKey) {
+export async function buildSwap(quote: { raw: unknown }, owner: PublicKey) {
   const res = await fetch(`${BASE}/swap`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -33,4 +33,21 @@ export async function buildSwap(quote: SwapQuote, owner: PublicKey) {
   })
   if (!res.ok) throw new Error('swap_failed')
   return ((await res.json()) as { swapTransaction: string }).swapTransaction
+}
+
+export interface SolCostQuote {
+  /** SOL the swap is expected to take */
+  sol: number
+  /** The most it can take once slippage is allowed for */
+  maxSol: number
+  raw: unknown
+}
+
+/** How much SOL buys exactly `usdc` USDC ("exact output": the USDC is fixed, the SOL varies a little). */
+export async function quoteSolForUsdc(usdc: number): Promise<SolCostQuote> {
+  const micro = Math.ceil(usdc * 1e6)
+  const res = await fetch(`${BASE}/quote?inputMint=${WSOL}&outputMint=${usdcMint.toBase58()}&amount=${micro}&swapMode=ExactOut&slippageBps=50`)
+  if (!res.ok) throw new Error('quote_failed')
+  const q = (await res.json()) as { inAmount: string; otherAmountThreshold: string }
+  return { sol: Number(q.inAmount) / LAMPORTS_PER_SOL, maxSol: Number(q.otherAmountThreshold) / LAMPORTS_PER_SOL, raw: q }
 }

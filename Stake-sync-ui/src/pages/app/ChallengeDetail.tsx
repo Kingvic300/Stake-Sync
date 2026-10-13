@@ -12,6 +12,8 @@ import { AddMoneySheet } from '../../components/AddMoneySheet'
 import { ShareSheet } from '../../components/ShareSheet'
 import { Sheet } from '../../components/Sheet'
 import { Tabs } from '../../components/Tabs'
+import { network } from '../../lib/network'
+import { Bone } from '../../components/Skeleton'
 import { HostReview } from '../../components/HostReview'
 import { useAuth } from '../../auth/context'
 import { ConnectProviderSheet } from '../../components/ConnectProvider'
@@ -31,6 +33,7 @@ import { useToast } from '../../toast/context'
 import { signAndSubmit, type SignBytes } from '../../wallet/sendUsdc'
 
 const SignButton = lazy(() => import('../../wallet/SignButton'))
+const PayWithSol = lazy(() => import('../../wallet/PayWithSol'))
 
 type Tab = 'overview' | 'leaderboard' | 'chat' | 'progress' | 'submissions'
 
@@ -589,9 +592,24 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
           <SignButton label={`Pay ${usd(total, { cents: true })} and join`} busyLabel="Waiting for your wallet" onSign={joinLive} />
         </Suspense>
       ) : (
-        <Button className="w-full" onClick={() => setTopUp(true)}>
-          Add {usd(total - ledger.available, { cents: true })} to continue
-        </Button>
+        // Short on USDC: pay the difference from SOL if the wallet has enough (mainnet), else add money.
+        <Suspense fallback={<Bone className="h-12 w-full rounded-xl" />}>
+          <PayWithSol
+            shortfall={total - ledger.available}
+            label={`Pay with SOL and join`}
+            onPay={joinLive}
+            fallback={
+              <Button className="w-full" onClick={() => setTopUp(true)}>
+                Add {usd(total - ledger.available, { cents: true })} to continue
+              </Button>
+            }
+            alternative={
+              <Button variant="ghost" className="w-full" onClick={() => setTopUp(true)}>
+                Or add {usd(total - ledger.available, { cents: true })} in USDC
+              </Button>
+            }
+          />
+        </Suspense>
       )
     ) : (
       <Button className="w-full" to="/dashboard">
@@ -704,7 +722,11 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
                 <dd className={cx('tabular', !enough && 'text-miss')}>{usd(ledger.available - total, { cents: true })}</dd>
               </div>
             </dl>
-            {!enough && <p className="mt-3 text-sm text-miss">You need {usd(total - ledger.available, { cents: true })} more to join.</p>}
+            {!enough && (
+              <p className="mt-3 text-sm text-miss">
+                You need {usd(total - ledger.available, { cents: true })} more USDC to join.{network.cluster === 'mainnet-beta' ? ' If your wallet has SOL, we can convert it for you.' : ''}
+              </p>
+            )}
             <p className="mt-4 text-sm text-slate">
               Your stake comes back when you finish (less any penalties), plus your share of the rewards. You can see it under “In challenges” in your wallet the whole time.
             </p>
