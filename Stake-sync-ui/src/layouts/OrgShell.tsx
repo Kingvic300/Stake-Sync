@@ -1,4 +1,4 @@
-import { ArrowLeft, Flag, HandCoins, LayoutDashboard, Megaphone, Settings, Users } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Copy, Flag, HandCoins, LayoutDashboard, Megaphone, Settings, UserPlus, Users } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router'
 import { Logo } from '../components/Logo'
@@ -14,6 +14,7 @@ import type { Dashboard, OrgSheet, OrgWorkspace } from '../pages/org/context'
 import { ExportSheet, InviteSheet } from '../pages/org/OrgSheets'
 import { AccountMenu } from './AccountMenu'
 import { NotificationsMenu } from './NotificationsMenu'
+import { useToast } from '../toast/context'
 
 const nav = [
   { to: '', label: 'Overview', icon: LayoutDashboard },
@@ -104,36 +105,7 @@ export function OrgShell() {
       ) : (
         <div className="mx-auto w-full max-w-[120rem] flex-1 px-4 sm:px-6 lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10 lg:px-12 2xl:gap-14 2xl:px-16">
           <aside className="hidden lg:block">
-            <div className="sticky top-16 py-8">
-              <Identity org={org} managed={managed} />
-              <nav aria-label="Organization" className="mt-6 space-y-0.5">
-                {nav.map((n) => (
-                  <NavLink
-                    key={n.label}
-                    to={n.to ? `${base}/${n.to}` : base}
-                    end={!n.to}
-                    className={({ isActive }) =>
-                      cx(
-                        'flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-semibold transition-colors',
-                        isActive ? 'bg-ink/[0.06] text-ink' : 'text-slate hover:bg-ink/[0.03] hover:text-ink',
-                      )
-                    }
-                  >
-                    <n.icon size={18} /> {n.label}
-                  </NavLink>
-                ))}
-              </nav>
-              {org?.inviteCode && (
-                <button
-                  type="button"
-                  onClick={() => setSheet('invite')}
-                  className="mt-6 w-full rounded-2xl bg-surface p-4 text-left ring-1 ring-line/70 transition-shadow hover:ring-slate/40"
-                >
-                  <span className="block text-xs font-semibold text-slate">Invite code</span>
-                  <span className="mt-1 block font-display text-xl font-bold tracking-wider">{org.inviteCode}</span>
-                </button>
-              )}
-            </div>
+            <Sidebar org={org} managed={managed} base={base} challenges={d?.challenges.length} onInvite={() => setSheet('invite')} />
           </aside>
           <main id="main" className="min-w-0 py-6 pb-16 sm:py-8">
             {src.error ? (
@@ -154,6 +126,96 @@ export function OrgShell() {
   )
 }
 
+const groups: { label: string; items: (typeof nav)[number]['to'][] }[] = [
+  { label: 'Workspace', items: ['', 'challenges', 'members'] },
+  { label: 'Community', items: ['announcements', 'sponsorship'] },
+]
+
+/** Desktop sidebar: who you're working as, where you are, and the invite code ready to share. */
+function Sidebar({ org, managed, base, challenges, onInvite }: { org: ApiOrg | null; managed: ApiOrg[]; base: string; challenges?: number; onInvite: () => void }) {
+  const toast = useToast()
+  const counts: Record<string, number | undefined> = { challenges, members: org?.members }
+  const item = (to: string) => {
+    const n = nav.find((x) => x.to === to)!
+    const count = counts[to]
+    return (
+      <NavLink
+        key={n.label}
+        to={to ? `${base}/${to}` : base}
+        end={!to}
+        className={({ isActive }) =>
+          cx(
+            'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-semibold transition-colors',
+            isActive ? 'bg-ink text-white' : 'text-slate hover:bg-ground hover:text-ink',
+          )
+        }
+      >
+        {({ isActive }) => (
+          <>
+            <n.icon size={18} className={isActive ? 'text-white' : 'text-slate group-hover:text-ink'} />
+            <span className="flex-1">{n.label}</span>
+            {count !== undefined && count > 0 && (
+              <span className={cx('rounded-full px-2 py-0.5 text-xs font-semibold tabular', isActive ? 'bg-white/15 text-white' : 'bg-ground text-slate')}>
+                {count.toLocaleString('en-US')}
+              </span>
+            )}
+          </>
+        )}
+      </NavLink>
+    )
+  }
+
+  return (
+    <div className="sticky top-24 flex max-h-[calc(100dvh-7rem)] flex-col gap-4 overflow-y-auto py-8 [scrollbar-width:thin]">
+      <section className="rounded-3xl bg-surface p-4 ring-1 ring-line/70">
+        <Identity org={org} managed={managed} />
+        {org && (
+          <Link to={`/orgs/${org.slug}`} className="mt-4 flex items-center justify-between rounded-xl bg-ground px-3 py-2 text-sm font-semibold text-slate transition-colors hover:text-ink">
+            View public page <ArrowUpRight size={15} />
+          </Link>
+        )}
+      </section>
+
+      <nav aria-label="Organization" className="rounded-3xl bg-surface p-2 ring-1 ring-line/70">
+        {groups.map((g) => (
+          <div key={g.label} className="pb-1 not-first:mt-2 not-first:border-t not-first:border-line not-first:pt-2">
+            <p className="px-3 pt-1 pb-1.5 text-xs font-semibold tracking-wide text-slate/80 uppercase">{g.label}</p>
+            <div className="space-y-0.5">{g.items.map(item)}</div>
+          </div>
+        ))}
+        <div className="mt-2 border-t border-line pt-2">{item('settings')}</div>
+      </nav>
+
+      {org?.inviteCode && (
+        <section className="rounded-3xl bg-ink p-4 text-white">
+          <p className="text-xs font-semibold tracking-wide text-white/60 uppercase">Invite code</p>
+          <p className="mt-1.5 font-display text-2xl font-bold tracking-[0.12em]">{org.inviteCode}</p>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard?.writeText(`${window.location.origin}/join/${org.inviteCode}`)
+                toast({ title: 'Invite link copied', inbox: false })
+              }}
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-white/10 text-sm font-semibold transition-colors hover:bg-white/20"
+            >
+              <Copy size={14} /> Copy link
+            </button>
+            <button
+              type="button"
+              onClick={onInvite}
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-white text-sm font-semibold text-ink transition-colors hover:bg-white/90"
+            >
+              <UserPlus size={14} /> Invite
+            </button>
+          </div>
+        </section>
+      )}
+
+    </div>
+  )
+}
+
 /** Logo, name and your role. Switches between organizations you manage. */
 function Identity({ org, managed }: { org: ApiOrg | null; managed: ApiOrg[] }) {
   const navigate = useNavigate()
@@ -168,7 +230,7 @@ function Identity({ org, managed }: { org: ApiOrg | null; managed: ApiOrg[] }) {
   return (
     <span className="flex min-w-0 items-center gap-3">
       <span className="shrink-0">
-        <Avatar person={org.person} size={44} />
+        <Avatar person={org.person} size={48} />
       </span>
       <span className="min-w-0">
         {managed.length < 2 ? (
@@ -182,11 +244,12 @@ function Identity({ org, managed }: { org: ApiOrg | null; managed: ApiOrg[] }) {
             options={managed.map((m) => ({ value: m.slug, label: m.name, hint: `${m.members.toLocaleString('en-US')} members` }))}
           />
         )}
-        {org.role && (
-          <span className="mt-1 block">
-            <Tag tone="cobalt">{org.role}</Tag>
+        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate">
+          {org.role && <Tag tone="cobalt">{org.role}</Tag>}
+          <span>
+            {org.members.toLocaleString('en-US')} {org.members === 1 ? 'member' : 'members'}
           </span>
-        )}
+        </span>
       </span>
     </span>
   )

@@ -216,7 +216,7 @@ export function PageHeader({ title, intro, actions }: { title: string; intro?: R
         <h1 className="text-4xl font-bold sm:text-5xl">{title}</h1>
         {intro && <p className="mt-3 text-lg text-slate">{intro}</p>}
       </div>
-      {actions && <div className="flex shrink-0 gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap gap-2 sm:shrink-0">{actions}</div>}
     </header>
   )
 }

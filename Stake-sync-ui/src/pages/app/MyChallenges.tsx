@@ -1,4 +1,4 @@
-import { Camera, CalendarPlus, Check, ChevronDown, Hourglass, ImagePlus, Plus, Scale, Share2, Snowflake, Trophy } from 'lucide-react'
+import { Camera, CalendarPlus, ClipboardCheck, Check, ChevronDown, Hourglass, ImagePlus, Plus, Scale, Share2, Snowflake, Trophy } from 'lucide-react'
 import { ShareSheet } from '../../components/ShareSheet'
 import { lazy, Suspense, useRef, useState } from 'react'
 import { Link } from 'react-router'
@@ -7,8 +7,9 @@ import { CalendarReminderSheet } from '../../components/CalendarReminder'
 import { PhotoProofSheet } from '../../components/ProofSheets'
 import { Sheet } from '../../components/Sheet'
 import { Tabs } from '../../components/Tabs'
-import { Button, PageHeader, ProofChip, ProviderMark } from '../../components/ui'
+import { Button, PageHeader, ProofChip, ProviderMark, Tag } from '../../components/ui'
 import { useMine, type PastItem } from '../../data/useMine'
+import { useApiData } from '../../lib/useApiData'
 import { RetryPanel } from '../../components/RetryPanel'
 import { PanelSkeleton } from '../../components/Skeleton'
 import type { Challenge, Participation } from '../../data/types'
@@ -23,11 +24,13 @@ import { signAndSubmit, type SignBytes } from '../../wallet/sendUsdc'
 
 const SignButton = lazy(() => import('../../wallet/SignButton'))
 
-type Tab = 'active' | 'completed'
+type Tab = 'active' | 'hosting' | 'completed'
 
 export function MyChallenges() {
   const [tab, setTab] = useState<Tab>('active')
   const { mine, error, refresh } = useMine()
+  const hosted = useApiData<Hosted[]>('/me/hosting')
+  const hostedIds = new Set((hosted.data ?? []).map((h) => h.challenge.id))
   const active = mine?.active ?? []
   const finished = mine?.finished ?? []
   const root = useRef<HTMLDivElement>(null)
@@ -56,7 +59,7 @@ export function MyChallenges() {
     <div ref={root} className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
       <PageHeader
         title="My challenges"
-        intro="Your progress, strikes and stake for everything you’ve joined."
+        intro="Your progress in what you’ve joined, and the challenges you host."
         actions={
           <>
             <Button to="/explore" variant="secondary">
@@ -71,19 +74,26 @@ export function MyChallenges() {
       <Tabs
         label="Challenges"
         tabs={[
-          { id: 'active', label: 'Active', count: mine ? active.length : undefined },
+          { id: 'active', label: 'Joined', count: mine ? active.length : undefined },
+          { id: 'hosting', label: 'Hosting', count: hosted.data ? hosted.data.length : undefined },
           { id: 'completed', label: 'Finished', count: mine ? finished.length : undefined },
         ]}
         active={tab}
         onChange={setTab}
       />
-      {!mine ? (
+      {tab === 'hosting' ? (
+        !hosted.data ? (
+          hosted.error ? <RetryPanel className="mt-6" onRetry={hosted.refresh} /> : <PanelSkeleton className="mt-6" rows={4} />
+        ) : (
+          <Hosting list={hosted.data} />
+        )
+      ) : !mine ? (
         error ? <RetryPanel className="mt-6" onRetry={refresh} /> : <PanelSkeleton className="mt-6" rows={4} />
       ) : tab === 'active' ? (
         active.length ? (
           <div className="mt-6 space-y-5">
             {active.map(({ c, p }) => (
-              <ChallengeProgress key={c.id} p={p} c={c} onChanged={refresh} />
+              <ChallengeProgress key={c.id} p={p} c={c} hosting={hostedIds.has(c.id)} onChanged={refresh} />
             ))}
           </div>
         ) : (
@@ -105,7 +115,7 @@ export function MyChallenges() {
   )
 }
 
-function ChallengeProgress({ p, c, onChanged }: { p: Participation; c: Challenge; onChanged?: () => void }) {
+function ChallengeProgress({ p, c, hosting, onChanged }: { p: Participation; c: Challenge; hosting?: boolean; onChanged?: () => void }) {
   const [freeze, setFreeze] = useState(false)
   const [frozen, setFrozen] = useState(p.freezeUsed)
   const toast = useToast()
@@ -140,6 +150,11 @@ function ChallengeProgress({ p, c, onChanged }: { p: Participation; c: Challenge
               <ProviderMark key={pr} provider={pr} size={14} />
             ))}
             {c.org?.name ?? c.category}
+            {hosting && (
+              <span className="ml-1">
+                <Tag tone="ink">You host this</Tag>
+              </span>
+            )}
           </div>
           <Link to={`/c/${c.id}`} className="mt-1 block text-2xl font-bold hover:text-cobalt sm:text-3xl">
             {c.title}
@@ -435,6 +450,104 @@ function FreezeSheet({ c, p, onClose, onConfirm }: { c: Challenge; p: Participat
         </>
       )}
     </Sheet>
+  )
+}
+
+/** GET /me/hosting */
+interface Hosted {
+  challenge: Challenge
+  /** Proofs from participants waiting for your review */
+  waiting: number
+  /** You're also taking part */
+  joined: boolean
+  createdByYou: boolean
+}
+
+const HOST_STATUS: Record<Challenge['status'], string> = { open: 'Open for joining', live: 'Live', settling: 'Settling', ended: 'Ended' }
+
+/** Challenges you run: what needs you first, then the rest. */
+function Hosting({ list }: { list: Hosted[] }) {
+  if (!list.length) {
+    return (
+      <div className="mt-6 rounded-3xl bg-surface px-6 py-14 text-center ring-1 ring-line/70">
+        <h2 className="text-2xl font-bold">You’re not hosting a challenge</h2>
+        <p className="mx-auto mt-2 max-w-md text-slate">Challenges you create, or that your organization runs, show up here with everything waiting for your review.</p>
+        <Button to="/create" className="mt-6">
+          <Plus size={18} /> Create a challenge
+        </Button>
+      </div>
+    )
+  }
+  const running = list.filter((h) => h.challenge.status !== 'ended').sort((a, b) => b.waiting - a.waiting)
+  const waiting = list.reduce((n, h) => n + h.waiting, 0)
+  const ended = list.filter((h) => h.challenge.status === 'ended')
+  return (
+    <div className="mt-6 space-y-8">
+      {waiting > 0 && (
+        <p className="flex items-center gap-2 rounded-2xl bg-gold-soft px-4 py-3 text-[15px] font-semibold text-gold-ink">
+          <ClipboardCheck size={18} /> {waiting} {waiting === 1 ? 'proof is' : 'proofs are'} waiting for your review
+        </p>
+      )}
+      {running.length > 0 && (
+        <ul className="grid gap-4 lg:grid-cols-2">
+          {running.map((h) => (
+            <HostedCard key={h.challenge.id} h={h} />
+          ))}
+        </ul>
+      )}
+      {ended.length > 0 && (
+        <section>
+          <h2 className="text-lg font-bold">Ended</h2>
+          <ul className="mt-3 grid gap-4 lg:grid-cols-2">
+            {ended.map((h) => (
+              <HostedCard key={h.challenge.id} h={h} />
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  )
+}
+
+function HostedCard({ h }: { h: Hosted }) {
+  const c = h.challenge
+  const live = c.status === 'live' || c.status === 'open'
+  return (
+    <li className={cx('flex flex-col rounded-3xl bg-surface p-5 ring-1 sm:p-6', h.waiting ? 'ring-gold/60' : 'ring-line/70')}>
+      <div className="flex flex-wrap items-center gap-2 text-sm text-slate">
+        <Tag tone={live ? 'cobalt' : 'plain'}>{HOST_STATUS[c.status]}</Tag>
+        <span>{c.org ? `For ${c.org.name}` : 'Hosted by you'}</span>
+        {h.joined && <span>· You’re taking part</span>}
+      </div>
+      <Link to={`/c/${c.id}`} className="mt-2 text-xl font-bold hover:text-cobalt sm:text-2xl">
+        {c.title}
+      </Link>
+      <dl className="mt-4 grid grid-cols-3 gap-3 text-sm">
+        <div>
+          <dt className="text-slate">People</dt>
+          <dd className="font-display text-xl font-semibold tabular">
+            {c.participants.toLocaleString('en-US')}
+            {c.limit ? <span className="text-slate/60">/{c.limit}</span> : null}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-slate">{c.status === 'open' ? 'Starts' : 'Length'}</dt>
+          <dd className="font-display text-xl font-semibold">{c.status === 'open' ? shortDate(c.startsAt) : `${c.durationDays} days`}</dd>
+        </div>
+        <div>
+          <dt className="text-slate">To review</dt>
+          <dd className={cx('font-display text-xl font-semibold tabular', h.waiting ? 'text-gold-ink' : '')}>{h.waiting}</dd>
+        </div>
+      </dl>
+      <div className="mt-auto flex flex-wrap gap-2 pt-5">
+        <Button to={`/c/${c.id}?tab=submissions`} size="sm" variant={h.waiting ? 'gold' : 'secondary'}>
+          <ClipboardCheck size={15} /> {h.waiting ? `Review ${h.waiting} ${h.waiting === 1 ? 'proof' : 'proofs'}` : 'Submissions'}
+        </Button>
+        <Button to={`/c/${c.id}`} size="sm" variant="ghost">
+          Open challenge
+        </Button>
+      </div>
+    </li>
   )
 }
 

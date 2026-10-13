@@ -28,8 +28,8 @@ export function AppShell() {
         Skip to content
       </a>
       <header className="sticky top-0 z-30 border-b border-line/80 bg-ground/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-[120rem] items-center gap-6 px-4 sm:px-6 lg:px-12 2xl:px-16">
-          <Logo to="/overview" />
+        <div className="mx-auto flex h-16 max-w-[120rem] items-center gap-3 px-4 sm:gap-6 sm:px-6 lg:px-12 2xl:px-16">
+          <Logo to="/overview" compact />
           <nav aria-label="Main" className="hidden min-w-0 items-center gap-0.5 lg:flex xl:gap-1">
             {nav.map((n) => (
               <NavLink
@@ -46,13 +46,13 @@ export function AppShell() {
               </NavLink>
             ))}
           </nav>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
             <NetworkSwitcher />
             <Link
               to="/wallet"
               aria-label={`Balance ${usd(available, { cents: true })} USDC. Open wallet`}
               title={`${usd(available, { cents: true })} USDC`}
-              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-surface pr-4 pl-3 text-sm font-semibold whitespace-nowrap ring-1 ring-line transition-shadow hover:ring-slate/40"
+              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-surface px-3 text-sm sm:pr-4 font-semibold whitespace-nowrap ring-1 ring-line transition-shadow hover:ring-slate/40"
             >
               <span className="size-2 rounded-full bg-calm" aria-hidden />
               <span className="tabular">{usdShort(available)}</span>

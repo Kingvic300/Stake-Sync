@@ -37,13 +37,14 @@ export function NetworkSwitcher() {
         aria-label={`Network: ${network.label}. Change network`}
         onClick={() => (open ? close() : setOpen(true))}
         className={cx(
-          'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold ring-1 transition-shadow',
+          // Phones: just the coloured dot, the size of the other header buttons.
+          'inline-flex size-10 shrink-0 items-center justify-center gap-1.5 rounded-full text-sm font-semibold ring-1 transition-shadow sm:w-auto sm:px-3',
           network.test ? 'bg-gold-soft text-gold-ink ring-gold/30 hover:ring-gold/60' : 'bg-surface ring-line hover:ring-slate/40',
         )}
       >
         <span className={cx('size-2 rounded-full', network.test ? 'bg-gold' : 'bg-calm')} aria-hidden />
         <span className="hidden sm:inline">{network.label}</span>
-        <ChevronDown size={14} aria-hidden />
+        <ChevronDown size={14} aria-hidden className="hidden sm:block" />
       </button>
 
       {open && (
