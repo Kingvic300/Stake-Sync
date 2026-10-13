@@ -11,10 +11,12 @@ import {
   FormPageSkeleton,
   ListPageSkeleton,
   MarketingSkeleton,
+  OrgSectionSkeleton,
   ProfilePageSkeleton,
 } from './components/Skeleton'
 import './index.css'
 import { AppShell } from './layouts/AppShell'
+import { OrgShell } from './layouts/OrgShell'
 import { lazyPage } from './lib/lazyPage'
 import { AuthLayout } from './layouts/AuthLayout'
 import { PublicLayout } from './layouts/PublicLayout'
@@ -78,9 +80,21 @@ const router = createBrowserRouter([
           { path: 'workout/:id', element: lazyPage(() => import('./pages/app/Workout'), 'Workout', <AppPageSkeleton />) },
           { path: 'wallet', element: lazyPage(() => import('./pages/app/Wallet'), 'Wallet', <AppPageSkeleton />) },
           { path: 'u/:handle', element: lazyPage(() => import('./pages/app/Profile'), 'Profile', <ProfilePageSkeleton />) },
-          { path: 'org/:slug', element: lazyPage(() => import('./pages/app/OrgDashboard'), 'OrgDashboard', <AppPageSkeleton />) },
           { path: 'disputes', element: lazyPage(() => import('./pages/app/Disputes'), 'Disputes', <ListPageSkeleton />) },
           { path: 'home', element: <Navigate to="/overview" replace /> },
+        ],
+      },
+      {
+        // Organization workspace: its own shell, outside the personal app.
+        path: 'org/:slug',
+        element: <OrgShell />,
+        children: [
+          { index: true, element: lazyPage(() => import('./pages/org/OrgPages'), 'OrgOverviewPage', <OrgSectionSkeleton />) },
+          { path: 'challenges', element: lazyPage(() => import('./pages/org/OrgPages'), 'OrgChallengesPage', <OrgSectionSkeleton />) },
+          { path: 'members', element: lazyPage(() => import('./pages/org/OrgPages'), 'OrgMembersPage', <OrgSectionSkeleton />) },
+          { path: 'announcements', element: lazyPage(() => import('./pages/org/OrgPages'), 'OrgAnnouncementsPage', <OrgSectionSkeleton />) },
+          { path: 'sponsorship', element: lazyPage(() => import('./pages/org/OrgSettings'), 'OrgSponsorshipPage', <OrgSectionSkeleton />) },
+          { path: 'settings', element: lazyPage(() => import('./pages/org/OrgSettings'), 'OrgSettingsPage', <OrgSectionSkeleton />) },
         ],
       },
     ],

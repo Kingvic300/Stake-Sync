@@ -1358,7 +1358,7 @@ function Published({ d, root, created }: { d: Draft; root: RefObject<HTMLDivElem
           {d.privacy === 'public' ? 'It’s listed in Explore now.' : 'Share the link or code with the people you want in.'}
           {d.pool > 0 && !created && ` ${usd(d.pool)} is in escrow for the sponsor pool.`}
         </p>
-        {created && d.pool > 0 && <FundPool id={created.id} amount={d.pool} />}
+        {created && d.pool > 0 && <FundPool id={created.id} amount={d.pool} org={d.host === 'me' ? undefined : d.host} />}
         <div className="mt-8 space-y-2 text-left">
           <div className="flex items-center gap-2 rounded-2xl bg-surface p-2 pl-4 ring-1 ring-line">
             <span className="min-w-0 flex-1 truncate text-[15px]">{link}</span>
@@ -1397,12 +1397,12 @@ function Published({ d, root, created }: { d: Draft; root: RefObject<HTMLDivElem
  * A pledged sponsor pool is paid from the host's wallet into the challenge's escrow. The escrow is
  * created on Solana a moment after publishing, so this waits for that, then the wallet signs.
  */
-function FundPool({ id, amount }: { id: string; amount: number }) {
+function FundPool({ id, amount, org }: { id: string; amount: number; org?: string }) {
   const toast = useToast()
   const [done, setDone] = useState(false)
   async function fund(sign: SignBytes) {
     try {
-      const r = await api<{ status: 'needs_signature'; contributionId: string; transaction: string }>(`/payments/sponsor/${encodeURIComponent(id)}`, { method: 'POST', body: { amount } })
+      const r = await api<{ status: 'needs_signature'; contributionId: string; transaction: string }>(`/payments/sponsor/${encodeURIComponent(id)}`, { method: 'POST', body: { amount, org } })
       const signature = await signAndSubmit(r.transaction, sign)
       await api(`/payments/sponsorships/${r.contributionId}/confirm`, { method: 'POST', body: { signature } })
       setDone(true)

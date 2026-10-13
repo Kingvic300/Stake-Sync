@@ -254,3 +254,18 @@ export function WalletSkeleton() {
     </Loading>
   )
 }
+
+/** One section of the org workspace: heading, stat strip, two panels. */
+export function OrgSectionSkeleton() {
+  return (
+    <Loading label="Loading section">
+      <Bone className="h-9 w-56 max-w-full" />
+      <Bone className="mt-3 h-4 w-72 max-w-full" />
+      <Bone className="mt-8 h-28 w-full rounded-3xl" />
+      <div className="mt-5 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+        <PanelSkeleton rows={4} />
+        <PanelSkeleton />
+      </div>
+    </Loading>
+  )
+}

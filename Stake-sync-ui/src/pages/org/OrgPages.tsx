@@ -1,118 +1,107 @@
-import { Check, Copy, Download, Megaphone, Pin, Plus, Search, UserPlus } from 'lucide-react'
-import { useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Download, Megaphone, Pin, Plus, Search, UserPlus } from 'lucide-react'
+import { useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { useAuth } from '../../auth/context'
 import { RetryPanel } from '../../components/RetryPanel'
 import { Strikes } from '../../components/DayGrid'
-import { Sheet } from '../../components/Sheet'
-import { AppPageSkeleton, PanelSkeleton } from '../../components/Skeleton'
-import { Tabs } from '../../components/Tabs'
+import { PanelSkeleton } from '../../components/Skeleton'
 import { Avatar, Button, Field, Tag, Toggle } from '../../components/ui'
 import type { Challenge, OrgRole, Person } from '../../data/types'
-import { api, ApiError, BASE } from '../../lib/api'
-import { canManage, useMyOrgs, type ApiOrg } from '../../lib/useMyOrgs'
+import { api, ApiError } from '../../lib/api'
+import type { ApiOrg } from '../../lib/useMyOrgs'
 import { useApiData } from '../../lib/useApiData'
 import { cx, usd } from '../../lib/format'
 import { gsap, prefersMotion, useMotion } from '../../lib/gsap'
 import { inputClass } from '../../lib/styles'
 import { useToast } from '../../toast/context'
 import { Select } from '../../components/Select'
-
-type Tab = 'overview' | 'challenges' | 'members' | 'announcements'
-
-/** GET /orgs/:slug/dashboard */
-interface Dashboard {
-  org: ApiOrg
-  stats: { active: number; onTrack: number; atRisk: number; out: number; dailyCompletion: number[] }
-  challenges: Challenge[]
-  atRisk: { person: Person; challengeId: string; strikesUsed: number; lastVerified: string | null }[]
-}
+import { useOrgWorkspace, type Dashboard } from './context'
 
 const STATUS: Record<Challenge['status'], string> = { open: 'Open', live: 'Live', settling: 'Settling', ended: 'Ended' }
 const pct = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0)
 
-export function OrgDashboard() {
-  const { slug = '' } = useParams()
-  const managed = useMyOrgs().filter((m) => canManage(m.role))
-  const src = useApiData<Dashboard>(`/orgs/${encodeURIComponent(slug)}/dashboard`)
-  const [tab, setTab] = useState<Tab>('overview')
-  const [sheet, setSheet] = useState<'invite' | 'export' | null>(null)
-
-  if (src.status === 403 || src.status === 404 || (src.data && !(src.data.org.role && canManage(src.data.org.role)))) {
-    return (
-      <div className="mx-auto max-w-xl px-4 py-24 text-center">
-        <h1 className="text-4xl font-bold">You’re not an admin here</h1>
-        <p className="mt-3 text-slate">Only organization admins can open this dashboard. Ask an admin to change your role.</p>
-        <Button to="/overview" className="mt-8">
-          Back to overview
-        </Button>
-      </div>
-    )
-  }
-  if (src.error) {
-    return (
-      <div className="mx-auto max-w-xl px-4 py-24">
-        <RetryPanel onRetry={src.refresh} />
-      </div>
-    )
-  }
-  if (!src.data) return <AppPageSkeleton />
-  const d = src.data
-  const o = d.org
-  const role = o.role as OrgRole
-
+/** Section title for every page in the org workspace. */
+export function OrgHead({ title, intro, actions }: { title: string; intro?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
-      <div className="flex flex-col gap-5 pb-8 lg:flex-row lg:items-end lg:justify-between">
-        <div className="flex min-w-0 items-center gap-4">
-          <span className="shrink-0">
-            <Avatar person={o.person} size={56} />
-          </span>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <OrgSwitcher current={o} managed={managed} />
-              <Tag tone="cobalt">{role}</Tag>
-            </div>
-            <p className="mt-1 text-slate">
-              {o.members.toLocaleString('en-US')} members, {d.challenges.length} {d.challenges.length === 1 ? 'challenge' : 'challenges'}
-              {o.sponsored > 0 && `, ${usd(o.sponsored)} sponsored to date`}
-            </p>
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex">
-          <Button to={`/create?host=${o.slug}`} className="col-span-2 sm:order-3">
-            <Plus size={18} /> New challenge
-          </Button>
-          <Button variant="secondary" onClick={() => setSheet('export')} disabled={!d.challenges.length}>
-            <Download size={17} /> Export
-          </Button>
-          <Button variant="secondary" onClick={() => setSheet('invite')}>
-            <UserPlus size={17} /> Invite
-          </Button>
-        </div>
+    <header className="flex flex-col gap-4 pb-6 sm:flex-row sm:items-end sm:justify-between">
+      <div className="min-w-0">
+        <h1 className="text-3xl font-bold sm:text-4xl">{title}</h1>
+        {intro && <p className="mt-1 text-slate">{intro}</p>}
       </div>
+      {actions && <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">{actions}</div>}
+    </header>
+  )
+}
 
-      <Tabs
-        label="Organization sections"
-        tabs={[
-          { id: 'overview', label: 'Overview' },
-          { id: 'challenges', label: 'Challenges', count: d.challenges.length },
-          { id: 'members', label: 'Members', count: o.members },
-          { id: 'announcements', label: 'Announcements' },
-        ]}
-        active={tab}
-        onChange={setTab}
+const NewChallenge = ({ o }: { o: ApiOrg }) => (
+  <Button to={`/create?host=${o.slug}`} className="col-span-2 sm:order-3">
+    <Plus size={18} /> New challenge
+  </Button>
+)
+
+export function OrgOverviewPage() {
+  const { d, openSheet } = useOrgWorkspace()
+  const o = d.org
+  return (
+    <>
+      <OrgHead
+        title="Overview"
+        intro={`${o.members.toLocaleString('en-US')} members, ${d.challenges.length} ${d.challenges.length === 1 ? 'challenge' : 'challenges'}${o.sponsored > 0 ? `, ${usd(o.sponsored)} sponsored to date` : ''}`}
+        actions={
+          <>
+            <NewChallenge o={o} />
+            <Button variant="secondary" onClick={() => openSheet('export')} disabled={!d.challenges.length}>
+              <Download size={17} /> Export
+            </Button>
+            <Button variant="secondary" onClick={() => openSheet('invite')}>
+              <UserPlus size={17} /> Invite
+            </Button>
+          </>
+        }
       />
-      <div className="pt-6">
-        {tab === 'overview' && (d.challenges.length ? <OrgOverview d={d} /> : <FirstChallenge o={o} />)}
-        {tab === 'challenges' && <Challenges list={d.challenges} />}
-        {tab === 'members' && <Members o={o} onInvite={() => setSheet('invite')} />}
-        {tab === 'announcements' && <Announcements o={o} list={d.challenges} />}
-      </div>
+      {d.challenges.length ? <OrgOverview d={d} /> : <FirstChallenge o={o} />}
+    </>
+  )
+}
 
-      {sheet === 'invite' && <InviteSheet o={o} onClose={() => setSheet(null)} />}
-      {sheet === 'export' && <ExportSheet o={o} list={d.challenges} onClose={() => setSheet(null)} />}
-    </div>
+export function OrgChallengesPage() {
+  const { d, openSheet } = useOrgWorkspace()
+  return (
+    <>
+      <OrgHead
+        title="Challenges"
+        intro="Everything your organization hosts, newest first."
+        actions={
+          <>
+            <NewChallenge o={d.org} />
+            <Button variant="secondary" onClick={() => openSheet('export')} disabled={!d.challenges.length} className="col-span-2 sm:col-span-1">
+              <Download size={17} /> Export results
+            </Button>
+          </>
+        }
+      />
+      {d.challenges.length ? <Challenges list={d.challenges} /> : <FirstChallenge o={d.org} />}
+    </>
+  )
+}
+
+export function OrgMembersPage() {
+  const { d, openSheet } = useOrgWorkspace()
+  return (
+    <>
+      <OrgHead title="Members" intro={`${d.org.members.toLocaleString('en-US')} people in ${d.org.name}.`} />
+      <Members o={d.org} onInvite={() => openSheet('invite')} />
+    </>
+  )
+}
+
+export function OrgAnnouncementsPage() {
+  const { d } = useOrgWorkspace()
+  return (
+    <>
+      <OrgHead title="Announcements" intro="Post updates to every member or to one challenge." />
+      <Announcements o={d.org} list={d.challenges} />
+    </>
   )
 }
 
@@ -393,7 +382,7 @@ function Members({ o, onInvite }: { o: ApiOrg; onInvite: () => void }) {
                         label={`Role for ${m.person.name}`}
                         value={m.role}
                         onChange={(v) => void changeRole(m, v)}
-                        options={(['Admin', 'Moderator', 'Member'] as const).map((r) => ({ value: r, label: r }))}
+                        options={(o.role === 'Owner' ? (['Owner', 'Admin', 'Moderator', 'Member'] as const) : (['Admin', 'Moderator', 'Member'] as const)).map((r) => ({ value: r, label: r }))}
                       />
                     )}
                   </td>
@@ -513,136 +502,6 @@ function Announcements({ o, list: challenges }: { o: ApiOrg; list: Challenge[] }
   )
 }
 
-/* ---------------------------------------------------------------- Sheets */
-
-function InviteSheet({ o, onClose }: { o: ApiOrg; onClose: () => void }) {
-  const code = o.inviteCode ?? ''
-  const link = `${window.location.origin}/join/${code}`
-  const [copied, setCopied] = useState<'link' | 'code' | null>(null)
-  const [emails, setEmails] = useState('')
-  const [sent, setSent] = useState(0)
-  const [busy, setBusy] = useState(false)
-  const toast = useToast()
-  const valid = emails.split(/[\s,]+/).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
-
-  const copy = (what: 'link' | 'code', text: string) => {
-    void navigator.clipboard?.writeText(text)
-    setCopied(what)
-  }
-
-  async function send() {
-    setBusy(true)
-    try {
-      const r = await api<{ invited: number }>(`/orgs/${encodeURIComponent(o.slug)}/invitations`, { method: 'POST', body: { emails: valid } })
-      setSent(r.invited)
-      toast({ title: `${r.invited} ${r.invited === 1 ? 'invite' : 'invites'} sent` })
-      setEmails('')
-    } catch (err) {
-      toast({ tone: 'error', title: 'Invites not sent', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <Sheet title="Invite members" onClose={onClose}>
-      <div className="space-y-3">
-        <div className="flex items-center gap-2 rounded-2xl bg-ground p-2 pl-4">
-          <span className="min-w-0 flex-1 truncate text-[15px]">{link}</span>
-          <Button size="sm" variant="secondary" onClick={() => copy('link', link)}>
-            <Copy size={15} /> {copied === 'link' ? 'Copied' : 'Copy link'}
-          </Button>
-        </div>
-        <div className="flex items-center gap-2 rounded-2xl bg-ground p-2 pl-4">
-          <span className="flex-1 text-[15px] text-slate">
-            Invite code <span className="ml-2 font-display text-lg font-bold tracking-wider text-ink">{code}</span>
-          </span>
-          <Button size="sm" variant="secondary" onClick={() => copy('code', code)}>
-            <Copy size={15} /> {copied === 'code' ? 'Copied' : 'Copy'}
-          </Button>
-        </div>
-      </div>
-      <div className="mt-6">
-        <Field label="Or invite by email" hint="Separate addresses with commas or new lines">
-          <textarea rows={3} value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="ada@example.com, tunde@example.com" className={cx(inputClass, 'resize-y')} />
-        </Field>
-        <Button className="mt-4 w-full" disabled={!valid.length} busy={busy} onClick={() => void send()}>
-          Send {valid.length || ''} {valid.length === 1 ? 'invite' : 'invites'}
-        </Button>
-        {sent > 0 && (
-          <p role="status" className="mt-3 inline-flex items-center gap-1.5 text-sm text-calm">
-            <Check size={15} strokeWidth={3} /> {sent} {sent === 1 ? 'invite' : 'invites'} sent.
-          </p>
-        )}
-      </div>
-    </Sheet>
-  )
-}
-
-function ExportSheet({ o, list, onClose }: { o: ApiOrg; list: Challenge[]; onClose: () => void }) {
-  const toast = useToast()
-  const { session } = useAuth()
-  const [target, setTarget] = useState(list[0]?.id ?? '')
-  const [busy, setBusy] = useState(false)
-
-  async function download() {
-    setBusy(true)
-    try {
-      const res = await fetch(`${BASE}/orgs/${encodeURIComponent(o.slug)}/challenges/${encodeURIComponent(target)}/export`, {
-        headers: session?.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : {},
-      })
-      if (!res.ok) throw new Error(String(res.status))
-      const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? `${target}-results.csv`
-      const url = URL.createObjectURL(await res.blob())
-      const a = document.createElement('a')
-      a.href = url
-      a.download = name
-      a.click()
-      URL.revokeObjectURL(url)
-      toast({ title: 'Results downloaded', body: name })
-      onClose()
-    } catch {
-      toast({ tone: 'error', title: 'Couldn’t download the results', body: 'Please try again.', inbox: false })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <Sheet
-      title="Export results"
-      onClose={onClose}
-      footer={
-        <Button className="w-full" onClick={() => void download()} disabled={!target} busy={busy}>
-          <Download size={17} /> Download CSV
-        </Button>
-      }
-    >
-      <div className="space-y-5">
-        <Field label="Challenge">
-          <Select label="Challenge" value={target} onChange={setTarget} options={list.map((c) => ({ value: c.id, label: c.title }))} />
-        </Field>
-        <p className="text-[15px] text-slate">One row per participant: rank, verified and missed days, progress, stake, penalty and payout.</p>
-      </div>
-    </Sheet>
-  )
-}
-
-/** Switch between organizations you manage. */
-function OrgSwitcher({ current, managed }: { current: ApiOrg; managed: ApiOrg[] }) {
-  const navigate = useNavigate()
-  if (managed.length < 2) return <h1 className="text-2xl font-bold sm:text-4xl">{current.name}</h1>
-  return (
-    <Select
-      look="title"
-      label="Organization"
-      value={current.slug}
-      onChange={(slug) => navigate(`/org/${slug}`)}
-      options={managed.map((m) => ({ value: m.slug, label: m.name, hint: `${m.members.toLocaleString('en-US')} members` }))}
-    />
-  )
-}
-
 /** A brand-new organization: one clear next step instead of empty charts. */
 function FirstChallenge({ o }: { o: ApiOrg }) {
   return (
@@ -658,7 +517,7 @@ function FirstChallenge({ o }: { o: ApiOrg }) {
       </div>
       <div className="rounded-3xl bg-ink p-8 text-white">
         <h3 className="text-xl font-bold">Invite your members</h3>
-        <p className="mt-2 text-white/65">Share this code or the invite link from the Invite button above.</p>
+        <p className="mt-2 text-white/65">Share this code, or send the invite link from the Invite button.</p>
         <div className="mt-5 font-display text-3xl font-bold tracking-wider">{o.inviteCode}</div>
       </div>
     </div>
