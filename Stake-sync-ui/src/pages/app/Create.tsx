@@ -292,14 +292,38 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
     { scope: root, dependencies: [step, published] },
   )
 
-  const valid: Record<Step, boolean> = {
-    Basics: d.title.trim().length >= 4 && d.description.trim().length >= 20,
-    Requirement: d.mode === 'days' ? d.required <= d.duration : d.target > 0,
-    Rules: d.criteria.every((r) => r.text.trim().length >= 5) && (d.provider !== 'LeetCode' || d.mode !== 'days' || d.lcSource !== 'list' || parseProblemList(d.lcList).ok(d.duration)),
-    Stake: d.stakeMode !== 'range' || d.range[0] < d.range[1],
-    Strikes: true,
-    Rewards: d.pool <= ledger.available,
-    Review: d.pool <= ledger.available && agreed,
+  // Why a step can't continue yet, in plain words (null = good to go). The button says so instead of going grey.
+  const badRule = d.criteria.findIndex((r) => r.text.trim().length < 5)
+  const short = (n: number, min: number) => Math.max(0, min - n)
+  const why: Record<Step, string | null> = {
+    Basics:
+      d.title.trim().length < 4
+        ? 'Give it a title of at least 4 characters.'
+        : d.description.trim().length < 20
+          ? `Add ${short(d.description.trim().length, 20)} more ${short(d.description.trim().length, 20) === 1 ? 'character' : 'characters'} to the description (20 minimum).`
+          : null,
+    Requirement:
+      d.mode === 'days' ? (d.required > d.duration ? `Days needed (${d.required}) can’t be more than the challenge length (${d.duration}).` : null) : d.target > 0 ? null : 'Set a target above 0.',
+    Rules:
+      badRule >= 0
+        ? `Rule ${badRule + 1} needs at least 5 characters, or remove it.`
+        : d.provider === 'LeetCode' && d.mode === 'days' && d.lcSource === 'list' && !parseProblemList(d.lcList).ok(d.duration)
+          ? 'Fix the problem list: it needs a valid problem for each day.'
+          : null,
+    Stake: d.stakeMode === 'range' && d.range[0] >= d.range[1] ? 'The highest stake has to be more than the lowest.' : null,
+    Strikes: null,
+    Rewards: d.pool > ledger.available ? `Your sponsor pool (${usd(d.pool)}) is more than your balance (${usd(ledger.available, { cents: true })}). Lower it or add money.` : null,
+    Review: d.pool > ledger.available ? `Your sponsor pool is more than your balance. Go back to Rewards to lower it.` : !agreed ? 'Tick the box to agree to the challenge rules and terms.' : null,
+  }
+  const valid = Object.fromEntries(steps.map((s) => [s, why[s] === null])) as Record<Step, boolean>
+
+  /** Continue: go on, or say what's missing. */
+  function next() {
+    if (why[step]) {
+      toast({ tone: 'error', title: 'One more thing', body: why[step]!, inbox: false })
+      return
+    }
+    go(i + 1)
   }
 
   function go(n: number) {
@@ -425,16 +449,26 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
             <Button variant="ghost" onClick={() => go(i - 1)} disabled={i === 0}>
               Back
             </Button>
+            {why[step] && (
+              <p role="status" className="min-w-0 flex-1 text-right text-sm text-slate max-sm:hidden">
+                {why[step]}
+              </p>
+            )}
             {step === 'Review' ? (
-              <Button onClick={publish} disabled={!valid.Review} busy={publishing}>
+              <Button onClick={() => (why.Review ? next() : publish())} busy={publishing} className={cx(!valid.Review && 'opacity-60')}>
                 {editing ? (publishing ? 'Saving' : 'Save changes') : publishing ? 'Publishing' : 'Publish challenge'}
               </Button>
             ) : (
-              <Button onClick={() => go(i + 1)} disabled={!valid[step]}>
+              <Button onClick={next} className={cx(!valid[step] && 'opacity-60')}>
                 Continue
               </Button>
             )}
           </div>
+          {why[step] && (
+            <p role="status" className="-mt-2 pb-2 text-center text-sm text-slate sm:hidden">
+              {why[step]}
+            </p>
+          )}
         </div>
         <Preview d={d} hosts={hosts} />
       </div>
