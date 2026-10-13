@@ -6,7 +6,7 @@ import { useAdminAuth, type AdminSession } from '../auth/context'
 import { Logo } from '../components/Logo'
 import { Button, Field } from '../components/ui'
 import type { AdminRole } from '../data/admin'
-import { api, apiEnabled, ApiError } from '../lib/api'
+import { api, apiEnabled } from '../lib/api'
 import { cx } from '../lib/format'
 import { inputBase, inputClass } from '../lib/styles'
 
@@ -17,28 +17,31 @@ interface LoginResponse {
   user: { id: string; name: string; email: string; adminRole: AdminRole }
 }
 
-type Step = 'password' | 'code' | 'enroll'
+type Step = 'signin' | 'emailCode' | 'enroll'
+
+const sixDigits = (v: string) => v.replace(/\D/g, '').slice(0, 6)
 
 /**
- * Email and password, then a 6-digit authenticator code. An admin without two-step verification
- * sets it up here before getting in.
+ * No passwords: work email plus the 6-digit code from the admin's authenticator app. The first
+ * time, before an app is linked, a setup code is emailed instead, then the app is linked here.
  */
 export function Login() {
   const { session, signIn } = useAdminAuth()
   const navigate = useNavigate()
   const from = (useLocation().state as { from?: string } | null)?.from ?? '/'
-  const [step, setStep] = useState<Step>('password')
+  const [step, setStep] = useState<Step>('signin')
   const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [sending, setSending] = useState(false)
   const [pending, setPending] = useState<LoginResponse | null>(null)
   const [enroll, setEnroll] = useState<{ secret: string; qr: string } | null>(null)
   const codeRef = useRef<HTMLInputElement>(null)
+  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
 
   useEffect(() => {
-    if (step !== 'password') codeRef.current?.focus()
+    if (step !== 'signin') codeRef.current?.focus()
   }, [step, enroll])
 
   if (session) return <Navigate to="/" replace />
@@ -58,24 +61,38 @@ export function Login() {
     setStep('enroll')
   }
 
+  /** First time only: email a setup code. The answer never says whether the email is an admin. */
+  async function sendSetupCode() {
+    if (!emailOk) return setError('Enter your work email first.')
+    setSending(true)
+    setError('')
+    try {
+      await api('/auth/admin/setup-code', { method: 'POST', body: { email: email.trim() }, token: '' })
+      setCode('')
+      setStep('emailCode')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Couldn’t send the code. Please try again.')
+    } finally {
+      setSending(false)
+    }
+  }
+
   async function submitApi() {
+    if (!/^\d{6}$/.test(code)) {
+      return setError(step === 'emailCode' ? 'Enter the 6-digit code from the email.' : 'Enter the 6-digit code your authenticator app shows.')
+    }
     if (step === 'enroll') {
-      if (!/^\d{6}$/.test(code)) return setError('Enter the 6-digit code your authenticator app shows.')
       const r = await api<{ accessToken: string }>('/auth/admin/2fa/enable', { method: 'POST', token: pending!.accessToken, body: { code } })
       return finish(pending!, r.accessToken)
     }
-    if (step === 'code' && !/^\d{6}$/.test(code)) return setError('Enter the 6-digit code from your authenticator app.')
-    try {
-      const r = await api<LoginResponse>('/auth/admin/login', { method: 'POST', body: { email: email.trim(), password, ...(step === 'code' ? { code } : {}) }, token: '' })
-      if (r.twoFactorRequired) return await startEnrollment(r)
-      finish(r)
-    } catch (e) {
-      if (e instanceof ApiError && e.code === 'two_factor_required') {
-        setError('')
-        return setStep('code')
-      }
-      throw e
-    }
+    if (!emailOk) return setError('Enter your work email.')
+    const r = await api<LoginResponse>('/auth/admin/login', {
+      method: 'POST',
+      body: { email: email.trim(), ...(step === 'emailCode' ? { emailCode: code } : { code }) },
+      token: '',
+    })
+    if (r.twoFactorRequired) return await startEnrollment(r)
+    finish(r)
   }
 
   async function submit(e: FormEvent) {
@@ -96,9 +113,9 @@ export function Login() {
   }
 
   const titles: Record<Step, [string, string]> = {
-    password: ['Admin sign in', 'For Stake-Sync staff only. Every action here is recorded.'],
-    code: ['Two-step verification', 'Open your authenticator app and enter the current code.'],
-    enroll: ['Set up two-step verification', 'Admins need it before using the console. Scan the code with an authenticator app (Google Authenticator, 1Password, Authy), then enter the 6-digit code it shows.'],
+    signin: ['Admin sign in', 'Your work email and the code from your authenticator app. For Stake-Sync staff only; every action here is recorded.'],
+    emailCode: ['Check your email', `If ${email.trim()} is an admin account without an authenticator app yet, we’ve sent it a 6-digit setup code. It works once, for 15 minutes.`],
+    enroll: ['Link your authenticator app', 'Scan the code with an authenticator app (Google Authenticator, 1Password, Authy), then enter the 6-digit code it shows. From now on you’ll sign in with your email and that app.'],
   }
 
   return (
@@ -110,15 +127,10 @@ export function Login() {
             <h1 className="text-4xl font-bold">{titles[step][0]}</h1>
             <p className="mt-2 text-slate">{titles[step][1]}</p>
             <div className="mt-8 space-y-4">
-              {step === 'password' && (
-                <>
-                  <Field label="Work email">
-                    <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" className={inputClass} />
-                  </Field>
-                  <Field label="Password">
-                    <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" className={inputClass} />
-                  </Field>
-                </>
+              {step === 'signin' && (
+                <Field label="Work email">
+                  <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" className={inputClass} />
+                </Field>
               )}
               {step === 'enroll' && enroll && (
                 <div className="flex flex-col items-center gap-3 rounded-2xl bg-surface p-5 ring-1 ring-line/70">
@@ -129,38 +141,40 @@ export function Login() {
                   </p>
                 </div>
               )}
-              {step !== 'password' && (
-                <Field label="Authentication code">
-                  <input
-                    ref={codeRef}
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    value={code}
-                    onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    placeholder="000000"
-                    className={cx(inputBase, 'h-14 text-center font-display text-3xl font-bold tracking-[0.4em] tabular')}
-                  />
-                </Field>
-              )}
+              <Field label={step === 'emailCode' ? 'Code from the email' : 'Authenticator code'}>
+                <input
+                  ref={codeRef}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={code}
+                  onChange={(e) => setCode(sixDigits(e.target.value))}
+                  placeholder="000000"
+                  className={cx(inputBase, 'h-14 text-center font-display text-3xl font-bold tracking-[0.4em] tabular')}
+                />
+              </Field>
               {error && (
                 <p role="alert" className="text-sm text-miss">
                   {error}
                 </p>
               )}
               <Button type="submit" className="w-full" size="lg" busy={busy}>
-                {step === 'password' ? 'Continue' : step === 'enroll' ? 'Turn on and sign in' : 'Verify and sign in'}
+                {step === 'signin' ? 'Sign in' : step === 'emailCode' ? 'Continue' : 'Link app and sign in'}
               </Button>
-              {step !== 'password' && (
+              {step === 'signin' ? (
+                <button type="button" onClick={() => void sendSetupCode()} disabled={sending} className="w-full text-center text-sm font-semibold text-slate hover:text-ink disabled:opacity-60">
+                  {sending ? 'Sending a setup code…' : 'First time here? Email me a setup code'}
+                </button>
+              ) : (
                 <button
                   type="button"
                   onClick={() => {
-                    setStep('password')
+                    setStep('signin')
                     setCode('')
                     setError('')
                   }}
                   className="w-full text-center text-sm font-semibold text-slate hover:text-ink"
                 >
-                  Use a different account
+                  Back to sign in
                 </button>
               )}
             </div>

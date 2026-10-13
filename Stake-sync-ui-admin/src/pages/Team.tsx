@@ -203,7 +203,7 @@ function InviteAdmin({ onClose, onInvite }: { onClose: () => void; onInvite: (em
         <Field label="Reason" hint="Required for the audit log.">
           <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} className={inputClass} />
         </Field>
-        <p className="text-sm text-slate">They must set up two-step verification before they can sign in.</p>
+        <p className="text-sm text-slate">No password needed: on the admin sign-in page they choose “First time here? Email me a setup code”, then link an authenticator app. After that they sign in with their email and the app’s code.</p>
       </form>
     </Sheet>
   )
