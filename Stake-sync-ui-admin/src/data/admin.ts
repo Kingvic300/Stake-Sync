@@ -45,6 +45,10 @@ export interface ProofReview {
   flags: string[]
   hue: number
   hasFile: boolean
+  /** Photo challenges: a photo or a short video */
+  media?: 'photo' | 'video' | null
+  /** Camera sets with their recording attached */
+  hasClip?: boolean
   /** Flagged, and the challenge host didn't decide in time: ours to decide */
   escalated?: boolean
   /** Flagged proofs are rejected at this time if nobody confirms them */

@@ -9,13 +9,15 @@ import { apiBlob } from '../lib/api'
 import { useAdmin } from '../state/context'
 import { useToast } from '../toast/context'
 
-function ProofFile({ id, hasFile }: { id: string; hasFile: boolean }) {
+/** A proof's photo, or a video that loads when the reviewer presses play (they can be large). */
+function ProofFile({ id, hasFile, part = 'main', video = false, empty = 'No image attached' }: { id: string; hasFile: boolean; part?: 'main' | 'clip'; video?: boolean; empty?: string }) {
   const [url, setUrl] = useState<string | null>(null)
+  const [play, setPlay] = useState(!video)
   useEffect(() => {
-    if (!hasFile) return
+    if (!hasFile || !play) return
     let objectUrl: string | null = null
     const controller = new AbortController()
-    void apiBlob(`/admin/reviews/${id}/file`, { signal: controller.signal }).then((blob) => {
+    void apiBlob(`/admin/reviews/${id}/file${part === 'clip' ? '?part=clip' : ''}`, { signal: controller.signal }).then((blob) => {
       objectUrl = URL.createObjectURL(blob)
       setUrl(objectUrl)
     }).catch(() => undefined)
@@ -23,11 +25,17 @@ function ProofFile({ id, hasFile }: { id: string; hasFile: boolean }) {
       controller.abort()
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [id, hasFile])
-  return (
-    url ? <img src={url} alt="Submitted proof" className="aspect-[4/3] w-full rounded-xl object-cover" /> :
-      <div className="grid aspect-[4/3] w-full place-items-center rounded-xl bg-ground text-sm text-slate">{hasFile ? 'Loading proof…' : 'No image attached'}</div>
-  )
+  }, [id, hasFile, part, play])
+  if (url && video) return <video src={url} controls autoPlay playsInline className="aspect-[4/3] w-full rounded-xl bg-ink object-contain" />
+  if (url) return <img src={url} alt="Submitted proof" className="aspect-[4/3] w-full rounded-xl object-cover" />
+  if (video && hasFile && !play) {
+    return (
+      <button type="button" onClick={() => setPlay(true)} className="grid aspect-[4/3] w-full place-items-center rounded-xl bg-ink text-sm font-semibold text-white">
+        Watch the video
+      </button>
+    )
+  }
+  return <div className="grid aspect-[4/3] w-full place-items-center rounded-xl bg-ground text-sm text-slate">{hasFile ? 'Loading proof…' : empty}</div>
 }
 
 export function Reviews() {
@@ -95,7 +103,13 @@ export function Reviews() {
                 </span>
               </div>
 
-              <div className="mt-4">{r.kind === 'photo' ? <ProofFile id={r.id} hasFile={r.hasFile} /> : <div className="grid aspect-[4/3] place-items-center rounded-xl bg-ground text-sm text-slate">{r.reps ?? 0} reps recorded</div>}</div>
+              <div className="mt-4">{r.kind === 'photo' ? (
+                <ProofFile id={r.id} hasFile={r.hasFile} video={r.media === 'video'} empty={r.media === 'video' ? 'Video deleted after review' : 'No image attached'} />
+              ) : r.hasClip ? (
+                <ProofFile id={r.id} hasFile part="clip" video />
+              ) : (
+                <div className="grid aspect-[4/3] place-items-center rounded-xl bg-ground text-sm text-slate">{r.reps ?? 0} reps recorded, no video</div>
+              )}</div>
 
               {r.note && <p className="mt-3 text-[15px]">“{r.note}”</p>}
               <p className="mt-1 text-sm text-slate">Submitted {timeAgo(r.submitted)}</p>
