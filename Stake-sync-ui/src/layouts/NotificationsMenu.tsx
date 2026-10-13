@@ -44,6 +44,8 @@ function ago(n: { id: string; at: string }) {
   return `${Math.round(mins / 1440)}d`
 }
 
+const row = 'flex gap-3 rounded-2xl px-3 py-3 transition-colors hover:bg-ground'
+
 export function NotificationsMenu() {
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<'all' | 'unread'>('all')
@@ -151,26 +153,34 @@ export function NotificationsMenu() {
             )}
             {list.map((n) => {
               const k = kindStyle[n.kind]
+              const body = (
+                <>
+                  <span className={cx('grid size-9 shrink-0 place-items-center rounded-xl', k.tone)}>
+                    <k.icon size={17} strokeWidth={2.4} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className={cx('truncate text-[15px]', n.unread ? 'font-semibold' : 'font-medium')}>{n.title}</span>
+                      <span className="shrink-0 text-xs text-slate tabular">{ago(n)}</span>
+                    </span>
+                    <span className="mt-0.5 line-clamp-2 block text-sm text-slate">{n.body}</span>
+                  </span>
+                  <span className={cx('mt-2 size-2 shrink-0 rounded-full', n.unread ? 'bg-cobalt' : 'bg-transparent')} aria-hidden />
+                  {n.unread && <span className="sr-only">Unread</span>}
+                </>
+              )
               return (
                 <li key={n.id} data-notif-item>
-                  <Link
-                    to={n.href}
-                    onClick={() => markOne(n.id)}
-                    className="flex gap-3 rounded-2xl px-3 py-3 transition-colors hover:bg-ground"
-                  >
-                    <span className={cx('grid size-9 shrink-0 place-items-center rounded-xl', k.tone)}>
-                      <k.icon size={17} strokeWidth={2.4} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-baseline justify-between gap-3">
-                        <span className={cx('truncate text-[15px]', n.unread ? 'font-semibold' : 'font-medium')}>{n.title}</span>
-                        <span className="shrink-0 text-xs text-slate tabular">{ago(n)}</span>
-                      </span>
-                      <span className="mt-0.5 line-clamp-2 block text-sm text-slate">{n.body}</span>
-                    </span>
-                    <span className={cx('mt-2 size-2 shrink-0 rounded-full', n.unread ? 'bg-cobalt' : 'bg-transparent')} aria-hidden />
-                    {n.unread && <span className="sr-only">Unread</span>}
-                  </Link>
+                  {/^https?:\/\//.test(n.href) ? (
+                    // Another site, like the admin app for admins: a plain link, opened in a new tab.
+                    <a href={n.href} target="_blank" rel="noopener noreferrer" onClick={() => markOne(n.id)} className={row}>
+                      {body}
+                    </a>
+                  ) : (
+                    <Link to={n.href} onClick={() => markOne(n.id)} className={row}>
+                      {body}
+                    </Link>
+                  )}
                 </li>
               )
             })}
