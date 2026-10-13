@@ -45,6 +45,10 @@ export interface ProofReview {
   flags: string[]
   hue: number
   hasFile: boolean
+  /** Flagged, and the challenge host didn't decide in time: ours to decide */
+  escalated?: boolean
+  /** Flagged proofs are rejected at this time if nobody confirms them */
+  rejectAt?: string | null
 }
 
 export interface RiskFlag {

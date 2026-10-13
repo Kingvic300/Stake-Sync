@@ -99,6 +99,11 @@ export function Reviews() {
 
               {r.note && <p className="mt-3 text-[15px]">“{r.note}”</p>}
               <p className="mt-1 text-sm text-slate">Submitted {timeAgo(r.submitted)}</p>
+              {r.escalated && (
+                <p className="mt-2 rounded-xl bg-miss/10 px-3 py-2 text-sm font-semibold text-miss">
+                  The host didn’t review this flagged proof. It’s rejected {r.rejectAt ? new Date(r.rejectAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'soon'} unless you approve it.
+                </p>
+              )}
 
               {r.flags.length > 0 && (
                 <ul className="mt-3 space-y-1.5">
