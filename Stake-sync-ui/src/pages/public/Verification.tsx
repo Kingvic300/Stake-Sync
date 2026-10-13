@@ -51,7 +51,7 @@ const adapters: { provider: Provider; counts: string[]; ignored: string[]; examp
   {
     provider: 'Camera',
     counts: ['Full push-ups, sit-ups and squats', 'Reps counted live by your phone camera', 'Sets spread across the day'],
-    ignored: ['Half reps that don’t go all the way down', 'Arm pumps while standing instead of push-ups', 'Video: it never leaves your phone'],
+    ignored: ['Half reps that don’t go all the way down', 'Arm pumps while standing instead of push-ups', 'Video, unless you choose to send it to the host'],
     example: '100 Push-ups a Day: 100 camera-counted reps on 18 of 21 days',
   },
   {
@@ -62,9 +62,9 @@ const adapters: { provider: Provider; counts: string[]; ignored: string[]; examp
   },
   {
     provider: 'Photo',
-    counts: ['A photo taken today of your progress', 'Approved by reviewers within hours', 'Anything without an integration'],
-    ignored: ['Old, edited or duplicate photos', 'The same photo used twice or by two accounts'],
-    example: 'Read 20 Pages a Day: a photo of the page you reached, reviewed by other readers',
+    counts: ['A photo or a short video taken today of your progress', 'Approved by the challenge host', 'If the host doesn’t review in time, checked against the challenge rules'],
+    ignored: ['Old, edited or duplicate photos and videos', 'Files whose dates don’t match the day', 'The same photo used twice or by two accounts'],
+    example: 'Read 20 Pages a Day: a photo of the page you reached, approved by the host',
   },
 ]
 

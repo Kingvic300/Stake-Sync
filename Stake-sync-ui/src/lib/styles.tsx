@@ -84,7 +84,7 @@ export function verifiedBy(providers: Provider[]) {
 /** How a challenge's progress gets checked, in plain words. */
 export function howChecked(providers: Provider[]) {
   if (providers.includes('Photo')) return 'You upload a photo each day. It’s checked for duplicates and edits, then reviewed by people before it counts'
-  if (providers.includes('Camera')) return 'Reps are counted by your phone camera in the Stake-Sync app. Video stays on your phone'
+  if (providers.includes('Camera')) return 'Reps are counted by your phone camera in the Stake-Sync app. Sending a video of the set to the host is up to you'
   if (providers.includes('Health')) return 'Read from Apple Health or Health Connect by the Stake-Sync mobile app. Manually added data doesn’t count'
   return `${providers.join(' and ')}, checked automatically. Provider outages never count against you`
 }

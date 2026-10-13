@@ -1,5 +1,5 @@
-import { Camera, Check, ExternalLink, Flag, ImageOff, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Camera, Check, ExternalLink, Flag, ImageOff, Play, X } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useAuth } from '../auth/context'
 import type { Person, ProofState } from '../data/types'
 import { api, ApiError, BASE } from '../lib/api'
@@ -25,6 +25,10 @@ interface Submission {
   status: 'pending_review' | 'auto_approved' | 'approved' | 'rejected'
   reviewReason?: string | null
   hasFile: boolean
+  /** For photo challenges: whether the proof is a photo or a video */
+  media: 'photo' | 'video' | null
+  /** A camera set with its recording attached */
+  hasClip: boolean
   user: Person
   /** Your own submission: someone else has to review it */
   mine: boolean
@@ -133,7 +137,13 @@ export function HostReview({ challengeId }: { challengeId: string }) {
                 const open = s.status === 'pending_review' && !s.mine
                 return (
                   <li key={s.id} className="flex flex-col overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70">
-                    {s.kind === 'photo' ? <Photo id={s.id} has={s.hasFile} /> : <RepsTile s={s} />}
+                    {s.media === 'video' ? (
+                      <Clip id={s.id} part="main" has={s.hasFile} />
+                    ) : s.kind === 'photo' ? (
+                      <Photo id={s.id} has={s.hasFile} />
+                    ) : (
+                      <RepsTile s={s} />
+                    )}
                     <div className="flex flex-1 flex-col p-4">
                       <div className="flex items-center gap-2.5">
                         <Avatar person={s.user} size={30} />
@@ -269,49 +279,88 @@ function RejectSheet({ s, busy, onClose, onReject }: { s: Submission; busy: bool
   )
 }
 
-/** Proof photos are private, so they're fetched with your session rather than linked. */
-function Photo({ id, has }: { id: string; has: boolean }) {
+/** Proof files are private, so they're fetched with your session rather than linked. */
+function useProofFile(id: string, part: 'main' | 'clip', load: boolean) {
   const { session } = useAuth()
-  const [url, setUrl] = useState<string | null>(null)
+  const [file, setFile] = useState<{ url: string; video: boolean } | null>(null)
   const [failed, setFailed] = useState(false)
   const token = session?.accessToken
   useEffect(() => {
-    if (!has) return
+    if (!load) return
     const ctrl = new AbortController()
     let made: string | null = null
-    fetch(`${BASE}/verification/proofs/file/${id}`, { signal: ctrl.signal, headers: token ? { Authorization: `Bearer ${token}` } : {} })
+    fetch(`${BASE}/verification/proofs/file/${id}${part === 'clip' ? '?part=clip' : ''}`, {
+      signal: ctrl.signal,
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
       .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
       .then((b) => {
         made = URL.createObjectURL(b)
-        setUrl(made)
+        setFile({ url: made, video: b.type.startsWith('video/') })
       })
       .catch(() => !ctrl.signal.aborted && setFailed(true))
     return () => {
       ctrl.abort()
       if (made) URL.revokeObjectURL(made)
     }
-  }, [id, has, token])
-  if (!has || failed) {
-    return (
-      <div className="grid aspect-[4/3] place-items-center bg-ground text-slate">
-        <ImageOff size={24} aria-label="Photo unavailable" />
-      </div>
-    )
-  }
-  if (!url) return <Bone className="aspect-[4/3] w-full rounded-none" />
+  }, [id, part, load, token])
+  return { file, failed }
+}
+
+const Unavailable = ({ label }: { label: string }) => (
+  <div className="grid aspect-[4/3] place-items-center bg-ground text-slate">
+    <ImageOff size={24} aria-label={label} />
+  </div>
+)
+
+function Photo({ id, has }: { id: string; has: boolean }) {
+  const { file, failed } = useProofFile(id, 'main', has)
+  if (!has || failed) return <Unavailable label="Photo unavailable" />
+  if (!file) return <Bone className="aspect-[4/3] w-full rounded-none" />
   return (
-    <a href={url} target="_blank" rel="noopener noreferrer" className="block bg-ground">
-      <img src={url} alt="Submitted proof" className="aspect-[4/3] w-full object-contain" />
+    <a href={file.url} target="_blank" rel="noopener noreferrer" className="block bg-ground">
+      <img src={file.url} alt="Submitted proof" className="aspect-[4/3] w-full object-contain" />
     </a>
   )
 }
 
+/** Videos are large, so they load when the host presses play. */
+function Clip({ id, part, has, cover }: { id: string; part: 'main' | 'clip'; has: boolean; cover?: ReactNode }) {
+  const [play, setPlay] = useState(false)
+  const { file, failed } = useProofFile(id, part, has && play)
+  if (!has) return <Unavailable label="Video deleted after review" />
+  if (failed) return <Unavailable label="Video unavailable" />
+  if (play && file) return <video src={file.url} controls autoPlay playsInline className="aspect-[4/3] w-full bg-ink object-contain" />
+  return (
+    <button
+      type="button"
+      onClick={() => setPlay(true)}
+      aria-label="Play the video"
+      className="group relative flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 bg-ink text-white"
+    >
+      {cover}
+      <span className={cx('grid size-14 place-items-center rounded-full bg-white/15 transition-colors group-hover:bg-white/25', play && 'is-busy')}>
+        <Play size={24} className="translate-x-0.5" fill="currentColor" />
+      </span>
+      <span className="text-sm text-white/70">{play ? 'Loading the video' : 'Watch the video'}</span>
+    </button>
+  )
+}
+
 function RepsTile({ s }: { s: Submission }) {
+  const count = (
+    <span className="flex items-center gap-2">
+      <Camera size={18} className="text-white/60" />
+      <span className="font-display text-3xl font-bold tabular">{s.reps ?? s.value ?? 0}</span>
+      <span className="text-sm text-white/60">reps counted</span>
+    </span>
+  )
+  if (s.hasClip) return <Clip id={s.id} part="clip" has cover={count} />
   return (
     <div className="flex aspect-[4/3] flex-col items-center justify-center gap-1 bg-ink text-white">
       <Camera size={22} className="text-white/60" />
       <span className="font-display text-4xl font-bold tabular">{s.reps ?? s.value ?? 0}</span>
-      <span className="text-sm text-white/60">{s.kind === 'camera' ? 'reps counted' : 'recorded'}</span>
+      <span className="text-sm text-white/60">{s.kind === 'camera' ? 'reps counted, no video' : 'recorded'}</span>
     </div>
   )
 }

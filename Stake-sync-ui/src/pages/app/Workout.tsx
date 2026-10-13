@@ -3,7 +3,7 @@ import { ArrowLeft, Camera, Check, EyeOff, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Bone } from '../../components/Skeleton'
-import { Button } from '../../components/ui'
+import { Button, Toggle } from '../../components/ui'
 import type { Challenge } from '../../data/types'
 import { api, ApiError } from '../../lib/api'
 import { useApiData } from '../../lib/useApiData'
@@ -14,8 +14,13 @@ import { gsap, prefersMotion } from '../../lib/gsap'
 import { exerciseNames, initialCounter, step, type CounterState } from '../../lib/reps'
 import { reportError } from '../../lib/report'
 import { useToast } from '../../toast/context'
+import { recordingType, VIDEO_KEEP_DAYS } from '../../lib/video'
 
 // Wasm comes from the CDN matching the installed package; the model can be self-hosted later.
+/** Cap on the recorded set: keeps uploads inside the API's 30 MB limit. */
+const CLIP_MAX_SECONDS = 180
+const CLIP_MAX_BYTES = 25 * 1024 * 1024
+
 const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.1.0/wasm'
 const MODEL =
   import.meta.env.VITE_POSE_MODEL_URL ||
@@ -57,6 +62,11 @@ function WorkoutBody({ c }: { c: Challenge | null }) {
   const angles = useRef<number[]>([])
   const lastSample = useRef(0)
   const startedIso = useRef('')
+  // Optional recording of the set, so the host can watch it.
+  const canRecord = recordingType() !== null
+  const [recordVideo, setRecordVideo] = useState(canRecord)
+  const recorder = useRef<MediaRecorder | null>(null)
+  const chunks = useRef<Blob[]>([])
 
   function stop() {
     cancelAnimationFrame(raf.current)
@@ -65,6 +75,7 @@ function WorkoutBody({ c }: { c: Challenge | null }) {
   }
 
   useEffect(() => () => {
+    if (recorder.current?.state === 'recording') recorder.current.stop()
     stop()
     landmarker.current?.close()
   }, [])
@@ -115,6 +126,7 @@ function WorkoutBody({ c }: { c: Challenge | null }) {
       setStartedAt(clock())
       setElapsed(0)
       setStage('live')
+      startRecording(stream.current!)
       loop()
     } catch (e) {
       reportError(e, { where: 'pose-model' })
@@ -149,7 +161,39 @@ function WorkoutBody({ c }: { c: Challenge | null }) {
     raf.current = requestAnimationFrame(loop)
   }
 
-  function finish() {
+  /** Records the set for the host, up to 3 minutes and about 25 MB, while the camera runs. */
+  function startRecording(s: MediaStream) {
+    const type = recordingType()
+    if (!recordVideo || !type) return
+    chunks.current = []
+    const r = new MediaRecorder(s, { mimeType: type, videoBitsPerSecond: 600_000 })
+    let bytes = 0
+    r.ondataavailable = (e) => {
+      if (!e.data.size) return
+      bytes += e.data.size
+      chunks.current.push(e.data)
+      if (bytes > CLIP_MAX_BYTES && r.state === 'recording') r.stop()
+    }
+    r.start(1000)
+    recorder.current = r
+    window.setTimeout(() => r.state === 'recording' && r.stop(), CLIP_MAX_SECONDS * 1000)
+  }
+
+  /** Stops the recording (if any) and hands back the clip. */
+  function stopRecording(): Promise<Blob | null> {
+    const r = recorder.current
+    recorder.current = null
+    if (!r) return Promise.resolve(null)
+    const done = () => (chunks.current.length ? new Blob(chunks.current, { type: r.mimeType.split(';')[0] }) : null)
+    if (r.state === 'inactive') return Promise.resolve(done())
+    return new Promise((resolve) => {
+      r.onstop = () => resolve(done())
+      r.stop()
+    })
+  }
+
+  async function finish() {
+    const clip = await stopRecording()
     stop()
     const reps = state.current.reps
     setStage('done')
@@ -158,12 +202,23 @@ function WorkoutBody({ c }: { c: Challenge | null }) {
     setDoneToday((d) => d + reps)
     const names = exerciseNames[exercise]
     const durationSec = Math.min(7200, Math.max(1, Math.round((clock() - startedAt) / 1000)))
-    api('/verification/proofs/camera', { method: 'POST', body: { challengeId: c.id, reps, durationSec, angles: angles.current, startedAt: startedIso.current } })
-      .then(() => toast({ title: `${reps} ${reps === 1 ? names.one : names.many} counted`, body: 'Sent for today’s check.' }))
-      .catch((err) => {
-        setDoneToday((d) => d - reps)
-        toast({ tone: 'error', title: 'Set not saved', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+    try {
+      const proof = await api<{ id: string }>('/verification/proofs/camera', {
+        method: 'POST',
+        body: { challengeId: c.id, reps, durationSec, angles: angles.current, startedAt: startedIso.current },
       })
+      toast({ title: `${reps} ${reps === 1 ? names.one : names.many} counted`, body: clip ? 'Sent for today’s check. Uploading the video for the host…' : 'Sent for today’s check.' })
+      if (clip) {
+        const form = new FormData()
+        form.append('file', new File([clip], `set.${clip.type === 'video/mp4' ? 'mp4' : 'webm'}`, { type: clip.type }))
+        api(`/verification/proofs/${proof.id}/clip`, { method: 'POST', body: form })
+          .then(() => toast({ title: 'Video attached', body: 'The host can watch your set.', inbox: false }))
+          .catch((err) => toast({ tone: 'error', title: 'Video not attached', body: err instanceof ApiError ? err.message : 'Your reps still count.', inbox: false }))
+      }
+    } catch (err) {
+      setDoneToday((d) => d - reps)
+      toast({ tone: 'error', title: 'Set not saved', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+    }
   }
 
   if (!c) {
@@ -213,7 +268,7 @@ function WorkoutBody({ c }: { c: Challenge | null }) {
           {stage === 'denied' && (
             <Notice
               title="Camera access is off"
-              body="Allow camera access for Stake-Sync in your browser’s site settings, then try again. Video never leaves your phone."
+              body="Allow camera access for Stake-Sync in your browser’s site settings, then try again."
               onRetry={start}
             />
           )}
@@ -281,9 +336,20 @@ function WorkoutBody({ c }: { c: Challenge | null }) {
                 <li>Only full reps count: all the way down and back up.</li>
                 <li className="flex items-start gap-2 text-slate">
                   <EyeOff size={17} className="mt-0.5 shrink-0" />
-                  Video is processed on your phone and never uploaded. We keep the count and 3 small snapshots so a reviewer can check the set if needed.
+                  {recordVideo
+                    ? `Reps are counted on your phone. The video goes only to the host and Stake-Sync reviewers, and is deleted ${VIDEO_KEEP_DAYS} days after review.`
+                    : 'Video is processed on your phone and never uploaded. We keep the count and 3 small snapshots so a reviewer can check the set if needed.'}
                 </li>
               </ul>
+              {canRecord && (
+                <div className="mt-5 flex items-center justify-between gap-4 rounded-2xl bg-ground px-4 py-3">
+                  <span>
+                    <span className="block text-[15px] font-semibold">Send a video of the set</span>
+                    <span className="block text-sm text-slate">Helps the host approve it. First 3 minutes.</span>
+                  </span>
+                  <Toggle checked={recordVideo} onChange={setRecordVideo} label="Send a video of the set" />
+                </div>
+              )}
               <Button size="lg" className="mt-6 w-full" onClick={start}>
                 <Camera size={18} /> Start a set
               </Button>
@@ -300,7 +366,7 @@ function WorkoutBody({ c }: { c: Challenge | null }) {
           ) : stage === 'live' ? (
             <div className="rounded-3xl bg-surface p-6 ring-1 ring-line/70">
               <p className="text-[15px] text-slate">Keep going. Tap finish when you’re done with this set.</p>
-              <Button size="lg" className="mt-5 w-full" onClick={finish}>
+              <Button size="lg" className="mt-5 w-full" onClick={() => void finish()}>
                 Finish set
               </Button>
             </div>
