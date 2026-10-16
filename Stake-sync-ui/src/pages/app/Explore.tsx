@@ -7,7 +7,7 @@ import { RetryPanel } from '../../components/RetryPanel'
 import { ChallengeRowsSkeleton } from '../../components/Skeleton'
 import { Button, ProviderMark } from '../../components/ui'
 import { categories } from '../../data/categories'
-import type { Category, Challenge, Difficulty, Privacy, Provider } from '../../data/types'
+import { PROVIDERS, type Category, type Challenge, type Difficulty, type Privacy, type Provider } from '../../data/types'
 import { cx } from '../../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
 import { inputBase } from '../../lib/styles'
@@ -356,7 +356,7 @@ function FilterSheet({ all, value, onApply, onClose }: { all: Challenge[]; value
       <fieldset className="mt-6">
         <legend className="text-sm font-semibold">Verified by</legend>
         <div className="mt-2.5 flex flex-wrap gap-2">
-          {(['GitHub', 'Solana', 'LeetCode', 'Codeforces', 'WakaTime', 'Camera', 'Health', 'Photo'] as const).map((p) => (
+          {PROVIDERS.map((p) => (
             <Chip key={p} on={f.providers.includes(p)} onClick={() => setF({ ...f, providers: toggle(f.providers, p) })}>
               <ProviderMark provider={p} size={14} tone={!f.providers.includes(p)} /> {p}
             </Chip>

@@ -16,7 +16,7 @@ const loop = [
   ['Join', 'Read every rule up front, then accept them before you commit.'],
   ['Stake', 'Put down the stake from your balance. It goes into escrow, not to us.'],
   ['Perform', 'Do the work: code, run, solve, ship.'],
-  ['Verify', 'GitHub, Solana, LeetCode, Codeforces or WakaTime confirm it automatically.'],
+  ['Verify', 'The apps you already use (GitHub, Duolingo, Chess.com, LeetCode and more), your phone or a reviewed photo prove it.'],
   ['Interact', 'Chat, cheer people on and watch the leaderboard move.'],
   ['Complete', 'Hit the requirement by the end date.'],
   ['Settle', 'The escrow program pays out by the rules everyone agreed to.'],

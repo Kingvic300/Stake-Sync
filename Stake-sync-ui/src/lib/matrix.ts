@@ -71,6 +71,14 @@ function autoRows(p: Provider, m: MatrixInput): MatrixRow[] {
     }
     case 'WakaTime':
       return [auto('wk', daily ? `${v.wakatime?.minMinutes ?? 30} minutes of tracked coding` : `${plural(m.targetCount ?? 0, 'hour')} of tracked coding`, 'WakaTime, checked automatically')]
+    case 'Duolingo':
+      return [auto('duo', daily ? `A Duolingo lesson (${v.duolingo?.minXp ?? 10}+ XP)` : `${plural(m.targetCount ?? 0, 'XP', 'XP')} earned on Duolingo`, 'Duolingo, checked automatically', daily ? 'Your streak has to move that day. A streak freeze doesn’t count.' : undefined)]
+    case 'Chess.com':
+    case 'Lichess': {
+      const c = (p === 'Lichess' ? v.lichess : v.chesscom) ?? { minGames: 1 }
+      const noun = `${c.ratedOnly ? 'rated ' : ''}${c.winsOnly ? 'win' : 'game'}`
+      return [auto(p === 'Lichess' ? 'li' : 'chess', daily ? `${plural(c.minGames, noun)} on ${p}` : `${plural(m.targetCount ?? 0, noun)} on ${p}`, `${p}, checked automatically`, 'Aborted games don’t count.')]
+    }
     case 'Solana': {
       const s = v.solana
       const what = s?.activity === 'deploy' ? 'a program deployment' : s?.activity === 'program' ? `a transaction with program ${s.programId?.slice(0, 6)}…` : 'an on-chain transaction'

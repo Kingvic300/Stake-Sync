@@ -12,6 +12,9 @@ const titles: Record<Provider, string> = {
   LeetCode: 'LeetCode',
   Codeforces: 'Codeforces',
   WakaTime: 'WakaTime',
+  Duolingo: 'Duolingo',
+  'Chess.com': 'Chess.com',
+  Lichess: 'Lichess',
   Camera: 'Phone camera',
   Health: 'Phone health data',
   Photo: 'Photo proof',
@@ -47,6 +50,24 @@ const adapters: { provider: Provider; counts: string[]; ignored: string[]; examp
     counts: ['Minutes of coding tracked in your editor', 'Coding time on the days you need it', 'Time per project and language'],
     ignored: ['Time with the editor open but idle', 'Time added by hand'],
     example: 'Code an Hour a Day: 60 tracked minutes on 25 of 30 days',
+  },
+  {
+    provider: 'Duolingo',
+    counts: ['A lesson on the day: your streak moved and you earned XP', 'Total XP earned during the challenge'],
+    ignored: ['Streak freezes', 'XP from before the challenge started'],
+    example: 'Duolingo streak, no excuses: a 20 XP lesson on 27 of 30 days',
+  },
+  {
+    provider: 'Chess.com',
+    counts: ['Finished games on the day', 'Rated games or wins only, if the host says so', 'Total games or wins'],
+    ignored: ['Aborted games', 'Games from before the challenge started'],
+    example: 'Chess.com grind: 3 finished games on 18 of 21 days',
+  },
+  {
+    provider: 'Lichess',
+    counts: ['Finished games on the day', 'Rated games or wins only, if the host says so', 'Total games or wins'],
+    ignored: ['Aborted games', 'Games from before the challenge started'],
+    example: '50 wins on Lichess: 50 rated wins in 30 days',
   },
   {
     provider: 'Camera',
@@ -231,7 +252,7 @@ export function Verification() {
             />
             <ul data-reveal-group className="mt-8 space-y-4 text-[16px]">
               {[
-                'Each GitHub, LeetCode, Codeforces or WakaTime account, or wallet, can belong to only one Stake-Sync profile.',
+                'Each GitHub, LeetCode, Codeforces, WakaTime, Duolingo, Chess.com or Lichess account, or wallet, can belong to only one Stake-Sync profile.',
                 'We look for repeated funding patterns, identical proofs and coordinated farming.',
                 'Suspicious activity is reviewed by a person before any action is taken on your money.',
               ].map((t) => (
@@ -294,7 +315,7 @@ export function Verification() {
       </section>
 
       <div className="h-20" />
-      <CtaBand title="Let your work speak for itself" body="Connect GitHub, Solana, LeetCode, Codeforces or WakaTime once, and every challenge verifies itself." />
+      <CtaBand title="Let your work speak for itself" body="Connect GitHub, Duolingo, Chess.com, LeetCode or anything else you already use once, and every challenge verifies itself." />
     </div>
   )
 }

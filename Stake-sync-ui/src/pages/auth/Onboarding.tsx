@@ -15,8 +15,35 @@ import { embeddedWalletsEnabled, onrampEnabled } from '../../lib/payments'
 import { inputClass } from '../../lib/styles'
 import { useToast } from '../../toast/context'
 
-type Step = 'profile' | 'experience' | 'money' | 'interests' | 'accounts'
-const order: Step[] = ['profile', 'experience', 'money', 'interests', 'accounts']
+// Goals first, so the apps we ask for match them. Money comes last: free challenges don't need it.
+type Step = 'profile' | 'interests' | 'accounts' | 'experience' | 'money'
+const order: Step[] = ['profile', 'interests', 'accounts', 'experience', 'money']
+
+/** Apps people can connect here, and what each one proves. */
+const TOOLS: Partial<Record<Provider, string>> = {
+  Duolingo: 'Your daily streak and XP',
+  'Chess.com': 'Games you play and win',
+  Lichess: 'Games you play and win',
+  GitHub: 'Commits, pull requests and releases',
+  LeetCode: 'Accepted submissions',
+  Codeforces: 'Accepted solutions and problem ratings',
+  WakaTime: 'Minutes of coding a day',
+}
+
+/** Which apps matter for each goal. Goals that aren't listed use the camera, health data or photos. */
+const TOOLS_FOR: Partial<Record<Category, Provider[]>> = {
+  Coding: ['GitHub', 'LeetCode', 'Codeforces', 'WakaTime'],
+  Web3: ['GitHub'],
+  Building: ['GitHub', 'WakaTime'],
+  Learning: ['Duolingo', 'LeetCode'],
+  Languages: ['Duolingo'],
+  Gaming: ['Chess.com', 'Lichess'],
+}
+
+function toolsFor(interests: Category[]): Provider[] {
+  if (!interests.length) return ['Duolingo', 'Chess.com', 'GitHub', 'LeetCode']
+  return [...new Set(interests.flatMap((c) => TOOLS_FOR[c] ?? []))]
+}
 
 export function Onboarding() {
   const { session, live, completeOnboarding, updateProfile } = useAuth()
@@ -59,7 +86,7 @@ export function Onboarding() {
   }
 
   function finish() {
-    completeOnboarding(path ?? 'local')
+    completeOnboarding(path ?? 'local', interests)
     navigate(takeNext() ?? '/overview', { replace: true })
   }
 
@@ -69,18 +96,20 @@ export function Onboarding() {
   // Every step's primary action lives in the same pinned footer, so it never moves.
   const primary: { label: string; disabled?: boolean; form?: string } = {
     profile: { label: saving ? 'Saving' : 'Continue', disabled: !name.trim() || !usernameOk, form: 'profile-form' },
-    experience: { label: 'Continue', disabled: !path },
-    money: { label: funded ? 'Continue' : 'Skip for now' },
     interests: { label: interests.length ? 'Continue' : 'Skip for now' },
-    accounts: { label: 'Go to my dashboard' },
+    accounts: { label: linked.length > (session?.connected?.length ?? 0) ? 'Continue' : 'Skip for now' },
+    experience: { label: 'Continue', disabled: !path },
+    money: { label: funded ? 'Go to my dashboard' : 'Skip for now' },
   }[step]
 
   function onPrimary() {
-    if (step === 'experience') go('money')
-    else if (step === 'money') go('interests')
-    else if (step === 'interests') go('accounts')
-    else if (step === 'accounts') finish()
+    if (step === 'interests') go('accounts')
+    else if (step === 'accounts') go('experience')
+    else if (step === 'experience') go('money')
+    else if (step === 'money') finish()
   }
+
+  const tools = toolsFor(interests)
 
   return (
     <div ref={root} className="flex min-h-[calc(100dvh-5.75rem)] flex-col">
@@ -157,9 +186,10 @@ export function Onboarding() {
 
         {step === 'experience' && (
           <>
-            <h1 className="text-4xl font-bold">Hi {first}. Have you used a crypto wallet before?</h1>
+            <h1 className="text-4xl font-bold">Last thing, {first}. Have you used a crypto wallet before?</h1>
             <p className="mt-3 text-slate">
-              Stakes are paid in USDC, a digital dollar. We’ll set you up either way.
+              Stakes are paid in USDC, a digital dollar. You only need this to put money on a challenge; free ones work
+              without it. We’ll set you up either way.
             </p>
             <div className="mt-8 space-y-3">
               <Choice
@@ -200,8 +230,8 @@ export function Onboarding() {
 
         {step === 'interests' && (
           <>
-            <h1 className="text-4xl font-bold">What do you want to get better at?</h1>
-            <p className="mt-3 text-slate">Pick a few. We’ll recommend challenges that fit.</p>
+            <h1 className="text-4xl font-bold">Hi {first}. What are you locking in on?</h1>
+            <p className="mt-3 text-slate">Pick a few. We’ll show you challenges that fit, and only ask for the apps that matter.</p>
             <div className="mt-8 flex flex-wrap gap-2">
               {categories.map((c) => {
                 const on = interests.includes(c)
@@ -227,45 +257,43 @@ export function Onboarding() {
 
         {step === 'accounts' && (
           <>
-            <h1 className="text-4xl font-bold">Connect the tools that prove your progress</h1>
+            <h1 className="text-4xl font-bold">{tools.length ? 'Got any of these?' : 'Nothing to connect'}</h1>
             <p className="mt-3 text-slate">
-              Challenges check these automatically. Each account can only be linked to one Stake-Sync profile.
+              {tools.length
+                ? 'Connect what you already use and those challenges check themselves. It’s optional: you can skip this and connect later, only when a challenge needs it.'
+                : 'Your goals are checked with your phone camera, your step count or a photo, so there’s no app to link.'}
             </p>
-            <ul className="mt-8 space-y-2">
-              {(
-                [
-                  ['GitHub', 'Commits, pull requests and releases'],
-                  ['LeetCode', 'Accepted submissions'],
-                  ['Codeforces', 'Accepted solutions and problem ratings'],
-                  ['WakaTime', 'Minutes of coding a day'],
-                ] as const
-              ).map(([p, what]) => {
-                const on = linked.includes(p)
-                return (
-                  <li key={p} className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3.5 ring-1 ring-line">
-                    <ProviderMark provider={p} size={22} />
-                    <div className="flex-1">
-                      <div className="font-semibold">{p}</div>
-                      <div className="text-sm text-slate">{what}</div>
-                    </div>
-                    {on ? (
-                      <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-calm">
-                        <Check size={16} strokeWidth={3} /> Connected
-                      </span>
-                    ) : (
-                      <Button size="sm" variant="secondary" onClick={() => setConnecting(p)}>
-                        Connect
-                      </Button>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
+            {tools.length > 0 && (
+              <ul className="mt-8 space-y-2">
+                {tools.map((p) => {
+                  const on = linked.includes(p)
+                  return (
+                    <li key={p} className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3.5 ring-1 ring-line">
+                      <ProviderMark provider={p} size={22} />
+                      <div className="flex-1">
+                        <div className="font-semibold">{p}</div>
+                        <div className="text-sm text-slate">{TOOLS[p]}</div>
+                      </div>
+                      {on ? (
+                        <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-calm">
+                          <Check size={16} strokeWidth={3} /> Connected
+                        </span>
+                      ) : (
+                        <Button size="sm" variant="secondary" onClick={() => setConnecting(p)}>
+                          Connect
+                        </Button>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+            <p className="mt-4 text-sm text-slate">
+              We only read what a challenge checks, never your password. Each account can be linked to one Stake-Sync profile.
+              {tools.length > 0 && ' Fitness, posting, reading and the rest use your camera, steps or a photo instead.'}
+            </p>
             {connecting && (
               <ConnectProviderSheet provider={connecting} onClose={() => setConnecting(null)} onConnected={(x) => setLinked((v) => [...v, x])} />
-            )}
-            {path === 'connect' && (
-              <p className="mt-4 text-sm text-slate">Your Solana wallet is already linked for on-chain challenges.</p>
             )}
           </>
         )}

@@ -7,13 +7,24 @@ export type Category =
   | 'Writing'
   | 'Content Creation'
   | 'Productivity'
+  | 'Gaming'
+  | 'Languages'
+  | 'Social'
+  | 'Lifestyle'
 
 /**
- * How progress is proven. GitHub/Solana/LeetCode/Codeforces/WakaTime are API integrations; Camera counts reps
+ * How progress is proven. GitHub/Solana/LeetCode/Codeforces/WakaTime/Duolingo/Chess.com/Lichess are API
+ * integrations; Camera counts reps
  * on-device in the app; Health reads Apple Health or Health Connect through the mobile app;
  * Photo is uploaded proof that is checked and reviewed before it counts.
  */
-export type Provider = 'GitHub' | 'Solana' | 'LeetCode' | 'Codeforces' | 'WakaTime' | 'Camera' | 'Health' | 'Photo'
+export type Provider = 'GitHub' | 'Solana' | 'LeetCode' | 'Codeforces' | 'WakaTime' | 'Duolingo' | 'Chess.com' | 'Lichess' | 'Camera' | 'Health' | 'Photo'
+
+/** Every provider, in the order pickers and filters list them. */
+export const PROVIDERS: Provider[] = ['GitHub', 'Solana', 'LeetCode', 'Codeforces', 'WakaTime', 'Duolingo', 'Chess.com', 'Lichess', 'Camera', 'Health', 'Photo']
+
+/** The API's key for a provider ("Chess.com" is "chesscom"). */
+export const providerKey = (p: Provider) => p.toLowerCase().replace(/[^a-z]/g, '')
 
 export type Exercise = 'pushups' | 'situps' | 'squats'
 
@@ -242,6 +253,12 @@ export interface Criterion {
   required: boolean
 }
 
+export interface ChessSettings {
+  minGames: number
+  ratedOnly?: boolean
+  winsOnly?: boolean
+}
+
 /** A challenge's verification settings, as the API stores them (locked with the rules). */
 export interface VerificationSettings {
   github?: { minChangedLines?: number; countPullRequests?: boolean; mergedOnly?: boolean; repo?: string; minCommits?: number; languages?: string[]; paths?: string[] }
@@ -249,6 +266,9 @@ export interface VerificationSettings {
   leetcode?: { newOnly: boolean; minDifficulty?: 'Easy' | 'Medium' | 'Hard'; minMediumHard?: number; assigned?: 'daily' | 'list'; schedule?: string[][] }
   codeforces?: { minRating?: number }
   wakatime?: { minMinutes: number }
+  duolingo?: { minXp: number }
+  chesscom?: ChessSettings
+  lichess?: ChessSettings
   camera?: { exercise: Exercise; reps: number }
   health?: { metric: 'steps' | 'distance'; threshold: number }
   photo?: { instructions: string }

@@ -2,7 +2,7 @@ import { Check, Copy, ShieldCheck } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useLocation } from 'react-router'
 import { useAuth } from '../auth/context'
-import type { Provider } from '../data/types'
+import { providerKey, type Provider } from '../data/types'
 import { api, ApiError } from '../lib/api'
 import { cx } from '../lib/format'
 import { startOAuth, type OAuthProvider } from '../lib/oauth'
@@ -54,6 +54,56 @@ const codeSites: Partial<Record<Provider, { field: string; hint: string; where: 
       'Come back here and tap “I’ve added the code”. Once you’re connected you can delete it.',
     ],
   },
+  Duolingo: {
+    field: 'Duolingo username',
+    why: 'Stake-Sync reads your public Duolingo profile (streak and XP) to check each day automatically. We never ask for your Duolingo password.',
+    find: 'Open your profile on Duolingo. Your username is under your name, and the last part of duolingo.com/profile/your-username.',
+    example: 'e.g. luis',
+    keep: 'Keep your Duolingo profile public, or we can’t see your streak and your days can’t be verified.',
+    hint: 'From your profile link: duolingo.com/profile/username',
+    where: 'your Duolingo bio',
+    open: () => 'https://www.duolingo.com/settings/profile',
+    openLabel: 'Open Duolingo’s profile settings',
+    steps: [
+      'Copy the code above.',
+      'Open Duolingo’s profile settings in a browser (the link below). The bio can’t be edited in every version of the app.',
+      'Paste the code into “Bio” and click “Save changes”.',
+      'Come back here and tap “I’ve added the code”. Once you’re connected you can delete it.',
+    ],
+  },
+  'Chess.com': {
+    field: 'Chess.com username',
+    why: 'Stake-Sync reads your public Chess.com games to check each day automatically. We never ask for your Chess.com password.',
+    find: 'Your username is shown on your Chess.com profile, and is the last part of chess.com/member/your-username.',
+    example: 'e.g. hikaru',
+    hint: 'From your profile link: chess.com/member/username',
+    where: 'your name or location on Chess.com (Settings → Profile)',
+    open: () => 'https://www.chess.com/settings/profile',
+    openLabel: 'Open Chess.com Settings → Profile',
+    steps: [
+      'Copy the code above.',
+      'Open Chess.com Settings → Profile (the link below).',
+      'Paste the code into “Location” (or the end of your last name).',
+      'Click “Save”.',
+      'Come back here and tap “I’ve added the code”. Once you’re connected you can delete it.',
+    ],
+  },
+  Lichess: {
+    field: 'Lichess username',
+    why: 'Stake-Sync reads your public Lichess games to check each day automatically. We never ask for your Lichess password.',
+    find: 'Your username is shown at the top right on Lichess, and is the last part of lichess.org/@/your-username.',
+    example: 'e.g. thibault',
+    hint: 'From your profile link: lichess.org/@/username',
+    where: 'your Lichess bio',
+    open: () => 'https://lichess.org/account/profile',
+    openLabel: 'Open Lichess’s Edit profile page',
+    steps: [
+      'Copy the code above.',
+      'Open Lichess Preferences → Edit profile (the link below).',
+      'Paste the code into “Biography” and click “Submit”.',
+      'Come back here and tap “I’ve added the code”. Once you’re connected you can delete it.',
+    ],
+  },
 }
 
 const oauthSlug: Partial<Record<Provider, OAuthProvider>> = { GitHub: 'github', WakaTime: 'wakatime' }
@@ -69,7 +119,8 @@ function proofSteps(site: NonNullable<(typeof codeSites)[Provider]>) {
 
 /**
  * Connects a verification account. OAuth providers hand off to the provider's own consent page;
- * LeetCode and Codeforces have no OAuth, so ownership is proven by a short code on the profile.
+ * LeetCode, Codeforces, Duolingo, Chess.com and Lichess have no OAuth, so ownership is proven by a
+ * short code on the profile.
  */
 export function ConnectProviderSheet({ provider, onClose, onConnected }: { provider: Provider; onClose: () => void; onConnected: (provider: Provider) => void }) {
   const toast = useToast()
@@ -84,7 +135,7 @@ export function ConnectProviderSheet({ provider, onClose, onConnected }: { provi
   if (provider === 'Health') return <HealthAppSheet onClose={onClose} />
 
   const site = codeSites[provider] ?? codeSites.LeetCode!
-  const slug = provider.toLowerCase()
+  const slug = providerKey(provider)
 
   function done() {
     toast({ title: `${provider} connected`, body: 'Challenges that use it will now verify automatically.' })

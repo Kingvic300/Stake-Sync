@@ -150,11 +150,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshUser,
       setProfile: (name: string, username: string) => session && update({ ...session, name, username }),
       updateProfile,
-      completeOnboarding: (walletPath: WalletPath) => {
+      completeOnboarding: (walletPath: WalletPath, interests?: string[]) => {
         if (!session) return
         update({ ...session, onboarded: true, walletPath })
         // If this doesn't land, the next sign-in simply offers onboarding again.
-        api<ApiUser>('/me', { method: 'PATCH', body: { onboarded: true, fundingPreference: walletPath === 'connect' ? 'wallet' : 'local' } })
+        api<ApiUser>('/me', { method: 'PATCH', body: { onboarded: true, fundingPreference: walletPath === 'connect' ? 'wallet' : 'local', ...(interests?.length ? { interests } : {}) } })
           .then(sync)
           .catch((e) => reportError(e, { where: 'complete onboarding' }))
       },

@@ -60,7 +60,8 @@ export interface AuthValue {
   setProfile: (name: string, username: string) => void
   /** Saves at once, then confirms with the API. Rejects with the API's message if it refuses. */
   updateProfile: (changes: ProfileChanges) => Promise<void>
-  completeOnboarding: (walletPath: WalletPath) => void
+  /** Interests are saved with it, so recommendations can use them. */
+  completeOnboarding: (walletPath: WalletPath, interests?: string[]) => void
   signOut: () => void
 }
 

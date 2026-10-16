@@ -19,6 +19,7 @@ export function Landing() {
   return (
     <div ref={root}>
       <Hero />
+      <Anything />
       <OpenNow />
       <MoneyPath />
       <Forgiveness />
@@ -189,13 +190,14 @@ function Hero() {
       <div className="mx-auto grid max-w-[120rem] items-center gap-12 px-4 pt-12 pb-16 sm:px-6 lg:px-12 2xl:px-16 md:pt-20 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:pb-24">
         <div>
           <h1 className="text-[clamp(2.75rem,7vw,5.25rem)] leading-[0.98] font-extrabold tracking-[-0.035em]">
-            <span data-hero-line className="block">Commit to it.</span>
+            <span data-hero-line className="block">Lock in.</span>
             <span data-hero-line className="block">Prove it.</span>
             <span data-hero-line className="block">Get paid for it.</span>
           </h1>
           <p className="mt-6 max-w-[34rem] text-lg text-slate sm:text-xl">
-            Join coding, fitness and learning challenges with a USDC stake. GitHub, LeetCode, Codeforces, WakaTime and Solana
-            confirm your progress automatically. Finish, and your stake comes back with a share of the sponsor rewards.
+            Bet on yourself. Duolingo streaks, chess grinds, 10k steps, daily posts, shipping code: pick a challenge, put a USDC
+            stake on it, and the apps you already use prove you showed up. Finish, and your stake comes back with your share of
+            the rewards.
           </p>
           <div className="mt-8 grid gap-3 sm:flex">
             <Button to="/signup" size="lg">
@@ -285,6 +287,51 @@ function Hero() {
 }
 
 /* ------------------------------------------------------------- Open now */
+
+/* ------------------------------------------------------------ Anything */
+
+const VIBES: { title: string; how: string; provider: Provider }[] = [
+  { title: 'Duolingo streak, no excuses', how: 'Your streak, checked daily', provider: 'Duolingo' },
+  { title: 'Chess.com grind', how: '3 games a day, read from your account', provider: 'Chess.com' },
+  { title: 'Touch grass daily', how: 'A photo outside, reviewed', provider: 'Photo' },
+  { title: 'Rizz era', how: 'Talk to someone new every day', provider: 'Photo' },
+  { title: 'Main character walk', how: '10k steps from your phone', provider: 'Health' },
+  { title: 'Post every day', how: 'TikTok, Reels or Shorts, screenshot proof', provider: 'Photo' },
+  { title: '50 wins on Lichess', how: 'Only wins move the bar', provider: 'Lichess' },
+  { title: 'Lock in on LeetCode', how: 'A new problem a day', provider: 'LeetCode' },
+  { title: '100 push-ups a day', how: 'Counted by your camera', provider: 'Camera' },
+  { title: 'Read 10 pages a day', how: 'A photo of the page', provider: 'Photo' },
+]
+
+function Anything() {
+  return (
+    <section className="mx-auto max-w-[120rem] px-4 pb-20 sm:px-6 lg:px-12 2xl:px-16">
+      <h2 className="text-3xl font-bold sm:text-4xl">Challenge anything. Challenge anyone.</h2>
+      <p className="mt-3 max-w-[44rem] text-lg text-slate">
+        Start your own challenge for anything, share the code with your friends, and see who actually stays consistent.
+        Not about the money? Play for free, climb the leaderboard and build a commitment score people respect.
+      </p>
+      <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        {VIBES.map((v) => (
+          <li key={v.title} className="flex items-center gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line/70">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-ground">
+              <ProviderMark provider={v.provider} size={18} />
+            </span>
+            <span className="min-w-0">
+              <span className="block font-semibold">{v.title}</span>
+              <span className="block text-sm text-slate">{v.how}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-6">
+        <Button to="/signup" variant="secondary">
+          Start a challenge with friends
+        </Button>
+      </div>
+    </section>
+  )
+}
 
 function OpenNow() {
   const list = useApiData<Challenge[], { items: Challenge[] }>('/challenges?status=open&limit=5', (r) => r.items).data
@@ -457,12 +504,15 @@ function Forgiveness() {
 
 /* --------------------------------------------------------- Verification */
 
-const providerTitle: Partial<Record<Provider, string>> & Record<'GitHub' | 'Solana' | 'LeetCode' | 'Codeforces' | 'WakaTime' | 'Camera' | 'Health' | 'Photo', string> = {
+const providerTitle: Record<Provider, string> = {
   GitHub: 'GitHub',
   Solana: 'Solana',
   LeetCode: 'LeetCode',
   Codeforces: 'Codeforces',
   WakaTime: 'WakaTime',
+  Duolingo: 'Duolingo',
+  'Chess.com': 'Chess.com',
+  Lichess: 'Lichess',
   Camera: 'Phone camera',
   Health: 'Phone health data',
   Photo: 'Photo proof',
@@ -474,6 +524,9 @@ const checks: { provider: keyof typeof providerTitle & Provider; what: string[] 
   { provider: 'LeetCode', what: ['Accepted submissions', 'Difficulty', 'Problems you hadn’t solved before'] },
   { provider: 'Codeforces', what: ['Accepted solutions', 'Problem rating', 'Problems you hadn’t solved before'] },
   { provider: 'WakaTime', what: ['Minutes of coding a day', 'Tracked in your editor', 'Hard to fake'] },
+  { provider: 'Duolingo', what: ['Your daily streak', 'XP earned', 'Streak freezes don’t count'] },
+  { provider: 'Chess.com', what: ['Games played a day', 'Rated games or wins only', 'Read from your public games'] },
+  { provider: 'Lichess', what: ['Games played a day', 'Rated games or wins only', 'Read from your public games'] },
   { provider: 'Camera', what: ['Push-ups, sit-ups and squats', 'Counted on your phone', 'Video only if you choose'] },
   { provider: 'Health', what: ['Daily steps', 'Walking and running distance', 'Apple Health or Health Connect'] },
   { provider: 'Photo', what: ['Anything without an integration', 'Checked for edits and reuse', 'Reviewed before it counts'] },
@@ -654,7 +707,7 @@ function Closing() {
     <section className="border-t border-line bg-surface">
       <div className="mx-auto flex max-w-[120rem] flex-col items-start gap-8 px-4 py-20 sm:px-6 lg:px-12 2xl:px-16 md:flex-row md:items-center md:justify-between">
         <div>
-          <h2 className="max-w-[20ch] text-4xl font-bold sm:text-5xl">Pick something you keep putting off</h2>
+          <h2 className="max-w-[20ch] text-4xl font-bold sm:text-5xl">This is your sign to finally lock in</h2>
           <p className="mt-3 text-lg text-slate">Create an account in a minute. Most challenges start this week.</p>
         </div>
         <div className="flex flex-wrap gap-3">

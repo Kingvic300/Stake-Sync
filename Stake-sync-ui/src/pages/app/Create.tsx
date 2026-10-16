@@ -4,7 +4,7 @@ import { AddMoneySheet } from '../../components/AddMoneySheet'
 import { Strikes } from '../../components/DayGrid'
 import { Avatar, Button, Field, ProviderMark, Tag, Toggle } from '../../components/ui'
 import { categories } from '../../data/categories'
-import type { Category, Challenge, Criterion, Exercise, Privacy, Provider, VerificationSettings } from '../../data/types'
+import { providerKey, type Category, type ChessSettings, type Challenge, type Criterion, type Exercise, type Privacy, type Provider, type VerificationSettings } from '../../data/types'
 import { AtStake, RulesMatrix } from '../../components/RulesMatrix'
 import { LANGUAGES, matrixRows, outcomes, type MatrixInput } from '../../lib/matrix'
 import { cx, usd } from '../../lib/format'
@@ -35,10 +35,83 @@ const templates: Record<Provider, { days: string; count: string; unit: string; i
   LeetCode: { days: 'a new accepted submission', count: 'new problems solved', unit: 'problems', ideas: 'Interview prep, DSA practice, contest training' },
   Codeforces: { days: 'a new accepted problem', count: 'new problems solved', unit: 'problems', ideas: 'Competitive programming, contest prep, rating climbs' },
   WakaTime: { days: '60 minutes of tracked coding', count: 'hours of tracked coding', unit: 'hours', ideas: 'Deep work, learning a language, steady coding time' },
+  Duolingo: { days: 'a Duolingo lesson', count: 'Duolingo XP', unit: 'XP', ideas: 'Keep the streak alive, finally learn that language' },
+  'Chess.com': { days: 'games on Chess.com', count: 'games on Chess.com', unit: 'games', ideas: 'Daily games, a rating climb, beat your friends' },
+  Lichess: { days: 'games on Lichess', count: 'games on Lichess', unit: 'games', ideas: 'Daily games, puzzles-to-games, rating climbs' },
   Camera: { days: '100 camera-counted push-ups', count: 'camera-counted push-ups', unit: 'push-ups', ideas: 'Push-ups, sit-ups or squats, counted by the phone camera' },
   Health: { days: '10,000 steps from Apple Health or Health Connect', count: 'kilometres walked', unit: 'km', ideas: 'Steps and walking distance from the phone, via the mobile app' },
   Photo: { days: 'an approved photo of your progress', count: 'approved progress photos', unit: 'photos', ideas: 'Anything without an integration. Photos are reviewed before they count' },
 }
+
+/** What a total counts, e.g. "wins" when only won chess games count. */
+const unitOf = (d: Draft) => ((d.provider === 'Chess.com' || d.provider === 'Lichess') && d.chess.winsOnly ? 'wins' : templates[d.provider].unit)
+
+/** Ready-made challenges in the way people actually talk about them. Picking one fills the form; everything stays editable. */
+const IDEAS: { tag: string; draft: Partial<Draft> }[] = [
+  {
+    tag: 'Lock in',
+    draft: { title: 'Lock in: 30 days of LeetCode', description: 'One new problem a day for a month. No tutorials-only days, no resubmitting old ones.', category: 'Coding', provider: 'LeetCode', mode: 'days', duration: 30, required: 25 },
+  },
+  {
+    tag: 'Streak',
+    draft: { title: 'Duolingo streak, no excuses', description: 'Keep the owl happy. A real lesson every day; streak freezes don’t count.', category: 'Languages', provider: 'Duolingo', mode: 'days', duration: 30, required: 27, duoXp: 20 },
+  },
+  {
+    tag: 'Gaming',
+    draft: { title: 'Chess.com grind: 3 games a day', description: 'Play three finished games a day for three weeks and watch the rating move.', category: 'Gaming', provider: 'Chess.com', mode: 'days', duration: 21, required: 18, chess: { minGames: 3 } },
+  },
+  {
+    tag: 'Gaming',
+    draft: { title: '50 wins on Lichess', description: 'First to 50 rated wins in a month. Losses don’t count against you; only wins move the bar.', category: 'Gaming', provider: 'Lichess', mode: 'count', duration: 30, target: 50, chess: { minGames: 1, ratedOnly: true, winsOnly: true } },
+  },
+  {
+    tag: 'Main character',
+    draft: { title: 'Main character walk: 10k steps', description: '10,000 steps a day, read from your phone or watch. Headphones in, phone in pocket.', category: 'Fitness', provider: 'Health', mode: 'days', duration: 30, required: 25 },
+  },
+  {
+    tag: 'Touch grass',
+    draft: {
+      title: 'Touch grass daily',
+      description: 'Get outside every day. Park, beach, rooftop, anywhere that isn’t your room.',
+      category: 'Lifestyle',
+      provider: 'Photo',
+      mode: 'days',
+      duration: 21,
+      required: 18,
+      photoInstructions: 'A photo of where you are outside today, with something that shows the day (a newspaper, a screen with the date, today’s weather app)',
+    },
+  },
+  {
+    tag: 'Rizz era',
+    draft: {
+      title: 'Rizz era: talk to someone new',
+      description: 'Confidence is a skill. Start one real conversation a day with someone you don’t know. Be respectful: no photos of the people you meet, and no means no.',
+      category: 'Social',
+      provider: 'Photo',
+      mode: 'days',
+      duration: 30,
+      required: 20,
+      photoInstructions: 'A selfie or photo of the place you went today (no photos of other people)',
+      criteria: [{ id: 'r1', text: 'Start one real conversation with someone new', frequency: 'daily', check: 'self', required: false }],
+    },
+  },
+  {
+    tag: 'Creator',
+    draft: { title: 'Post every day for 30 days', description: 'TikTok, Reels, Shorts, X: post something every day. Consistency beats going viral once.', category: 'Content Creation', provider: 'Photo', mode: 'days', duration: 30, required: 25, photoInstructions: 'A screenshot of today’s post with the date and your username visible' },
+  },
+  {
+    tag: 'BookTok',
+    draft: { title: 'Read 10 pages a day', description: 'Ten pages a day is a book or two a month. Any book counts.', category: 'Learning', provider: 'Photo', mode: 'days', duration: 30, required: 25, photoInstructions: 'A photo of the page you finished on today, with the page number visible' },
+  },
+  {
+    tag: 'Gym era',
+    draft: { title: '100 push-ups a day', description: 'One hundred a day, any sets you like. The camera counts, so they have to be real.', category: 'Fitness', provider: 'Camera', mode: 'days', duration: 21, required: 18, camera: { exercise: 'pushups', reps: 100 } },
+  },
+  {
+    tag: 'Ship it',
+    draft: { title: 'Ship it: 30 days of commits', description: 'Push real code to your side project every day until it’s live.', category: 'Building', provider: 'GitHub', mode: 'days', duration: 30, required: 25 },
+  },
+]
 
 // Approved structures only. Creators can't invent their own financial rules.
 const presets = {
@@ -74,6 +147,10 @@ interface Draft {
   /** GitHub settings for the verification matrix */
   gh: { minCommits: number; minChangedLines: number; languages: string[]; paths: string[]; repo: string; countPRs: boolean }
   wakaMinutes: number
+  /** Duolingo XP needed on a day */
+  duoXp: number
+  /** Chess.com or Lichess settings */
+  chess: ChessSettings
   lcMin: 'Easy' | 'Medium' | 'Hard'
   /** Which problems count: any new one, LeetCode's daily question, or your own list */
   lcSource: 'any' | 'daily' | 'list'
@@ -110,6 +187,8 @@ const initial: Draft = {
   forfeits: true,
   gh: { minCommits: 1, minChangedLines: 5, languages: [], paths: [], repo: '', countPRs: true },
   wakaMinutes: 60,
+  duoXp: 10,
+  chess: { minGames: 1 },
   lcMin: 'Easy',
   lcSource: 'any',
   lcList: '',
@@ -214,6 +293,8 @@ function draftFrom(c: EditableChallenge): Draft {
     forfeits: c.forfeitsToFinishers ?? true,
     gh: { minCommits: g.minCommits ?? 1, minChangedLines: g.minChangedLines ?? 5, languages: g.languages ?? [], paths: g.paths ?? [], repo: g.repo ?? '', countPRs: g.countPullRequests !== false },
     wakaMinutes: v.wakatime?.minMinutes ?? initial.wakaMinutes,
+    duoXp: v.duolingo?.minXp ?? initial.duoXp,
+    chess: v.chesscom ?? v.lichess ?? initial.chess,
     lcMin: v.leetcode?.minDifficulty ?? 'Easy',
     lcSource: v.leetcode?.assigned ?? 'any',
     lcList: (v.leetcode?.schedule ?? []).map((day) => day.join(', ')).join('\n'),
@@ -351,7 +432,7 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
         category: d.category,
         privacy: d.privacy,
         ...(d.limit ? { limit: Number(d.limit) } : {}),
-        providers: draftMatrix(d).providers.map((p) => p.toLowerCase()),
+        providers: draftMatrix(d).providers.map(providerKey),
         verificationConfig: verificationConfig(d),
         requirement: requirementText(d),
         mode: d.mode,
@@ -443,7 +524,9 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-8">
           <div data-create-step key={step}>
-            {step === 'Basics' && <Basics d={d} set={set} hosts={hosts} banner={banner} onBanner={setBanner} />}
+            {step === 'Basics' && (
+              <Basics d={d} set={set} hosts={hosts} banner={banner} onBanner={setBanner} onIdea={editing ? undefined : (patch) => setD((x) => ({ ...x, ...patch, criteria: patch.criteria ?? [] }))} />
+            )}
             {step === 'Requirement' && <Requirement d={d} set={set} />}
             {step === 'Rules' && <RulesStep d={d} set={set} />}
             {step === 'Stake' && <StakeStep d={d} set={set} />}
@@ -511,7 +594,22 @@ function Choice({ on, onClick, children, className }: { on: boolean; onClick: ()
   )
 }
 
-function Basics({ d, set, hosts, banner, onBanner }: { d: Draft; set: SetFn; hosts: MyOrg[]; banner: { file: File; url: string } | null; onBanner: (b: { file: File; url: string } | null) => void }) {
+function Basics({
+  d,
+  set,
+  hosts,
+  banner,
+  onBanner,
+  onIdea,
+}: {
+  d: Draft
+  set: SetFn
+  hosts: MyOrg[]
+  banner: { file: File; url: string } | null
+  onBanner: (b: { file: File; url: string } | null) => void
+  /** Fill the form from a ready-made idea; left out when editing a published challenge. */
+  onIdea?: (patch: Partial<Draft>) => void
+}) {
   const hostOrg = hosts.find((h) => h.slug === d.host)
   const toast = useToast()
   const { session } = useAuth()
@@ -526,6 +624,34 @@ function Basics({ d, set, hosts, banner, onBanner }: { d: Draft; set: SetFn; hos
   return (
     <div className="space-y-6">
       <StepHead title="The basics" intro="A clear name and a description of what people are signing up for." />
+      {onIdea && (
+        <fieldset>
+          <legend className="text-sm font-semibold">Start from an idea</legend>
+          <span className="mt-0.5 block text-sm text-slate">Fills in the form for you. You can change anything after.</span>
+          <div className="-mx-4 mt-2.5 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+            {IDEAS.map((idea) => (
+              <button
+                key={idea.draft.title}
+                type="button"
+                aria-pressed={d.title === idea.draft.title}
+                onClick={() => onIdea(idea.draft)}
+                className={cx(
+                  'flex shrink-0 snap-start items-center gap-2 rounded-full py-2 pr-4 pl-2 text-left text-sm font-semibold ring-1 ring-inset transition-colors active:scale-[0.98]',
+                  d.title === idea.draft.title ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate/40',
+                )}
+              >
+                <span className="grid size-7 place-items-center rounded-full bg-ground">
+                  <ProviderMark provider={idea.draft.provider!} size={15} />
+                </span>
+                <span>
+                  <span className={cx('block text-[11px] font-semibold tracking-wide uppercase', d.title === idea.draft.title ? 'text-white/70' : 'text-slate')}>{idea.tag}</span>
+                  {idea.draft.title}
+                </span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <fieldset>
         <legend className="text-sm font-semibold">Host as</legend>
         <span className="mt-0.5 block text-sm text-slate">Organization challenges appear on its dashboard and can be limited to its members.</span>
@@ -691,7 +817,7 @@ function Requirement({ d, set }: { d: Draft; set: SetFn }) {
           </Choice>
           <Choice on={d.mode === 'count'} onClick={() => set('mode', 'count')}>
             <span className="block font-semibold">A total</span>
-            <span className="text-sm text-slate">A number of {t.unit} by the end</span>
+            <span className="text-sm text-slate">A number of {unitOf(d)} by the end</span>
           </Choice>
         </div>
       </fieldset>
@@ -724,7 +850,7 @@ function Requirement({ d, set }: { d: Draft; set: SetFn }) {
           />
         </Field>
       ) : (
-        <Field label={`Target (${t.unit})`}>
+        <Field label={`Target (${unitOf(d)})`}>
           <input
             inputMode="numeric"
             value={d.target}
@@ -915,6 +1041,10 @@ const RULE_IDEAS: Record<Category, string[]> = {
   Writing: ['Screenshot of today’s word count', 'Publish one post each week', 'No AI-written text'],
   'Content Creation': ['Link to today’s post', 'Publish one long piece each week', 'Reply to comments'],
   Productivity: ['Photo of today’s finished task list', 'Plan tomorrow before 10 pm', 'Weekly review each Sunday'],
+  Gaming: ['Post your best game of the week in chat', 'No playing after midnight', 'Review one lost game each week'],
+  Languages: ['Say one sentence out loud in the chat', 'Learn five new words a day', 'One conversation with a native speaker each week'],
+  Social: ['Start one real conversation with someone new', 'Put your phone away at dinner', 'Text one old friend each week'],
+  Lifestyle: ['Photo outside with today’s date', 'Bed before midnight', 'No doom-scrolling before noon'],
 }
 
 /** The verification matrix editor: what's checked automatically, extra rules, and a live preview. */
@@ -1030,6 +1160,38 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
             <Field label="Coding time a day">
               <Select label="Coding time a day" value={String(d.wakaMinutes)} onChange={(v) => set('wakaMinutes', Number(v))} options={[15, 30, 60, 90, 120, 180].map((n) => ({ value: String(n), label: `${n} minutes` }))} />
             </Field>
+          </div>
+        )}
+        {d.provider === 'Duolingo' && d.mode === 'days' && (
+          <div className="mt-5 max-w-xs">
+            <Field label="XP a day" hint="One lesson is usually 10 to 20 XP">
+              <Select label="XP a day" value={String(d.duoXp)} onChange={(v) => set('duoXp', Number(v))} options={[10, 20, 30, 50, 100].map((n) => ({ value: String(n), label: `${n} XP` }))} />
+            </Field>
+          </div>
+        )}
+        {(d.provider === 'Chess.com' || d.provider === 'Lichess') && (
+          <div className="mt-5 space-y-3">
+            {d.mode === 'days' && (
+              <div className="max-w-xs">
+                <Field label="Games a day">
+                  <Select label="Games a day" value={String(d.chess.minGames)} onChange={(v) => set('chess', { ...d.chess, minGames: Number(v) })} options={[1, 2, 3, 5, 10].map((n) => ({ value: String(n), label: n === 1 ? '1 game' : `${n} games` }))} />
+                </Field>
+              </div>
+            )}
+            <div className="flex items-center justify-between gap-4 rounded-2xl bg-surface p-4 ring-1 ring-line">
+              <span>
+                <span className="block text-sm font-semibold">Rated games only</span>
+                <span className="text-sm text-slate">Casual and unrated games don’t count</span>
+              </span>
+              <Toggle checked={!!d.chess.ratedOnly} onChange={(v) => set('chess', { ...d.chess, ratedOnly: v })} label="Rated games only" />
+            </div>
+            <div className="flex items-center justify-between gap-4 rounded-2xl bg-surface p-4 ring-1 ring-line">
+              <span>
+                <span className="block text-sm font-semibold">Wins only</span>
+                <span className="text-sm text-slate">Losses and draws don’t count</span>
+              </span>
+              <Toggle checked={!!d.chess.winsOnly} onChange={(v) => set('chess', { ...d.chess, winsOnly: v })} label="Wins only" />
+            </div>
           </div>
         )}
         {d.provider === 'LeetCode' && d.mode === 'days' && <LeetcodeProblems d={d} set={set} />}
@@ -1231,7 +1393,7 @@ function draftMatrix(d: Draft): MatrixInput {
     durationDays: d.duration,
     requiredDays: neededDays(d),
     targetCount: d.target,
-    countUnit: templates[d.provider].unit,
+    countUnit: unitOf(d),
     // The headline is built from these rows (requirementText), so it isn't an input here.
     requirement: '',
     verification: verificationConfig(d),
@@ -1253,6 +1415,9 @@ function verificationConfig(d: Draft): VerificationSettings {
     }
   }
   if (d.provider === 'WakaTime') v.wakatime = { minMinutes: d.wakaMinutes }
+  if (d.provider === 'Duolingo') v.duolingo = { minXp: d.duoXp }
+  if (d.provider === 'Chess.com') v.chesscom = d.chess
+  if (d.provider === 'Lichess') v.lichess = d.chess
   if (d.provider === 'LeetCode') {
     v.leetcode = { newOnly: true, ...(d.lcMin !== 'Easy' && d.lcSource === 'any' ? { minDifficulty: d.lcMin } : {}) }
     if (d.mode === 'days' && d.lcSource === 'daily') v.leetcode.assigned = 'daily'
