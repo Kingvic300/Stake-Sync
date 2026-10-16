@@ -143,7 +143,83 @@ const IDEAS: { draft: Partial<Draft> }[] = [
 function ideaSummary(i: Partial<Draft>) {
   const p = i.provider!
   const unit = (p === 'Chess.com' || p === 'Lichess') && i.chess?.winsOnly ? 'wins' : templates[p].unit
-  return `${p} · ${i.mode === 'count' ? `${i.target} ${unit} in ${i.duration} days` : `${i.required} of ${i.duration} days`}`
+  return `${providerLabel(p)} · ${i.mode === 'count' ? `${i.target} ${unit} in ${i.duration} days` : `${i.required} of ${i.duration} days`}`
+}
+
+const LENGTHS = [7, 14, 21, 30, 56, 75, 100]
+
+/** "100 days", "21-day", "6 weeks", "a month", "75 hard" → the closest length on offer. */
+function lengthFrom(text: string) {
+  const m = text.match(/(\d{1,3})\s*-?\s*(days?|weeks?|wks?)\b/) ?? text.match(/\b(75)\s*(hard|soft)\b/)
+  const n = m ? Number(m[1]) * (/^w/.test(m[2]) ? 7 : 1) : /\b(a|one|1)\s*month\b/.test(text) ? 30 : null
+  if (!n) return null
+  return LENGTHS.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a))
+}
+
+/**
+ * What a challenge is probably about, from its name (and description): the category, how it can be
+ * checked, and the length. First match wins, so specific apps come before broad words.
+ */
+const NAME_RULES: { test: RegExp; patch: (text: string) => Partial<Draft> }[] = [
+  {
+    test: /#\w|100\s*days?\s*of\s*code|build(ing)?\s*in\s*public|linkedin|twitter|tweet|\bx\s*posts?\b|\bon\s+x\b|bluesky|tiktok|post(ing)?\s*(daily|every\s*day)|daily\s*posts?/,
+    patch: (t) => {
+      const tag = t.match(/#[a-z0-9_]{2,40}/)?.[0] ?? (/100\s*days?\s*of\s*code/.test(t) ? '#100daysofcode' : /build(ing)?\s*in\s*public/.test(t) ? '#buildinpublic' : '')
+      const pretty = tag === '#100daysofcode' ? '#100DaysOfCode' : tag === '#buildinpublic' ? '#BuildInPublic' : tag
+      const only = /linkedin/.test(t) && !/twitter|tweet|\bx\b|bluesky|tiktok/.test(t) ? (['linkedin'] as PostPlatform[]) : (['x', 'linkedin', 'bluesky', 'tiktok'] as PostPlatform[])
+      return {
+        category: /code|coding|dev|program/.test(t) ? 'Coding' : /build|ship|startup|indie/.test(t) ? 'Building' : 'Content Creation',
+        provider: 'Post',
+        post: { platforms: only, tag: pretty, dayNumber: /\d+\s*days?\s*of/.test(t) },
+      }
+    },
+  },
+  { test: /duolingo|spanish|french|german|japanese|korean|italian|portuguese|mandarin|chinese|arabic|yoruba|igbo|hausa|language/, patch: () => ({ category: 'Languages', provider: 'Duolingo' }) },
+  { test: /lichess/, patch: () => ({ category: 'Gaming', provider: 'Lichess' }) },
+  { test: /chess/, patch: () => ({ category: 'Gaming', provider: 'Chess.com' }) },
+  { test: /leetcode|\bdsa\b|algorithm|interview prep|data structures/, patch: () => ({ category: 'Coding', provider: 'LeetCode' }) },
+  { test: /codeforces|competitive programming|\bcp\b/, patch: () => ({ category: 'Coding', provider: 'Codeforces' }) },
+  { test: /wakatime|coding time|code (an|one|1) hour|hours? of cod|deep work/, patch: () => ({ category: 'Coding', provider: 'WakaTime' }) },
+  { test: /solana|web3|crypto|dapp|smart contract|anchor|on-?chain/, patch: () => ({ category: 'Web3', provider: 'Solana' }) },
+  { test: /commit|github|open source|side project|ship|launch|\bmvp\b/, patch: () => ({ category: 'Building', provider: 'GitHub' }) },
+  { test: /rust|typescript|javascript|python|golang|\bgo\b|react|swift|kotlin|\bcode\b|coding|programming/, patch: () => ({ category: 'Coding', provider: 'GitHub' }) },
+  { test: /push-?ups?/, patch: () => ({ category: 'Fitness', provider: 'Camera', camera: { exercise: 'pushups', reps: 100 } }) },
+  { test: /squats?/, patch: () => ({ category: 'Fitness', provider: 'Camera', camera: { exercise: 'squats', reps: 100 } }) },
+  { test: /sit-?ups?|crunches|\babs\b/, patch: () => ({ category: 'Fitness', provider: 'Camera', camera: { exercise: 'situps', reps: 100 } }) },
+  { test: /steps|walk|\brun\b|running|jog|10k|cardio|marathon/, patch: () => ({ category: 'Fitness', provider: 'Health' }) },
+  {
+    test: /gym|workout|lift|fitness|exercise|75\s*hard|yoga|pilates/,
+    patch: () => ({ category: 'Fitness', provider: 'Photo', photoInstructions: 'A photo from today’s workout (the gym, your mat, or the workout screen) with the date visible' }),
+  },
+  {
+    test: /fifa|ea\s*fc|fortnite|valorant|call of duty|\bcod\b|apex|league of legends|\blol\b|ranked|gaming|\bgames?\b/,
+    patch: (t) => ({ category: 'Gaming', provider: 'Photo', photoInstructions: `A screenshot of today’s ${/fifa|ea\s*fc/.test(t) ? 'FIFA' : ''} match result with your username visible`.replace('  ', ' ') }),
+  },
+  { test: /read|book|pages|booktok|novel/, patch: () => ({ category: 'Learning', provider: 'Photo', photoInstructions: 'A photo of the page you finished on today, with the page number visible' }) },
+  {
+    test: /rizz|talk to|conversation|confidence|social|network|make friends|dating/,
+    patch: () => ({ category: 'Social', provider: 'Photo', photoInstructions: 'A selfie or photo of the place you went today (no photos of other people)' }),
+  },
+  { test: /reels|shorts|youtube|instagram|vlog|stream|content|creator|upload/, patch: () => ({ category: 'Content Creation', provider: 'Photo', photoInstructions: 'A screenshot of today’s post with the date and your username visible' }) },
+  { test: /writ|blog|words|essay|journal|newsletter/, patch: () => ({ category: 'Writing', provider: 'Photo', photoInstructions: 'A screenshot of today’s writing with the word count visible' }) },
+  {
+    test: /touch grass|outside|sleep|bed by|wake up|water|no sugar|sugar|sober|dry|meditat|skincare|no phone|screen time|doom|cold shower/,
+    patch: () => ({ category: 'Lifestyle', provider: 'Photo', photoInstructions: 'A photo that shows you did it today, with the date visible' }),
+  },
+  { test: /study|course|exam|learn|lesson|class/, patch: () => ({ category: 'Learning', provider: 'Photo', photoInstructions: 'A photo of today’s study notes or lesson screen' }) },
+  { test: /focus|productiv|to-?do|plan|habit|routine/, patch: () => ({ category: 'Productivity', provider: 'Photo', photoInstructions: 'A photo of today’s finished task list' }) },
+]
+
+/** A suggested setup for a typed challenge name, or null when nothing fits. */
+function suggestFromName(title: string, description: string): Partial<Draft> | null {
+  const text = `${title} ${description}`.toLowerCase()
+  if (title.trim().length < 4) return null
+  const rule = NAME_RULES.find((r) => r.test.test(text))
+  const duration = lengthFrom(title.toLowerCase())
+  if (!rule && !duration) return null
+  const patch: Partial<Draft> = { ...(rule ? { mode: 'days' as const, ...rule.patch(text) } : {}) }
+  if (duration) Object.assign(patch, { duration, required: Math.round(duration * 0.85) })
+  return patch
 }
 
 // Approved structures only. Creators can't invent their own financial rules.
@@ -732,9 +808,10 @@ function Basics({
           })}
         </div>
       </fieldset>
-      <Field label="Challenge name">
-        <input value={d.title} onChange={(e) => set('title', e.target.value)} maxLength={60} placeholder="e.g. 30 Days of Rust" className={inputClass} />
+      <Field label="Challenge name" hint={onIdea ? 'Name it anything. We’ll suggest a category and how it’s checked.' : undefined}>
+        <input value={d.title} onChange={(e) => set('title', e.target.value)} maxLength={60} placeholder="e.g. 100 days of Spanish, FIFA ranked grind" className={inputClass} />
       </Field>
+      {onIdea && <NameSuggestion d={d} set={set} />}
       <Field label="Description" hint="What counts, what doesn’t, and who it’s for. At least 20 characters.">
         <textarea
           value={d.description}
@@ -945,6 +1022,48 @@ function ProviderPicker({ d, set }: { d: Draft; set: SetFn }) {
   )
 }
 
+/** "Looks like Languages, checked with Duolingo, 100 days": one tap to use it, never applied on its own. */
+function NameSuggestion({ d, set }: { d: Draft; set: SetFn }) {
+  const [dismissed, setDismissed] = useState('')
+  const s = suggestFromName(d.title, d.description)
+  if (!s || dismissed === d.title) return null
+  // Only show what would actually change.
+  const changes = (Object.keys(s) as (keyof Draft)[]).filter((k) => JSON.stringify(s[k]) !== JSON.stringify(d[k]))
+  if (!changes.some((k) => ['category', 'provider', 'duration', 'post', 'camera'].includes(k))) return null
+  const parts = [
+    s.category,
+    s.provider && (s.provider === 'Photo' ? 'checked with a daily photo' : s.provider === 'Post' ? `checked from your posts${s.post?.tag ? ` with ${s.post.tag}` : ''}` : `checked with ${s.provider}`),
+    s.duration && `${s.duration} days`,
+  ].filter(Boolean)
+  return (
+    <div className="-mt-3 flex flex-wrap items-center gap-3 rounded-2xl bg-cobalt-soft p-3 pl-4 ring-1 ring-cobalt/30">
+      {s.provider && (
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface">
+          <ProviderMark provider={s.provider} size={18} />
+        </span>
+      )}
+      <p className="min-w-0 flex-1 text-[15px]">
+        <span className="font-semibold">Suggested:</span> {parts.join(' · ')}
+      </p>
+      <span className="flex gap-2">
+        <Button
+          size="sm"
+          onClick={() => {
+            changes.forEach((k) => set(k, s[k] as never))
+            // Once used, later edits to the category or check are the creator's call; don't suggest again for this name.
+            setDismissed(d.title)
+          }}
+        >
+          Use this
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => setDismissed(d.title)}>
+          No thanks
+        </Button>
+      </span>
+    </div>
+  )
+}
+
 function Requirement({ d, set }: { d: Draft; set: SetFn }) {
   const t = templates[d.provider]
   return (
@@ -974,7 +1093,7 @@ function Requirement({ d, set }: { d: Draft; set: SetFn }) {
               set('duration', n)
               if (d.required > n) set('required', Math.round(n * 0.85))
             }}
-            options={[7, 14, 21, 30, 56, 75, 100].map((n) => ({ value: String(n), label: `${n} days` }))}
+            options={LENGTHS.map((n) => ({ value: String(n), label: `${n} days` }))}
           />
         </Field>
         <Field label="Starts">
