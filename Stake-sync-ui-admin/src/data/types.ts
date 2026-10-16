@@ -17,7 +17,7 @@ export type Category =
  * on-device in the app; Health reads Apple Health or Health Connect through the mobile app;
  * Photo is uploaded proof that is checked and reviewed before it counts.
  */
-export type Provider = 'GitHub' | 'Solana' | 'LeetCode' | 'Codeforces' | 'WakaTime' | 'Duolingo' | 'Chess.com' | 'Lichess' | 'Post' | 'Camera' | 'Health' | 'Photo'
+export type Provider = 'GitHub' | 'Solana' | 'LeetCode' | 'Codeforces' | 'WakaTime' | 'Duolingo' | 'Chess.com' | 'Lichess' | 'Post' | 'Friends' | 'Check-in' | 'YouTube' | 'Twitch' | 'Steam' | 'Todoist' | 'Camera' | 'Health' | 'Photo'
 
 export type Exercise = 'pushups' | 'situps' | 'squats'
 

@@ -138,6 +138,43 @@ const marks: Record<Provider, ReactNode> = {
       <path d="M5.5 5.6h5M5.5 8h3" />
     </g>
   ),
+  Friends: (
+    <g fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="5.5" cy="5" r="2.2" />
+      <circle cx="11" cy="6" r="1.8" />
+      <path d="M1.8 13.5c.4-2.4 1.9-3.8 3.7-3.8s3.3 1.4 3.7 3.8M9.6 10c.4-.2.9-.3 1.4-.3 1.5 0 2.7 1.2 3 3.3" />
+    </g>
+  ),
+  'Check-in': (
+    <g fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
+      <path d="M8 14.5s4.8-4.3 4.8-8a4.8 4.8 0 0 0-9.6 0c0 3.7 4.8 8 4.8 8Z" />
+      <circle cx="8" cy="6.4" r="1.7" />
+    </g>
+  ),
+  YouTube: (
+    <g>
+      <rect x="1" y="3" width="14" height="10" rx="3" fill="currentColor" />
+      <path d="M6.6 5.7v4.6L10.6 8z" fill="white" />
+    </g>
+  ),
+  Twitch: (
+    <g fill="currentColor">
+      <path d="M2.8 1.5 2 4v9h3v1.8h1.8L8.6 13h2.6L14 10.2V1.5zm10 8.1-1.8 1.8H8.2l-1.6 1.6v-1.6H4.2V2.7h8.6z" />
+      <path d="M10.3 4.6h1.2v3.6h-1.2zM7.2 4.6h1.2v3.6H7.2z" />
+    </g>
+  ),
+  Steam: (
+    <g fill="currentColor">
+      <path d="M8 1a7 7 0 0 0-6.9 6l3.7 1.5a2 2 0 0 1 1.3-.4l1.7-2.4v-.1a2.7 2.7 0 1 1 2.7 2.7h-.1L8 10a2 2 0 0 1-4 .2l-2.6-1A7 7 0 1 0 8 1Z" />
+      <circle cx="10.5" cy="5.6" r="1.6" />
+    </g>
+  ),
+  Todoist: (
+    <g>
+      <rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="currentColor" />
+      <path d="m4.5 6 2 1.2 4.5-2.6M4.5 8.7l2 1.2 4.5-2.6M4.5 11.4l2 1.2 4.5-2.6" fill="none" stroke="white" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
+    </g>
+  ),
   Lichess: (
     <path
       fill="currentColor"
@@ -159,6 +196,12 @@ const markColor: Record<Provider, string> = {
   'Chess.com': 'text-[oklch(62%_0.14_135)]',
   Lichess: 'text-ink',
   Post: 'text-[oklch(52%_0.15_255)]',
+  Friends: 'text-[oklch(55%_0.15_300)]',
+  'Check-in': 'text-[oklch(58%_0.18_25)]',
+  YouTube: 'text-[oklch(58%_0.23_27)]',
+  Twitch: 'text-[oklch(52%_0.2_295)]',
+  Steam: 'text-[oklch(35%_0.05_250)]',
+  Todoist: 'text-[oklch(60%_0.2_30)]',
 }
 
 export function ProviderMark({ provider, size = 16, tone = true }: { provider: Provider; size?: number; tone?: boolean }) {
