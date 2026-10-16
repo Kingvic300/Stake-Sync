@@ -118,6 +118,26 @@ const marks: Record<Provider, ReactNode> = {
       <path d="M8 4.5V8l2.4 1.6" />
     </g>
   ),
+  Duolingo: (
+    <g fill="currentColor">
+      <path d="M3 6.5C3 3.5 5.2 1.5 8 1.5s5 2 5 5V11a3.5 3.5 0 0 1-3.5 3.5h-3A3.5 3.5 0 0 1 3 11V6.5Z" />
+      <circle cx="6" cy="7" r="1.5" fill="white" />
+      <circle cx="10" cy="7" r="1.5" fill="white" />
+      <path d="M7 9.5h2L8 11z" fill="oklch(80% 0.16 80)" />
+    </g>
+  ),
+  'Chess.com': (
+    <g fill="currentColor">
+      <circle cx="8" cy="3.6" r="2.1" />
+      <path d="M5.8 6.6h4.4L9.4 10H6.6zM4 12.2c0-1 .8-1.7 1.8-1.7h4.4c1 0 1.8.7 1.8 1.7v1.6H4z" />
+    </g>
+  ),
+  Lichess: (
+    <path
+      fill="currentColor"
+      d="M6.2 1.6c3.6-.3 7 2.4 7.3 6.3.2 2.4-.6 4.6-2 6.1H5.3c.2-1.6 1.1-2.7 2.3-3.6-1.5.2-2.6.9-3.5 1.6L2.6 10c.8-1.9 1.8-3.4 3.2-4.5L5 3.4z"
+    />
+  ),
 }
 
 const markColor: Record<Provider, string> = {
@@ -129,6 +149,9 @@ const markColor: Record<Provider, string> = {
   LeetCode: 'text-[oklch(65%_0.16_60)]',
   Codeforces: 'text-[oklch(55%_0.16_250)]',
   WakaTime: 'text-ink',
+  Duolingo: 'text-[oklch(68%_0.19_135)]',
+  'Chess.com': 'text-[oklch(62%_0.14_135)]',
+  Lichess: 'text-ink',
 }
 
 export function ProviderMark({ provider, size = 16, tone = true }: { provider: Provider; size?: number; tone?: boolean }) {
