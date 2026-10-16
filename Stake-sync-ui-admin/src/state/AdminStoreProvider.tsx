@@ -13,7 +13,7 @@ type HealthResponse = {
 
 const labels: Record<string, Provider> = {
   github: 'GitHub', solana: 'Solana', leetcode: 'LeetCode', codeforces: 'Codeforces',
-  wakatime: 'WakaTime', duolingo: 'Duolingo', chesscom: 'Chess.com', lichess: 'Lichess', camera: 'Camera', health: 'Health', photo: 'Photo',
+  wakatime: 'WakaTime', duolingo: 'Duolingo', chesscom: 'Chess.com', lichess: 'Lichess', post: 'Post', camera: 'Camera', health: 'Health', photo: 'Photo',
 }
 
 /** Shared API-backed queues and writes used across the admin console. */

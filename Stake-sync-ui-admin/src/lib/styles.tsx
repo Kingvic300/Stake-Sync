@@ -75,6 +75,7 @@ const providerNames: Record<Provider, string> = {
   Duolingo: 'Duolingo',
   'Chess.com': 'Chess.com',
   Lichess: 'Lichess',
+  Post: 'a public post',
   Camera: 'your phone camera',
   Health: 'Apple Health or Health Connect',
   Photo: 'photo review',

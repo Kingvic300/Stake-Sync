@@ -21,6 +21,7 @@ import {
   Wallet as WalletIcon,
   X,
   type LucideIcon,
+  Lightbulb,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
@@ -74,6 +75,7 @@ function useNav(): { title: string; items: NavItem[] }[] {
         { to: '/challenges', label: 'Challenges', icon: Trophy },
         { to: '/organizations', label: 'Organizations', icon: Building2 },
         { to: '/health', label: 'Verification health', icon: Activity },
+        { to: '/app-requests', label: 'App requests', icon: Lightbulb },
       ],
     },
     {
