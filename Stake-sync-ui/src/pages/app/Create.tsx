@@ -1,10 +1,10 @@
-import { Check, Copy, Eye, Lock, Plus, Snowflake, Trash2, Users, X } from 'lucide-react'
+import { Check, Copy, Eye, Lock, Plus, Search, Snowflake, Trash2, Users, X } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { AddMoneySheet } from '../../components/AddMoneySheet'
 import { Strikes } from '../../components/DayGrid'
 import { Avatar, Button, Field, ProviderMark, Tag, Toggle } from '../../components/ui'
 import { categories } from '../../data/categories'
-import { providerKey, type Category, type ChessSettings, type Challenge, type Criterion, type Exercise, type Privacy, type Provider, type VerificationSettings } from '../../data/types'
+import { POST_PLATFORMS, PROVIDERS, providerKey, type PostPlatform, type Category, type ChessSettings, type Challenge, type Criterion, type Exercise, type Privacy, type Provider, type VerificationSettings } from '../../data/types'
 import { AtStake, RulesMatrix } from '../../components/RulesMatrix'
 import { LANGUAGES, matrixRows, outcomes, type MatrixInput } from '../../lib/matrix'
 import { cx, usd } from '../../lib/format'
@@ -38,6 +38,7 @@ const templates: Record<Provider, { days: string; count: string; unit: string; i
   Duolingo: { days: 'a Duolingo lesson', count: 'Duolingo XP', unit: 'XP', ideas: 'Keep the streak alive, finally learn that language' },
   'Chess.com': { days: 'games on Chess.com', count: 'games on Chess.com', unit: 'games', ideas: 'Daily games, a rating climb, beat your friends' },
   Lichess: { days: 'games on Lichess', count: 'games on Lichess', unit: 'games', ideas: 'Daily games, puzzles-to-games, rating climbs' },
+  Post: { days: 'a public post', count: 'public posts', unit: 'posts', ideas: '#100DaysOfCode, building in public, posting daily on X, LinkedIn, Bluesky or TikTok' },
   Camera: { days: '100 camera-counted push-ups', count: 'camera-counted push-ups', unit: 'push-ups', ideas: 'Push-ups, sit-ups or squats, counted by the phone camera' },
   Health: { days: '10,000 steps from Apple Health or Health Connect', count: 'kilometres walked', unit: 'km', ideas: 'Steps and walking distance from the phone, via the mobile app' },
   Photo: { days: 'an approved photo of your progress', count: 'approved progress photos', unit: 'photos', ideas: 'Anything without an integration. Photos are reviewed before they count' },
@@ -89,7 +90,43 @@ const IDEAS: { draft: Partial<Draft> }[] = [
     },
   },
   {
-    draft: { title: 'Post every day for 30 days', description: 'TikTok, Reels, Shorts, X: post something every day. Consistency beats going viral once.', category: 'Content Creation', provider: 'Photo', mode: 'days', duration: 30, required: 25, photoInstructions: 'A screenshot of today’s post with the date and your username visible' },
+    draft: {
+      title: '#100DaysOfCode on X or LinkedIn',
+      description: 'Code every day for 100 days and post about it. Each post says the day number and uses the tag, so everyone can follow along.',
+      category: 'Coding',
+      provider: 'Post',
+      mode: 'days',
+      duration: 100,
+      required: 90,
+      post: { platforms: ['x', 'linkedin', 'bluesky'], tag: '#100DaysOfCode', dayNumber: true },
+    },
+  },
+  {
+    draft: {
+      title: 'Build in public: post daily for 30 days',
+      description: 'Share what you built, learned or shipped today. Small updates count; consistency is the point.',
+      category: 'Building',
+      provider: 'Post',
+      mode: 'days',
+      duration: 30,
+      required: 25,
+      post: { platforms: ['x', 'linkedin', 'bluesky', 'tiktok'], tag: '#BuildInPublic', dayNumber: false },
+    },
+  },
+  {
+    draft: {
+      title: 'LinkedIn every weekday for a month',
+      description: 'Grow your network by showing up: one post a day about your work, your craft or what you’re learning.',
+      category: 'Content Creation',
+      provider: 'Post',
+      mode: 'days',
+      duration: 30,
+      required: 22,
+      post: { platforms: ['linkedin'], tag: '', dayNumber: false },
+    },
+  },
+  {
+    draft: { title: 'Reels or Shorts every day for 30 days', description: 'Instagram Reels or YouTube Shorts, every day. Consistency beats going viral once.', category: 'Content Creation', provider: 'Photo', mode: 'days', duration: 30, required: 25, photoInstructions: 'A screenshot of today’s post with the date and your username visible' },
   },
   {
     draft: { title: 'Read 10 pages a day', description: 'Ten pages a day is a book or two a month. Any book counts.', category: 'Learning', provider: 'Photo', mode: 'days', duration: 30, required: 25, photoInstructions: 'A photo of the page you finished on today, with the page number visible' },
@@ -147,6 +184,8 @@ interface Draft {
   duoXp: number
   /** Chess.com or Lichess settings */
   chess: ChessSettings
+  /** Daily public post settings */
+  post: { platforms: PostPlatform[]; tag: string; dayNumber: boolean }
   lcMin: 'Easy' | 'Medium' | 'Hard'
   /** Which problems count: any new one, LeetCode's daily question, or your own list */
   lcSource: 'any' | 'daily' | 'list'
@@ -185,6 +224,7 @@ const initial: Draft = {
   wakaMinutes: 60,
   duoXp: 10,
   chess: { minGames: 1 },
+  post: { platforms: ['x', 'linkedin', 'bluesky', 'tiktok'], tag: '', dayNumber: false },
   lcMin: 'Easy',
   lcSource: 'any',
   lcList: '',
@@ -291,6 +331,7 @@ function draftFrom(c: EditableChallenge): Draft {
     wakaMinutes: v.wakatime?.minMinutes ?? initial.wakaMinutes,
     duoXp: v.duolingo?.minXp ?? initial.duoXp,
     chess: v.chesscom ?? v.lichess ?? initial.chess,
+    post: v.post ? { platforms: v.post.platforms, tag: v.post.tag ?? '', dayNumber: !!v.post.dayNumber } : initial.post,
     lcMin: v.leetcode?.minDifficulty ?? 'Easy',
     lcSource: v.leetcode?.assigned ?? 'any',
     lcList: (v.leetcode?.schedule ?? []).map((day) => day.join(', ')).join('\n'),
@@ -788,25 +829,128 @@ function Basics({
   )
 }
 
-function Requirement({ d, set }: { d: Draft; set: SetFn }) {
-  const t = templates[d.provider]
+/** Words people search with that aren't in a provider's name or description. */
+const SEARCH_WORDS: Partial<Record<Provider, string>> = {
+  GitHub: 'git commits code coding open source repo',
+  Solana: 'web3 crypto blockchain onchain wallet dapp',
+  LeetCode: 'dsa algorithms interview leet',
+  Codeforces: 'competitive programming cp contest',
+  WakaTime: 'coding time hours editor vscode',
+  Duolingo: 'language languages spanish french german japanese learn streak',
+  'Chess.com': 'chess',
+  Lichess: 'chess',
+  Post: 'x twitter tweet linkedin bluesky tiktok social media post posting content creator 100 days build in public',
+  Camera: 'push-ups pushups squats sit-ups situps workout gym exercise reps',
+  Health: 'steps walk walking run running strava fitbit garmin apple watch nike fitness distance',
+  Photo: 'photo screenshot picture instagram reels youtube shorts snapchat reading book anything else',
+}
+
+const providerLabel = (p: Provider) => (p === 'Post' ? 'Social post' : p)
+
+/**
+ * Search the ways progress can be checked. When nothing fits, people can still run the challenge
+ * on photo proof and ask for the app, so we know what to build next.
+ */
+function ProviderPicker({ d, set }: { d: Draft; set: SetFn }) {
+  const toast = useToast()
+  const [q, setQ] = useState('')
+  const [requested, setRequested] = useState<Record<string, number | 'sending'>>({})
+  const query = q.trim().toLowerCase()
+  const words = query.split(/\s+/).filter(Boolean)
+  const shown = words.length
+    ? PROVIDERS.filter((p) => {
+        const hay = `${p} ${providerLabel(p)} ${templates[p].ideas} ${SEARCH_WORDS[p] ?? ''}`.toLowerCase()
+        return words.every((w) => hay.includes(w))
+      })
+    : PROVIDERS
+  // A name that is exactly a supported app needs no request.
+  const exact = PROVIDERS.some((p) => [p, providerLabel(p)].some((n) => n.toLowerCase().replace(/[^a-z0-9]/g, '') === query.replace(/[^a-z0-9]/g, '')))
+  const name = q.trim().replace(/\s+/g, ' ').slice(0, 40)
+  const state = requested[name.toLowerCase()]
+
+  async function request() {
+    const key = name.toLowerCase()
+    setRequested((r) => ({ ...r, [key]: 'sending' }))
+    try {
+      const r = await api<{ people: number }>('/integrations/requests', { method: 'POST', body: { name } })
+      setRequested((s) => ({ ...s, [key]: r.people }))
+      toast({ title: `${name} requested`, body: 'We build the most-requested apps first.', inbox: false })
+    } catch (err) {
+      setRequested((s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== key)))
+      toast({ tone: 'error', title: err instanceof ApiError ? err.message : 'We couldn’t send that. Please try again.', inbox: false })
+    }
+  }
+
+  function choosePhoto() {
+    set('provider', 'Photo')
+    set('photoInstructions', `A screenshot from ${name} showing today’s progress, with the date visible`)
+    setQ('')
+  }
+
   return (
-    <div className="space-y-6">
-      <StepHead title="What counts, and how it’s checked" intro="Pick the tool that proves progress. Requirements come from templates so they measure real work." />
-      <fieldset>
-        <legend className="text-sm font-semibold">Verified by</legend>
+    <fieldset>
+      <legend className="text-sm font-semibold">Verified by</legend>
+      <label className="relative mt-2.5 block">
+        <span className="sr-only">Search apps</span>
+        <Search size={17} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-slate" />
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search apps: Strava, LinkedIn, chess, steps…"
+          maxLength={40}
+          className={cx(inputClass, 'pl-11')}
+        />
+      </label>
+      {shown.length > 0 && (
         <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
-          {(Object.keys(templates) as Provider[]).map((p) => (
+          {shown.map((p) => (
             <Choice key={p} on={d.provider === p} onClick={() => set('provider', p)} className="flex items-start gap-3">
               <ProviderMark provider={p} size={22} />
               <span>
-                <span className="block font-semibold">{p}</span>
+                <span className="block font-semibold">{providerLabel(p)}</span>
                 <span className="text-sm text-slate">{templates[p].ideas}</span>
               </span>
             </Choice>
           ))}
         </div>
-      </fieldset>
+      )}
+      {name.length >= 2 && !exact && (
+        <div className={cx('rounded-2xl bg-surface p-4 ring-1 ring-line', shown.length ? 'mt-3' : 'mt-2.5')}>
+          <p className="text-[15px] font-semibold">{shown.length ? `Looking for ${name} itself?` : `${name} isn’t checked automatically yet`}</p>
+          <p className="mt-1 text-sm text-slate">
+            {shown.length
+              ? 'If none of these fit, ask for it. We build the most-requested apps first.'
+              : 'You can still run this challenge today with a daily screenshot that’s reviewed, and ask us to add it.'}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {!shown.length && (
+              <Button size="sm" onClick={choosePhoto}>
+                Use screenshot proof
+              </Button>
+            )}
+            {typeof state === 'number' ? (
+              <span className="inline-flex h-9 items-center gap-1.5 text-sm font-semibold text-calm">
+                <Check size={16} strokeWidth={3} /> Requested{state > 1 ? ` · ${state} people want this` : ''}
+              </span>
+            ) : (
+              <Button size="sm" variant="secondary" busy={state === 'sending'} onClick={() => void request()}>
+                Request {name}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+    </fieldset>
+  )
+}
+
+function Requirement({ d, set }: { d: Draft; set: SetFn }) {
+  const t = templates[d.provider]
+  return (
+    <div className="space-y-6">
+      <StepHead title="What counts, and how it’s checked" intro="Pick the tool that proves progress. Requirements come from templates so they measure real work." />
+      <ProviderPicker d={d} set={set} />
       <fieldset>
         <legend className="text-sm font-semibold">Measure</legend>
         <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
@@ -830,7 +974,7 @@ function Requirement({ d, set }: { d: Draft; set: SetFn }) {
               set('duration', n)
               if (d.required > n) set('required', Math.round(n * 0.85))
             }}
-            options={[7, 14, 21, 30, 56].map((n) => ({ value: String(n), label: `${n} days` }))}
+            options={[7, 14, 21, 30, 56, 75, 100].map((n) => ({ value: String(n), label: `${n} days` }))}
           />
         </Field>
         <Field label="Starts">
@@ -1168,6 +1312,48 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
             </Field>
           </div>
         )}
+        {d.provider === 'Post' && (
+          <div className="mt-5 space-y-4">
+            <fieldset>
+              <legend className="text-sm font-semibold">Where the post can go</legend>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {POST_PLATFORMS.map((p) => {
+                  const on = d.post.platforms.includes(p.key)
+                  return (
+                    <button
+                      key={p.key}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => {
+                        const next = on ? d.post.platforms.filter((x) => x !== p.key) : [...d.post.platforms, p.key]
+                        if (next.length) set('post', { ...d.post, platforms: next })
+                      }}
+                      className={cx(
+                        'inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold ring-1 ring-inset transition-colors',
+                        on ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate/40',
+                      )}
+                    >
+                      {on && <Check size={14} strokeWidth={3} />}
+                      {p.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </fieldset>
+            <div className="max-w-sm">
+              <Field label="Hashtag or phrase the post must include" hint="Optional, e.g. #100DaysOfCode or #BuildInPublic">
+                <input value={d.post.tag} maxLength={60} onChange={(e) => set('post', { ...d.post, tag: e.target.value })} placeholder="#100DaysOfCode" className={inputClass} />
+              </Field>
+            </div>
+            <div className="flex items-center justify-between gap-4 rounded-2xl bg-surface p-4 ring-1 ring-line">
+              <span>
+                <span className="block text-sm font-semibold">The post says which day it is</span>
+                <span className="text-sm text-slate">“Day 12”, “day 12/100” or “#Day12” all count</span>
+              </span>
+              <Toggle checked={d.post.dayNumber} onChange={(v) => set('post', { ...d.post, dayNumber: v })} label="The post says which day it is" />
+            </div>
+          </div>
+        )}
         {(d.provider === 'Chess.com' || d.provider === 'Lichess') && (
           <div className="mt-5 space-y-3">
             {d.mode === 'days' && (
@@ -1417,6 +1603,7 @@ function verificationConfig(d: Draft): VerificationSettings {
   if (d.provider === 'Duolingo') v.duolingo = { minXp: d.duoXp }
   if (d.provider === 'Chess.com') v.chesscom = d.chess
   if (d.provider === 'Lichess') v.lichess = d.chess
+  if (d.provider === 'Post') v.post = { platforms: d.post.platforms, ...(d.post.tag.trim() ? { tag: d.post.tag.trim() } : {}), ...(d.post.dayNumber ? { dayNumber: true } : {}) }
   if (d.provider === 'LeetCode') {
     v.leetcode = { newOnly: true, ...(d.lcMin !== 'Easy' && d.lcSource === 'any' ? { minDifficulty: d.lcMin } : {}) }
     if (d.mode === 'days' && d.lcSource === 'daily') v.leetcode.assigned = 'daily'

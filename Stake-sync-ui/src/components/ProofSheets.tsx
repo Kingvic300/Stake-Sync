@@ -2,7 +2,8 @@ import { Check, Image as ImageIcon, Smartphone, Video } from 'lucide-react'
 import { useState } from 'react'
 import type { Challenge } from '../data/types'
 import { api, ApiError } from '../lib/api'
-import { useToast } from '../toast/context'
+import { useFieldError, useToast } from '../toast/context'
+import { postPlatformLabels } from '../lib/connections'
 import { cx } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import { clipSeconds, VIDEO_KEEP_DAYS } from '../lib/video'
@@ -202,6 +203,81 @@ export function HealthAppSheet({ onClose }: { onClose: () => void }) {
         </Button>
       </div>
       <p className="mt-3 text-center text-sm text-slate">The mobile app is coming soon. We’ll email you when it’s ready.</p>
+    </Sheet>
+  )
+}
+
+/** Today's public post, checked from its link straight away: no waiting for a reviewer. */
+export function PostProofSheet({ c, onClose, onSubmitted }: { c: Challenge; onClose: () => void; onSubmitted: () => void }) {
+  const [url, setUrl] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [sent, setSent] = useState(false)
+  const [error, setError] = useFieldError()
+  const toast = useToast()
+  const cfg = c.verification?.post
+  const where = postPlatformLabels(c.verification).join(', ').replace(/, ([^,]*)$/, ' or $1')
+
+  async function submit() {
+    if (!/^https?:\/\//.test(url.trim())) return setError('Paste the link to your post, starting with https://')
+    setError('')
+    setBusy(true)
+    try {
+      await api('/verification/proofs/post', { method: 'POST', body: { challengeId: c.id, url: url.trim() } })
+      setSent(true)
+      onSubmitted()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'We couldn’t check that post. Please try again.')
+      toast({ tone: 'error', title: 'Post not counted', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Sheet
+      title={sent ? 'Today counts' : 'Share today’s post'}
+      onClose={onClose}
+      footer={
+        sent ? (
+          <Button className="w-full" onClick={onClose}>
+            Done
+          </Button>
+        ) : (
+          <Button className="w-full" busy={busy} disabled={!url.trim()} onClick={() => void submit()}>
+            {busy ? 'Checking your post' : 'Check my post'}
+          </Button>
+        )
+      }
+    >
+      {sent ? (
+        <p className="flex items-start gap-2 text-[15px]">
+          <Check size={18} strokeWidth={3} className="mt-0.5 shrink-0 text-calm" /> Your post checks out. See you tomorrow.
+        </p>
+      ) : (
+        <>
+          <p className="text-[15px] text-slate">Post on {where}, then paste the link here. We check it right away.</p>
+          <ul className="mt-4 space-y-1.5 text-[15px]">
+            <li className="flex gap-2"><Check size={17} className="mt-0.5 shrink-0 text-calm" /> Public, from your connected account</li>
+            <li className="flex gap-2"><Check size={17} className="mt-0.5 shrink-0 text-calm" /> Posted today</li>
+            {cfg?.tag && <li className="flex gap-2"><Check size={17} className="mt-0.5 shrink-0 text-calm" /> Includes {cfg.tag}</li>}
+            {cfg?.dayNumber && <li className="flex gap-2"><Check size={17} className="mt-0.5 shrink-0 text-calm" /> Says which day it is, like “Day 12”</li>}
+          </ul>
+          <label className="mt-5 block">
+            <span className="text-sm font-semibold">Link to your post</span>
+            <input
+              type="url"
+              inputMode="url"
+              autoFocus
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://x.com/you/status/…"
+              aria-invalid={error}
+              className={cx(inputClass, 'mt-1.5', error && 'ring-miss')}
+            />
+          </label>
+          <p className="mt-2 text-sm text-slate">On the post, tap Share, then Copy link.</p>
+        </>
+      )}
     </Sheet>
   )
 }

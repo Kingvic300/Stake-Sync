@@ -2,7 +2,7 @@ import { Check, Copy, ShieldCheck } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useLocation } from 'react-router'
 import { useAuth } from '../auth/context'
-import { providerKey, type Provider } from '../data/types'
+import { POST_PLATFORMS, providerKey, type PostPlatform, type Provider } from '../data/types'
 import { api, ApiError } from '../lib/api'
 import { cx } from '../lib/format'
 import { startOAuth, type OAuthProvider } from '../lib/oauth'
@@ -106,9 +106,67 @@ const codeSites: Partial<Record<Provider, { field: string; hint: string; where: 
   },
 }
 
+type Site = NonNullable<(typeof codeSites)[Provider]>
+
+/** Social accounts for post challenges: ownership is proven by a public post that contains the code. */
+const postSites: Record<PostPlatform, Site & { label: string; compose: (code: string) => string }> = {
+  x: {
+    label: 'X',
+    field: 'X username',
+    why: 'Stake-Sync reads the public posts you share to check each day. We never ask for your X password and we can’t post for you.',
+    find: 'Your username is the @name under your display name, and the part after x.com/ in your profile link.',
+    example: 'e.g. ada_codes',
+    hint: '',
+    where: 'a public post on X',
+    compose: (code) => `https://x.com/intent/post?text=${encodeURIComponent(`Joining a challenge on Stake-Sync ${code}`)}`,
+    open: () => 'https://x.com/compose/post',
+    openLabel: 'Write the post on X',
+    steps: ['Tap “Write the post on X”. The code is already in it.', 'Post it publicly, then open the post and copy its link (Share → Copy link).', 'Paste the link below and tap “Check my post”. You can delete the post once you’re connected.'],
+  },
+  linkedin: {
+    label: 'LinkedIn',
+    field: 'LinkedIn profile name',
+    why: 'Stake-Sync reads the public posts you share to check each day. We never ask for your LinkedIn password and we can’t post for you.',
+    find: 'The part after linkedin.com/in/ in your profile link, for example linkedin.com/in/ada-lovelace.',
+    example: 'e.g. ada-lovelace',
+    hint: '',
+    where: 'a public LinkedIn post',
+    compose: (code) => `https://www.linkedin.com/feed/?shareActive=true&text=${encodeURIComponent(`Joining a challenge on Stake-Sync ${code}`)}`,
+    open: () => 'https://www.linkedin.com/feed/',
+    openLabel: 'Write the post on LinkedIn',
+    steps: ['Tap “Write the post on LinkedIn” and include the code in the post.', 'Post it to “Anyone”, then open the post’s menu (…) and choose “Copy link to post”.', 'Paste the link below and tap “Check my post”. You can delete the post once you’re connected.'],
+  },
+  bluesky: {
+    label: 'Bluesky',
+    field: 'Bluesky handle',
+    why: 'Stake-Sync reads the public posts you share to check each day. We never ask for your Bluesky password and we can’t post for you.',
+    find: 'Your handle is under your name on your profile, like ada.bsky.social.',
+    example: 'e.g. ada.bsky.social',
+    hint: '',
+    where: 'a Bluesky post',
+    compose: (code) => `https://bsky.app/intent/compose?text=${encodeURIComponent(`Joining a challenge on Stake-Sync ${code}`)}`,
+    open: () => 'https://bsky.app/',
+    openLabel: 'Write the post on Bluesky',
+    steps: ['Tap “Write the post on Bluesky”. The code is already in it.', 'Post it, then open the post and copy its link (Share → Copy link to post).', 'Paste the link below and tap “Check my post”. You can delete the post once you’re connected.'],
+  },
+  tiktok: {
+    label: 'TikTok',
+    field: 'TikTok username',
+    why: 'Stake-Sync reads the public videos you share to check each day. We never ask for your TikTok password and we can’t post for you.',
+    find: 'Your username is the @name on your profile, and the part after tiktok.com/@ in your profile link.',
+    example: 'e.g. ada.codes',
+    hint: '',
+    where: 'the caption of a public TikTok video',
+    compose: () => 'https://www.tiktok.com/upload',
+    open: () => 'https://www.tiktok.com/upload',
+    openLabel: 'Open TikTok upload',
+    steps: ['Post a public video (it can be short) with the code in the caption.', 'Open the video, tap Share → Copy link.', 'Paste the link below and tap “Check my post”. You can delete the video once you’re connected.'],
+  },
+}
+
 const oauthSlug: Partial<Record<Provider, OAuthProvider>> = { GitHub: 'github', WakaTime: 'wakatime' }
 
-function proofSteps(site: NonNullable<(typeof codeSites)[Provider]>) {
+function proofSteps(site: Site) {
   return [
     `Enter your ${site.field}.`,
     'We give you a one-time code.',
@@ -122,24 +180,29 @@ function proofSteps(site: NonNullable<(typeof codeSites)[Provider]>) {
  * LeetCode, Codeforces, Duolingo, Chess.com and Lichess have no OAuth, so ownership is proven by a
  * short code on the profile.
  */
-export function ConnectProviderSheet({ provider, onClose, onConnected }: { provider: Provider; onClose: () => void; onConnected: (provider: Provider) => void }) {
+export function ConnectProviderSheet({ provider, onClose, onConnected }: { provider: Provider; onClose: () => void; onConnected: (provider: string) => void }) {
   const toast = useToast()
   const { pathname } = useLocation()
   const { refreshUser } = useAuth()
   const [busy, setBusy] = useState(false)
   const [username, setUsername] = useState('')
   const [code, setCode] = useState('')
-  const [step, setStep] = useState<'username' | 'prove'>('username')
+  const [step, setStep] = useState<'platform' | 'username' | 'prove'>(provider === 'Post' ? 'platform' : 'username')
+  const [platform, setPlatform] = useState<PostPlatform | null>(null)
+  const [postUrl, setPostUrl] = useState('')
   const [error, setError] = useFieldError()
+  const { session } = useAuth()
 
   if (provider === 'Health') return <HealthAppSheet onClose={onClose} />
 
-  const site = codeSites[provider] ?? codeSites.LeetCode!
-  const slug = providerKey(provider)
+  const social = platform ? postSites[platform] : null
+  const site = social ?? codeSites[provider] ?? codeSites.LeetCode!
+  const slug = platform ?? providerKey(provider)
+  const name = social?.label ?? provider
 
   function done() {
-    toast({ title: `${provider} connected`, body: 'Challenges that use it will now verify automatically.' })
-    onConnected(provider)
+    toast({ title: `${name} connected`, body: social ? 'Posts you share from it can now count for your challenges.' : 'Challenges that use it will now verify automatically.' })
+    onConnected(name)
     void refreshUser().catch(() => {})
     onClose()
   }
@@ -165,11 +228,11 @@ export function ConnectProviderSheet({ provider, onClose, onConnected }: { provi
     e.preventDefault()
     if (busy) return
     if (step === 'username') {
-      if (!/^[A-Za-z0-9_.-]{2,40}$/.test(username)) return setError(`Enter your ${site.field}, as it appears in your profile link.`)
+      if (!/^@?[A-Za-z0-9_.%-]{2,100}$/.test(username)) return setError(`Enter your ${site.field}, as it appears in your profile link.`)
       setError('')
       setBusy(true)
       try {
-        const r = await api<{ code: string }>(`/me/connections/${slug}/code`, { method: 'POST', body: { username } })
+        const r = await api<{ code: string }>(`/me/connections/${slug}/code`, { method: 'POST', body: { username: username.replace(/^@/, '') } })
         setCode(r.code)
         setStep('prove')
       } catch (err) {
@@ -179,10 +242,11 @@ export function ConnectProviderSheet({ provider, onClose, onConnected }: { provi
       }
       return
     }
+    if (social && !/^https?:\/\//.test(postUrl.trim())) return setError('Paste the link to your post, starting with https://')
     setError('')
     setBusy(true)
     try {
-      await api(`/me/connections/${slug}/verify`, { method: 'POST' })
+      await api(`/me/connections/${slug}/verify`, { method: 'POST', body: social ? { url: postUrl.trim() } : {} })
       done()
     } catch (err) {
       // An expired code can't be checked again, so start over with a fresh one.
@@ -193,15 +257,39 @@ export function ConnectProviderSheet({ provider, onClose, onConnected }: { provi
   }
 
   return (
-    <Sheet title={`Connect ${provider}`} onClose={onClose} width={460}>
+    <Sheet title={step === 'platform' ? 'Where do you post?' : `Connect ${name}`} onClose={onClose} width={460}>
       <div className="flex items-center gap-3">
         <span className="grid size-12 place-items-center rounded-2xl bg-ground">
           <ProviderMark provider={provider} size={24} />
         </span>
-        <p className="text-[15px] text-slate">Each {provider} account can be linked to only one Stake-Sync profile.</p>
+        <p className="text-[15px] text-slate">
+          {step === 'platform' ? 'Connect the account you’ll post from. You can add more later.' : `Each ${name} account can be linked to only one Stake-Sync profile.`}
+        </p>
       </div>
 
-      {scopes[provider] ? (
+      {step === 'platform' ? (
+        <ul className="mt-6 space-y-2">
+          {POST_PLATFORMS.map((p) => {
+            const on = session?.connected?.includes(p.label)
+            return (
+              <li key={p.key}>
+                <button
+                  type="button"
+                  disabled={on}
+                  onClick={() => {
+                    setPlatform(p.key)
+                    setStep('username')
+                  }}
+                  className="flex w-full items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3.5 text-left ring-1 ring-line transition-shadow hover:ring-slate/40 active:scale-[0.99] disabled:hover:ring-line"
+                >
+                  <span className="font-semibold">{p.label}</span>
+                  {on ? <ConnectedBadge /> : <span className="text-sm font-semibold text-cobalt">Connect</span>}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      ) : scopes[provider] ? (
         <>
           <h3 className="mt-6 font-sans text-sm font-semibold">Stake-Sync will be able to see</h3>
           <ul className="mt-2 space-y-2">
@@ -264,15 +352,30 @@ export function ConnectProviderSheet({ provider, onClose, onConnected }: { provi
                   <li key={s}>{s}</li>
                 ))}
               </ol>
-              <a href={site.open(username)} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-cobalt hover:underline">
+              <a href={social ? social.compose(code) : site.open(username)} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-cobalt hover:underline">
                 {site.openLabel} ↗
               </a>
+              {social && (
+                <div className="mt-5">
+                  <Field label="Link to your post">
+                    <input
+                      type="url"
+                      inputMode="url"
+                      value={postUrl}
+                      onChange={(e) => setPostUrl(e.target.value)}
+                      placeholder={`https://${platform === 'x' ? 'x.com/you/status/…' : platform === 'linkedin' ? 'www.linkedin.com/posts/…' : platform === 'bluesky' ? 'bsky.app/profile/you/post/…' : 'www.tiktok.com/@you/video/…'}`}
+                      aria-invalid={error}
+                      className={cx(inputClass, error && 'ring-miss')}
+                    />
+                  </Field>
+                </div>
+              )}
               {site.keep && <p className="mt-4 rounded-2xl bg-gold-soft p-3 text-sm text-gold-ink">{site.keep}</p>}
-              <p className="mt-3 text-sm text-slate">The code works for 30 minutes. If {provider} hasn’t updated yet when you check, wait a minute and tap the button again.</p>
+              <p className="mt-3 text-sm text-slate">The code works for 30 minutes. If {name} hasn’t updated yet when you check, wait a minute and tap the button again.</p>
             </div>
           )}
           <Button type="submit" className="mt-6 w-full" busy={busy}>
-            {step === 'username' ? (busy ? 'Getting your code' : 'Continue') : busy ? 'Checking your profile' : 'I’ve added the code'}
+            {step === 'username' ? (busy ? 'Getting your code' : 'Continue') : social ? (busy ? 'Checking your post' : 'Check my post') : busy ? 'Checking your profile' : 'I’ve added the code'}
           </Button>
           {step === 'prove' && (
             <button

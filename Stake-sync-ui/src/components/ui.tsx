@@ -132,6 +132,12 @@ const marks: Record<Provider, ReactNode> = {
       <path d="M5.8 6.6h4.4L9.4 10H6.6zM4 12.2c0-1 .8-1.7 1.8-1.7h4.4c1 0 1.8.7 1.8 1.7v1.6H4z" />
     </g>
   ),
+  Post: (
+    <g fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M2.5 4.2c0-1 .8-1.7 1.7-1.7h7.6c1 0 1.7.8 1.7 1.7v5.1c0 1-.8 1.7-1.7 1.7H7l-3 2.5V11h.2c-1 0-1.7-.8-1.7-1.7z" />
+      <path d="M5.5 5.6h5M5.5 8h3" />
+    </g>
+  ),
   Lichess: (
     <path
       fill="currentColor"
@@ -152,6 +158,7 @@ const markColor: Record<Provider, string> = {
   Duolingo: 'text-[oklch(68%_0.19_135)]',
   'Chess.com': 'text-[oklch(62%_0.14_135)]',
   Lichess: 'text-ink',
+  Post: 'text-[oklch(52%_0.15_255)]',
 }
 
 export function ProviderMark({ provider, size = 16, tone = true }: { provider: Provider; size?: number; tone?: boolean }) {

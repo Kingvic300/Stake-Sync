@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 import { useAuth, type WalletPath } from '../../auth/context'
 import { AddMoney } from '../../components/AddMoney'
 import { ConnectProviderSheet } from '../../components/ConnectProvider'
+import { isLinked } from '../../lib/connections'
 import { Button, Field, ProviderMark } from '../../components/ui'
 import { categories } from '../../data/categories'
 import type { Category, Provider } from '../../data/types'
@@ -28,13 +29,17 @@ const TOOLS: Partial<Record<Provider, string>> = {
   LeetCode: 'Accepted submissions',
   Codeforces: 'Accepted solutions and problem ratings',
   WakaTime: 'Minutes of coding a day',
+  Post: 'Daily posts on X, LinkedIn, Bluesky or TikTok',
 }
 
 /** Which apps matter for each goal. Goals that aren't listed use the camera, health data or photos. */
 const TOOLS_FOR: Partial<Record<Category, Provider[]>> = {
-  Coding: ['GitHub', 'LeetCode', 'Codeforces', 'WakaTime'],
-  Web3: ['GitHub'],
-  Building: ['GitHub', 'WakaTime'],
+  Coding: ['GitHub', 'LeetCode', 'Codeforces', 'WakaTime', 'Post'],
+  Web3: ['GitHub', 'Post'],
+  Building: ['GitHub', 'WakaTime', 'Post'],
+  'Content Creation': ['Post'],
+  Writing: ['Post'],
+  Social: ['Post'],
   Learning: ['Duolingo', 'LeetCode'],
   Languages: ['Duolingo'],
   Gaming: ['Chess.com', 'Lichess'],
@@ -266,12 +271,12 @@ export function Onboarding() {
             {tools.length > 0 && (
               <ul className="mt-8 space-y-2">
                 {tools.map((p) => {
-                  const on = linked.includes(p)
+                  const on = isLinked(p, linked)
                   return (
                     <li key={p} className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3.5 ring-1 ring-line">
                       <ProviderMark provider={p} size={22} />
                       <div className="flex-1">
-                        <div className="font-semibold">{p}</div>
+                        <div className="font-semibold">{p === 'Post' ? 'X, LinkedIn, Bluesky or TikTok' : p}</div>
                         <div className="text-sm text-slate">{TOOLS[p]}</div>
                       </div>
                       {on ? (
@@ -290,7 +295,7 @@ export function Onboarding() {
             )}
             <p className="mt-4 text-sm text-slate">
               We only read what a challenge checks, never your password. Each account can be linked to one Stake-Sync profile.
-              {tools.length > 0 && ' Fitness, posting, reading and the rest use your camera, steps or a photo instead.'}
+              {tools.length > 0 && ' Fitness, reading and the rest use your camera, steps or a photo instead.'}
             </p>
             {connecting && (
               <ConnectProviderSheet provider={connecting} onClose={() => setConnecting(null)} onConnected={(x) => setLinked((v) => [...v, x])} />

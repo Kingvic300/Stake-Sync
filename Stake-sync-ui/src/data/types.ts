@@ -18,10 +18,10 @@ export type Category =
  * on-device in the app; Health reads Apple Health or Health Connect through the mobile app;
  * Photo is uploaded proof that is checked and reviewed before it counts.
  */
-export type Provider = 'GitHub' | 'Solana' | 'LeetCode' | 'Codeforces' | 'WakaTime' | 'Duolingo' | 'Chess.com' | 'Lichess' | 'Camera' | 'Health' | 'Photo'
+export type Provider = 'GitHub' | 'Solana' | 'LeetCode' | 'Codeforces' | 'WakaTime' | 'Duolingo' | 'Chess.com' | 'Lichess' | 'Post' | 'Camera' | 'Health' | 'Photo'
 
 /** Every provider, in the order pickers and filters list them. */
-export const PROVIDERS: Provider[] = ['GitHub', 'Solana', 'LeetCode', 'Codeforces', 'WakaTime', 'Duolingo', 'Chess.com', 'Lichess', 'Camera', 'Health', 'Photo']
+export const PROVIDERS: Provider[] = ['GitHub', 'Solana', 'LeetCode', 'Codeforces', 'WakaTime', 'Duolingo', 'Chess.com', 'Lichess', 'Post', 'Camera', 'Health', 'Photo']
 
 /** The API's key for a provider ("Chess.com" is "chesscom"). */
 export const providerKey = (p: Provider) => p.toLowerCase().replace(/[^a-z]/g, '')
@@ -253,6 +253,16 @@ export interface Criterion {
   required: boolean
 }
 
+/** Where a daily public post can go. Each needs its own account connected. */
+export type PostPlatform = 'x' | 'linkedin' | 'bluesky' | 'tiktok'
+
+export const POST_PLATFORMS: { key: PostPlatform; label: 'X' | 'LinkedIn' | 'Bluesky' | 'TikTok' }[] = [
+  { key: 'x', label: 'X' },
+  { key: 'linkedin', label: 'LinkedIn' },
+  { key: 'bluesky', label: 'Bluesky' },
+  { key: 'tiktok', label: 'TikTok' },
+]
+
 export interface ChessSettings {
   minGames: number
   ratedOnly?: boolean
@@ -269,6 +279,7 @@ export interface VerificationSettings {
   duolingo?: { minXp: number }
   chesscom?: ChessSettings
   lichess?: ChessSettings
+  post?: { platforms: PostPlatform[]; tag?: string; dayNumber?: boolean }
   camera?: { exercise: Exercise; reps: number }
   health?: { metric: 'steps' | 'distance'; threshold: number }
   photo?: { instructions: string }

@@ -15,6 +15,7 @@ const titles: Record<Provider, string> = {
   Duolingo: 'Duolingo',
   'Chess.com': 'Chess.com',
   Lichess: 'Lichess',
+  Post: 'Public posts',
   Camera: 'Phone camera',
   Health: 'Phone health data',
   Photo: 'Photo proof',
@@ -68,6 +69,12 @@ const adapters: { provider: Provider; counts: string[]; ignored: string[]; examp
     counts: ['Finished games on the day', 'Rated games or wins only, if the host says so', 'Total games or wins'],
     ignored: ['Aborted games', 'Games from before the challenge started'],
     example: '50 wins on Lichess: 50 rated wins in 30 days',
+  },
+  {
+    provider: 'Post',
+    counts: ['A public post on X, LinkedIn, Bluesky or TikTok, from your connected account', 'Posted during that challenge day', 'The host’s hashtag, and the day number if they ask for it'],
+    ignored: ['Posts from someone else’s account', 'A post used for another day or by another member', 'Private or deleted posts'],
+    example: '#100DaysOfCode: a post saying “Day N” on 90 of 100 days',
   },
   {
     provider: 'Camera',

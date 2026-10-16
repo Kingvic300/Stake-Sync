@@ -1,4 +1,5 @@
 import type { Challenge, Provider, VerificationSettings } from '../data/types'
+import { postPlatformLabels } from './connections'
 
 /** One line of the verification matrix as participants read it. */
 export interface MatrixRow {
@@ -78,6 +79,12 @@ function autoRows(p: Provider, m: MatrixInput): MatrixRow[] {
       const c = (p === 'Lichess' ? v.lichess : v.chesscom) ?? { minGames: 1 }
       const noun = `${c.ratedOnly ? 'rated ' : ''}${c.winsOnly ? 'win' : 'game'}`
       return [auto(p === 'Lichess' ? 'li' : 'chess', daily ? `${plural(c.minGames, noun)} on ${p}` : `${plural(m.targetCount ?? 0, noun)} on ${p}`, `${p}, checked automatically`, 'Aborted games don’t count.')]
+    }
+    case 'Post': {
+      const p = v.post
+      const where = postPlatformLabels(v).join(', ').replace(/, ([^,]*)$/, ' or $1')
+      const rule = `${daily ? 'A public post' : `${plural(m.targetCount ?? 0, 'public post')}`} on ${where}${p?.tag ? ` with ${p.tag}` : ''}${p?.dayNumber ? ', saying which day it is (“Day 12”)' : ''}`
+      return [auto('post', rule, 'Your post link, checked automatically', 'Share the link from this page. It has to be from your connected account, posted that day, and not used before.')]
     }
     case 'Solana': {
       const s = v.solana

@@ -7,7 +7,7 @@ import { Fragment, lazy, Suspense, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { Strikes } from '../../components/DayGrid'
 import { CalendarReminderSheet } from '../../components/CalendarReminder'
-import { HealthAppSheet, PhotoProofSheet } from '../../components/ProofSheets'
+import { HealthAppSheet, PhotoProofSheet, PostProofSheet } from '../../components/ProofSheets'
 import { AddMoneySheet } from '../../components/AddMoneySheet'
 import { ShareSheet } from '../../components/ShareSheet'
 import { Sheet } from '../../components/Sheet'
@@ -17,6 +17,7 @@ import { Bone } from '../../components/Skeleton'
 import { HostReview } from '../../components/HostReview'
 import { useAuth } from '../../auth/context'
 import { ConnectProviderSheet } from '../../components/ConnectProvider'
+import { CONNECTABLE, isLinked, postPlatformLabels } from '../../lib/connections'
 import { RetryPanel } from '../../components/RetryPanel'
 import { DetailPageSkeleton, PanelSkeleton } from '../../components/Skeleton'
 import { Avatar, Button, Providers, ProviderMark, Tag } from '../../components/ui'
@@ -429,7 +430,7 @@ function InCard({ c }: { c: Challenge }) {
   const src = useApiData<Participation | null>(`/challenges/${encodeURIComponent(c.id)}/progress`)
   const p = src.data
   const [remind, setRemind] = useState(false)
-  const [proof, setProof] = useState<'photo' | 'health' | null>(null)
+  const [proof, setProof] = useState<'photo' | 'health' | 'post' | null>(null)
   const toast = useToast()
   const [submitted, setSubmitted] = useState(false)
   // Proof can only be captured once day 1 has begun.
@@ -470,12 +471,17 @@ function InCard({ c }: { c: Challenge }) {
           {submitted ? 'Today’s photo is being reviewed' : 'Submit today’s photo'}
         </Button>
       )}
+      {started && c.providers.includes('Post') && (
+        <Button variant="gold" className="mt-6 w-full" onClick={() => setProof('post')}>
+          Share today’s post
+        </Button>
+      )}
       {started && c.providers.includes('Health') && (
         <Button variant="gold" className="mt-6 w-full" onClick={() => setProof('health')}>
           Sync steps from my phone
         </Button>
       )}
-      <Button to="/dashboard" variant="secondary" className={cx('w-full ring-0', started && ['Camera', 'Photo', 'Health'].some((x) => c.providers.includes(x as never)) ? 'mt-2' : 'mt-6')}>
+      <Button to="/dashboard" variant="secondary" className={cx('w-full ring-0', started && ['Camera', 'Photo', 'Health', 'Post'].some((x) => c.providers.includes(x as never)) ? 'mt-2' : 'mt-6')}>
         Open my progress
       </Button>
       <Button variant="ghost" className="mt-2 w-full text-white hover:bg-white/10" onClick={() => setRemind(true)}>
@@ -487,6 +493,7 @@ function InCard({ c }: { c: Challenge }) {
             toast({ title: 'Photo sent for review', body: 'Today counts as checking until a reviewer approves it.' })
           }} />}
       {proof === 'health' && <HealthAppSheet onClose={() => setProof(null)} />}
+      {proof === 'post' && <PostProofSheet c={c} onClose={() => setProof(null)} onSubmitted={() => toast({ title: 'Post counted', body: 'Today is done.' })} />}
     </div>
   )
 }
@@ -510,7 +517,7 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
   const [connecting, setConnecting] = useState<Provider | null>(null)
   const body = useRef<HTMLDivElement>(null)
   const idx = steps.indexOf(step)
-  const allLinked = c.providers.every((p) => linked.includes(p))
+  const allLinked = c.providers.every((p) => isLinked(p, linked, c.verification))
   const fee = c.stakeMode === 'none' ? 0 : joinFee(amount)
   const total = amount + fee
   const enough = ledger.available >= total
@@ -657,15 +664,19 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
 
         {step === 'accounts' && (
           <div data-join-step>
-            <p className="text-[15px] text-slate">This challenge checks your progress with these accounts.</p>
+            <p className="text-[15px] text-slate">This challenge checks your progress with these.</p>
             <ul className="mt-4 space-y-2">
               {c.providers.map((p) => {
-                const on = linked.includes(p)
+                const on = isLinked(p, linked, c.verification)
+                const needs = CONNECTABLE.includes(p)
                 return (
                   <li key={p} className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3.5 ring-1 ring-line">
                     <ProviderMark provider={p} size={22} />
-                    <span className="flex-1 font-semibold">{p}</span>
-                    {on ? (
+                    <span className="flex-1">
+                      <span className="block font-semibold">{p === 'Post' ? `A public post on ${postPlatformLabels(c.verification).join(', ').replace(/, ([^,]*)$/, ' or $1')}` : p}</span>
+                      {!needs && <span className="block text-sm text-slate">Nothing to connect. You’ll send proof from this page each day.</span>}
+                    </span>
+                    {!needs ? null : on ? (
                       <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-calm">
                         <Check size={16} strokeWidth={3} /> Connected
                       </span>
