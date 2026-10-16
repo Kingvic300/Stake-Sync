@@ -1,7 +1,7 @@
 import { POST_PLATFORMS, type Provider, type VerificationSettings } from '../data/types'
 
 /** Providers checked through an account the person connects. The rest use the phone, a photo or a wallet. */
-export const CONNECTABLE: Provider[] = ['GitHub', 'LeetCode', 'Codeforces', 'WakaTime', 'Duolingo', 'Chess.com', 'Lichess', 'Post']
+export const CONNECTABLE: Provider[] = ['GitHub', 'LeetCode', 'Codeforces', 'WakaTime', 'Duolingo', 'Chess.com', 'Lichess', 'Post', 'YouTube', 'Twitch', 'Steam', 'Todoist']
 
 /** Labels of the post platforms a challenge accepts (all of them unless the host narrowed it). */
 export function postPlatformLabels(v?: VerificationSettings) {

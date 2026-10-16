@@ -54,6 +54,51 @@ const codeSites: Partial<Record<Provider, { field: string; hint: string; where: 
       'Come back here and tap “I’ve added the code”. Once you’re connected you can delete it.',
     ],
   },
+  YouTube: {
+    field: 'YouTube handle',
+    why: 'Stake-Sync reads your channel’s public uploads to check each day automatically. We never ask for your Google password and we can’t upload or change anything.',
+    find: 'Your handle starts with @ and is under your channel name, like youtube.com/@yourname.',
+    example: 'e.g. @yourname',
+    hint: '',
+    where: 'your YouTube channel description',
+    open: () => 'https://studio.youtube.com/channel/editing/details',
+    openLabel: 'Open YouTube Studio → Customization',
+    steps: [
+      'Copy the code above.',
+      'In YouTube Studio, open Customization → Basic info (the link below).',
+      'Paste the code at the start of “Description” and click “Publish”.',
+      'Come back here and tap “I’ve added the code”. Once you’re connected you can delete it.',
+    ],
+  },
+  Twitch: {
+    field: 'Twitch username',
+    why: 'Stake-Sync reads your public past broadcasts to check each day automatically. We never ask for your Twitch password.',
+    find: 'Your username is in your channel link: twitch.tv/your-username.',
+    example: 'e.g. yourname',
+    keep: 'Turn on “Store past broadcasts” (Creator Dashboard → Settings → Stream). Without it, Twitch doesn’t keep your streams and your days can’t be verified.',
+    hint: '',
+    where: 'your Twitch bio',
+    open: () => 'https://dashboard.twitch.tv/settings/channel',
+    openLabel: 'Open Twitch profile settings',
+    steps: ['Copy the code above.', 'Open Twitch Settings → Profile (the link below).', 'Paste the code into “Bio” and click “Save Changes”.', 'Come back here and tap “I’ve added the code”. Once you’re connected you can delete it.'],
+  },
+  Steam: {
+    field: 'Steam profile link or ID',
+    why: 'Stake-Sync reads your public achievements to check each day automatically. We never ask for your Steam password.',
+    find: 'Open your Steam profile and copy its link, like steamcommunity.com/id/yourname or steamcommunity.com/profiles/7656…',
+    example: 'e.g. steamcommunity.com/id/yourname',
+    keep: 'Keep your profile and “Game details” Public (Edit Profile → Privacy Settings), or your achievements can’t be seen.',
+    hint: '',
+    where: 'the “Real name” field of your Steam profile',
+    open: () => 'https://steamcommunity.com/my/edit/info',
+    openLabel: 'Open Steam → Edit Profile',
+    steps: [
+      'Copy the code above.',
+      'Open Steam → Edit Profile (the link below).',
+      'Paste the code into “Real name” and click “Save”. Make sure your profile is Public.',
+      'Come back here and tap “I’ve added the code”. Once you’re connected you can delete it.',
+    ],
+  },
   Duolingo: {
     field: 'Duolingo username',
     why: 'Stake-Sync reads your public Duolingo profile (streak and XP) to check each day automatically. We never ask for your Duolingo password.',
@@ -194,6 +239,7 @@ export function ConnectProviderSheet({ provider, onClose, onConnected }: { provi
   const { session } = useAuth()
 
   if (provider === 'Health') return <HealthAppSheet onClose={onClose} />
+  if (provider === 'Todoist') return <TodoistSheet onClose={onClose} onConnected={onConnected} />
 
   const social = platform ? postSites[platform] : null
   const site = social ?? codeSites[provider] ?? codeSites.LeetCode!
@@ -228,7 +274,7 @@ export function ConnectProviderSheet({ provider, onClose, onConnected }: { provi
     e.preventDefault()
     if (busy) return
     if (step === 'username') {
-      if (!/^@?[A-Za-z0-9_.%-]{2,100}$/.test(username)) return setError(`Enter your ${site.field}, as it appears in your profile link.`)
+      if (!/^[@\w.%:/-]{2,100}$/.test(username)) return setError(`Enter your ${site.field}, as it appears in your profile link.`)
       setError('')
       setBusy(true)
       try {
@@ -399,5 +445,71 @@ export function ConnectedBadge() {
     <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-calm">
       <Check size={16} strokeWidth={3} /> Connected
     </span>
+  )
+}
+
+/** Todoist: paste a personal API token. Reading the profile with it proves it's yours. */
+function TodoistSheet({ onClose, onConnected }: { onClose: () => void; onConnected: (provider: string) => void }) {
+  const toast = useToast()
+  const { refreshUser } = useAuth()
+  const [token, setToken] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useFieldError()
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (busy) return
+    if (!/^[a-f0-9]{40}$/i.test(token.trim())) return setError('That doesn’t look like a Todoist API token. It’s 40 letters and numbers.')
+    setError('')
+    setBusy(true)
+    try {
+      await api('/me/connections/todoist/token', { method: 'POST', body: { token: token.trim() } })
+      toast({ title: 'Todoist connected', body: 'Challenges that use it will now verify automatically.' })
+      onConnected('Todoist')
+      void refreshUser().catch(() => {})
+      onClose()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'We couldn’t reach Todoist. Please try again.')
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Sheet title="Connect Todoist" onClose={onClose} width={460}>
+      <div className="flex items-center gap-3">
+        <span className="grid size-12 place-items-center rounded-2xl bg-ground">
+          <ProviderMark provider="Todoist" size={24} />
+        </span>
+        <p className="text-[15px] text-slate">Each Todoist account can be linked to only one Stake-Sync profile.</p>
+      </div>
+      <form onSubmit={submit} className="mt-6">
+        <p className="rounded-2xl bg-ground p-4 text-[15px] text-slate">
+          Stake-Sync reads which tasks you completed each day. The token is stored encrypted, and you can revoke it in Todoist at any time.
+        </p>
+        <ol className="mt-5 mb-5 list-decimal space-y-1.5 pl-5 text-[15px] text-slate marker:font-semibold marker:text-ink">
+          <li>In Todoist, open Settings → Integrations → Developer.</li>
+          <li>Copy your API token.</li>
+          <li>Paste it below.</li>
+        </ol>
+        <a href="https://app.todoist.com/app/settings/integrations/developer" target="_blank" rel="noreferrer" className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-cobalt hover:underline">
+          Open Todoist → Developer ↗
+        </a>
+        <Field label="API token">
+          <input
+            value={token}
+            onChange={(e) => setToken(e.target.value.trim())}
+            autoCapitalize="off"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="0123456789abcdef…"
+            aria-invalid={error}
+            className={cx(inputClass, 'font-mono', error && 'ring-miss')}
+          />
+        </Field>
+        <Button type="submit" className="mt-6 w-full" busy={busy}>
+          {busy ? 'Checking with Todoist' : 'Connect Todoist'}
+        </Button>
+      </form>
+    </Sheet>
   )
 }

@@ -7,7 +7,7 @@ import { Fragment, lazy, Suspense, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { Strikes } from '../../components/DayGrid'
 import { CalendarReminderSheet } from '../../components/CalendarReminder'
-import { HealthAppSheet, PhotoProofSheet, PostProofSheet } from '../../components/ProofSheets'
+import { CheckinSheet, FriendsSheet, HealthAppSheet, PhotoProofSheet, PostProofSheet } from '../../components/ProofSheets'
 import { AddMoneySheet } from '../../components/AddMoneySheet'
 import { ShareSheet } from '../../components/ShareSheet'
 import { Sheet } from '../../components/Sheet'
@@ -137,7 +137,7 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
               ['Stake', stakeLabel(c), ''],
               ['Sponsor pool', c.sponsorPool ? usd(c.sponsorPool) : 'None', c.sponsorPool ? 'text-gold-ink' : ''],
               ['Length', `${c.durationDays} days`, ''],
-              ['People', `${c.participants.toLocaleString('en-US')}${c.limit ? ` / ${c.limit}` : ''}`, ''],
+              c.format === 'duel' ? ['Format', `1 on 1 · ${c.participants} of 2 in`, ''] : ['People', `${c.participants.toLocaleString('en-US')}${c.limit ? ` / ${c.limit}` : ''}`, ''],
             ].map(([k, v, tone]) => (
               <div key={k} className="bg-surface p-4">
                 <dt className="text-sm text-slate">{k}</dt>
@@ -430,7 +430,7 @@ function InCard({ c }: { c: Challenge }) {
   const src = useApiData<Participation | null>(`/challenges/${encodeURIComponent(c.id)}/progress`)
   const p = src.data
   const [remind, setRemind] = useState(false)
-  const [proof, setProof] = useState<'photo' | 'health' | 'post' | null>(null)
+  const [proof, setProof] = useState<'photo' | 'health' | 'post' | 'friends' | 'checkin' | null>(null)
   const toast = useToast()
   const [submitted, setSubmitted] = useState(false)
   // Proof can only be captured once day 1 has begun.
@@ -471,6 +471,16 @@ function InCard({ c }: { c: Challenge }) {
           {submitted ? 'Today’s photo is being reviewed' : 'Submit today’s photo'}
         </Button>
       )}
+      {started && c.providers.includes('Friends') && (
+        <Button variant="gold" className="mt-6 w-full" onClick={() => setProof('friends')}>
+          Post my day · confirm others
+        </Button>
+      )}
+      {started && c.providers.includes('Check-in') && (
+        <Button variant="gold" className="mt-6 w-full" onClick={() => setProof('checkin')}>
+          Check in
+        </Button>
+      )}
       {started && c.providers.includes('Post') && (
         <Button variant="gold" className="mt-6 w-full" onClick={() => setProof('post')}>
           Share today’s post
@@ -481,7 +491,7 @@ function InCard({ c }: { c: Challenge }) {
           Sync steps from my phone
         </Button>
       )}
-      <Button to="/dashboard" variant="secondary" className={cx('w-full ring-0', started && ['Camera', 'Photo', 'Health', 'Post'].some((x) => c.providers.includes(x as never)) ? 'mt-2' : 'mt-6')}>
+      <Button to="/dashboard" variant="secondary" className={cx('w-full ring-0', started && ['Camera', 'Photo', 'Health', 'Post', 'Friends', 'Check-in'].some((x) => c.providers.includes(x as never)) ? 'mt-2' : 'mt-6')}>
         Open my progress
       </Button>
       <Button variant="ghost" className="mt-2 w-full text-white hover:bg-white/10" onClick={() => setRemind(true)}>
@@ -493,6 +503,8 @@ function InCard({ c }: { c: Challenge }) {
             toast({ title: 'Photo sent for review', body: 'Today counts as checking until a reviewer approves it.' })
           }} />}
       {proof === 'health' && <HealthAppSheet onClose={() => setProof(null)} />}
+      {proof === 'friends' && <FriendsSheet c={c} onClose={() => setProof(null)} />}
+      {proof === 'checkin' && <CheckinSheet c={c} onClose={() => setProof(null)} />}
       {proof === 'post' && <PostProofSheet c={c} onClose={() => setProof(null)} onSubmitted={() => toast({ title: 'Post counted', body: 'Today is done.' })} />}
     </div>
   )

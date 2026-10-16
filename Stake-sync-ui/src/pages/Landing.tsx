@@ -294,13 +294,15 @@ const VIBES: { title: string; how: string; provider: Provider }[] = [
   { title: 'Duolingo streak, no excuses', how: 'Your streak, checked daily', provider: 'Duolingo' },
   { title: 'Chess.com grind', how: '3 games a day, read from your account', provider: 'Chess.com' },
   { title: 'Touch grass daily', how: 'A photo outside, reviewed', provider: 'Photo' },
-  { title: 'Rizz era', how: 'Talk to someone new every day', provider: 'Photo' },
+  { title: 'Rizz era', how: 'Talk to someone new, friends confirm', provider: 'Friends' },
+  { title: 'Gym rat', how: 'Check in at your gym 5 days a week', provider: 'Check-in' },
+  { title: '1 on 1: who breaks first?', how: 'You vs one friend, private', provider: 'Friends' },
   { title: 'Main character walk', how: '10k steps from your phone', provider: 'Health' },
   { title: '#100DaysOfCode on X or LinkedIn', how: 'Your daily post, checked from the link', provider: 'Post' },
   { title: '50 wins on Lichess', how: 'Only wins move the bar', provider: 'Lichess' },
   { title: 'Lock in on LeetCode', how: 'A new problem a day', provider: 'LeetCode' },
   { title: '100 push-ups a day', how: 'Counted by your camera', provider: 'Camera' },
-  { title: 'Read 10 pages a day', how: 'A photo of the page', provider: 'Photo' },
+  { title: 'Shorts every day', how: 'Checked from your YouTube channel', provider: 'YouTube' },
 ]
 
 function Anything() {
@@ -311,7 +313,7 @@ function Anything() {
         Start your own challenge for anything, share the code with your friends, and see who actually stays consistent.
         Not about the money? Play for free, climb the leaderboard and build a commitment score people respect.
       </p>
-      <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {VIBES.map((v) => (
           <li key={v.title} className="flex items-center gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line/70">
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-ground">
@@ -514,6 +516,12 @@ const providerTitle: Record<Provider, string> = {
   'Chess.com': 'Chess.com',
   Lichess: 'Lichess',
   Post: 'Public posts',
+  Friends: 'Friend check',
+  'Check-in': 'Location check-in',
+  YouTube: 'YouTube',
+  Twitch: 'Twitch',
+  Steam: 'Steam',
+  Todoist: 'Todoist',
   Camera: 'Phone camera',
   Health: 'Phone health data',
   Photo: 'Photo proof',
@@ -528,6 +536,9 @@ const checks: { provider: keyof typeof providerTitle & Provider; what: string[] 
   { provider: 'Duolingo', what: ['Your daily streak', 'XP earned', 'Streak freezes don’t count'] },
   { provider: 'Chess.com', what: ['Games played a day', 'Rated games or wins only', 'Read from your public games'] },
   { provider: 'Lichess', what: ['Games played a day', 'Rated games or wins only', 'Read from your public games'] },
+  { provider: 'Friends', what: ['Anything at all', 'Other members confirm your day', 'Great for 1 on 1s'] },
+  { provider: 'Check-in', what: ['Gym, library, church, class', 'Your phone’s location', 'Check in and out'] },
+  { provider: 'YouTube', what: ['Daily uploads and Shorts', 'Read from your channel', 'No password needed'] },
   { provider: 'Post', what: ['A post a day on X, LinkedIn, Bluesky or TikTok', 'Your hashtag and day number', 'Checked from the link, instantly'] },
   { provider: 'Camera', what: ['Push-ups, sit-ups and squats', 'Counted on your phone', 'Video only if you choose'] },
   { provider: 'Health', what: ['Daily steps', 'Walking and running distance', 'Apple Health or Health Connect'] },

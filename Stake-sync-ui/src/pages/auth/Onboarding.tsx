@@ -30,6 +30,8 @@ const TOOLS: Partial<Record<Provider, string>> = {
   Codeforces: 'Accepted solutions and problem ratings',
   WakaTime: 'Minutes of coding a day',
   Post: 'Daily posts on X, LinkedIn, Bluesky or TikTok',
+  YouTube: 'Uploads and Shorts on your channel',
+  Todoist: 'Tasks you finish',
 }
 
 /** Which apps matter for each goal. Goals that aren't listed use the camera, health data or photos. */
@@ -37,7 +39,8 @@ const TOOLS_FOR: Partial<Record<Category, Provider[]>> = {
   Coding: ['GitHub', 'LeetCode', 'Codeforces', 'WakaTime', 'Post'],
   Web3: ['GitHub', 'Post'],
   Building: ['GitHub', 'WakaTime', 'Post'],
-  'Content Creation': ['Post'],
+  'Content Creation': ['Post', 'YouTube'],
+  Productivity: ['Todoist'],
   Writing: ['Post'],
   Social: ['Post'],
   Learning: ['Duolingo', 'LeetCode'],
@@ -266,7 +269,7 @@ export function Onboarding() {
             <p className="mt-3 text-slate">
               {tools.length
                 ? 'Connect what you already use and those challenges check themselves. It’s optional: you can skip this and connect later, only when a challenge needs it.'
-                : 'Your goals are checked with your phone camera, your step count or a photo, so there’s no app to link.'}
+                : 'Your goals are checked with your phone (camera, steps or location), a photo, or friends confirming your day, so there’s no app to link.'}
             </p>
             {tools.length > 0 && (
               <ul className="mt-8 space-y-2">
@@ -295,7 +298,7 @@ export function Onboarding() {
             )}
             <p className="mt-4 text-sm text-slate">
               We only read what a challenge checks, never your password. Each account can be linked to one Stake-Sync profile.
-              {tools.length > 0 && ' Fitness, reading and the rest use your camera, steps or a photo instead.'}
+              {tools.length > 0 && ' Anything else is checked by your phone’s location, a photo, or friends confirming your day.'}
             </p>
             {connecting && (
               <ConnectProviderSheet provider={connecting} onClose={() => setConnecting(null)} onConnected={(x) => setLinked((v) => [...v, x])} />

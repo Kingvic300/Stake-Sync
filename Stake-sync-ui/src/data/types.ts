@@ -18,10 +18,28 @@ export type Category =
  * on-device in the app; Health reads Apple Health or Health Connect through the mobile app;
  * Photo is uploaded proof that is checked and reviewed before it counts.
  */
-export type Provider = 'GitHub' | 'Solana' | 'LeetCode' | 'Codeforces' | 'WakaTime' | 'Duolingo' | 'Chess.com' | 'Lichess' | 'Post' | 'Camera' | 'Health' | 'Photo'
+export type Provider =
+  | 'GitHub'
+  | 'Solana'
+  | 'LeetCode'
+  | 'Codeforces'
+  | 'WakaTime'
+  | 'Duolingo'
+  | 'Chess.com'
+  | 'Lichess'
+  | 'Post'
+  | 'Friends'
+  | 'Check-in'
+  | 'YouTube'
+  | 'Twitch'
+  | 'Steam'
+  | 'Todoist'
+  | 'Camera'
+  | 'Health'
+  | 'Photo'
 
 /** Every provider, in the order pickers and filters list them. */
-export const PROVIDERS: Provider[] = ['GitHub', 'Solana', 'LeetCode', 'Codeforces', 'WakaTime', 'Duolingo', 'Chess.com', 'Lichess', 'Post', 'Camera', 'Health', 'Photo']
+export const PROVIDERS: Provider[] = ['GitHub', 'Solana', 'LeetCode', 'Codeforces', 'WakaTime', 'Duolingo', 'Chess.com', 'Lichess', 'Post', 'Friends', 'Check-in', 'YouTube', 'Twitch', 'Steam', 'Todoist', 'Camera', 'Health', 'Photo']
 
 /** The API's key for a provider ("Chess.com" is "chesscom"). */
 export const providerKey = (p: Provider) => p.toLowerCase().replace(/[^a-z]/g, '')
@@ -65,6 +83,8 @@ export interface Challenge {
   org?: Org
   participants: number
   limit?: number
+  /** 'duel': two people, private */
+  format?: 'group' | 'duel'
   /** 0 means no stake required */
   stake: number
   stakeMode: 'none' | 'fixed' | 'range'
@@ -253,6 +273,12 @@ export interface Criterion {
   required: boolean
 }
 
+export interface Place {
+  name: string
+  lat: number
+  lng: number
+}
+
 /** Where a daily public post can go. Each needs its own account connected. */
 export type PostPlatform = 'x' | 'linkedin' | 'bluesky' | 'tiktok'
 
@@ -280,6 +306,12 @@ export interface VerificationSettings {
   chesscom?: ChessSettings
   lichess?: ChessSettings
   post?: { platforms: PostPlatform[]; tag?: string; dayNumber?: boolean }
+  friends?: { minConfirms: number }
+  checkin?: { place?: Place; radiusM: number; minMinutes?: number }
+  youtube?: { minUploads: number }
+  twitch?: { minMinutes: number }
+  steam?: { appId: number; game?: string }
+  todoist?: { minTasks: number }
   camera?: { exercise: Exercise; reps: number }
   health?: { metric: 'steps' | 'distance'; threshold: number }
   photo?: { instructions: string }

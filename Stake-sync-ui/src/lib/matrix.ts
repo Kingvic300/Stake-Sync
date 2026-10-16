@@ -86,6 +86,23 @@ function autoRows(p: Provider, m: MatrixInput): MatrixRow[] {
       const rule = `${daily ? 'A public post' : `${plural(m.targetCount ?? 0, 'public post')}`} on ${where}${p?.tag ? ` with ${p.tag}` : ''}${p?.dayNumber ? ', saying which day it is (“Day 12”)' : ''}`
       return [auto('post', rule, 'Your post link, checked automatically', 'Share the link from this page. It has to be from your connected account, posted that day, and not used before.')]
     }
+    case 'Friends': {
+      const n = v.friends?.minConfirms ?? 1
+      return [{ key: 'friends', rule: daily ? 'Post what you did today' : `${plural(m.targetCount ?? 0, 'confirmed day')}`, how: `Confirmed by ${n > 1 ? `${n} other members` : 'another member'} or the host`, kind: 'review', when, required: true, note: 'If nobody answers in time, your update is checked against the rules instead.' }]
+    }
+    case 'Check-in': {
+      const c = v.checkin
+      const where = c?.place ? c.place.name : 'your own place (you save it after joining)'
+      return [auto('checkin', c?.minMinutes ? `Check in and out at ${where}, ${c.minMinutes}+ minutes apart` : `Check in at ${where}`, `Your phone’s location, within ${c?.radiusM ?? 150} m`, 'Locations that look faked are held for review.')]
+    }
+    case 'YouTube':
+      return [auto('yt', daily ? `${v.youtube?.minUploads && v.youtube.minUploads > 1 ? `${v.youtube.minUploads} uploads` : 'An upload'} on your channel (videos or Shorts)` : `${plural(m.targetCount ?? 0, 'upload')}`, 'YouTube, checked automatically')]
+    case 'Twitch':
+      return [auto('tw', daily ? `${v.twitch?.minMinutes ?? 60} minutes streamed` : `${plural(m.targetCount ?? 0, 'hour')} streamed`, 'Twitch, checked automatically', 'Turn on “Store past broadcasts” in Twitch, or streams can’t be seen.')]
+    case 'Steam':
+      return [auto('steam', daily ? `A new achievement in ${v.steam?.game ?? 'the game'}` : `${plural(m.targetCount ?? 0, 'achievement')} in ${v.steam?.game ?? 'the game'}`, 'Steam, checked automatically', 'Achievements you had before joining don’t count. Keep Game details public.')]
+    case 'Todoist':
+      return [auto('td', daily ? `${plural(v.todoist?.minTasks ?? 3, 'task')} completed` : `${plural(m.targetCount ?? 0, 'task')} completed`, 'Todoist, checked automatically')]
     case 'Solana': {
       const s = v.solana
       const what = s?.activity === 'deploy' ? 'a program deployment' : s?.activity === 'program' ? `a transaction with program ${s.programId?.slice(0, 6)}…` : 'an on-chain transaction'

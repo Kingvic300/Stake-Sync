@@ -1,10 +1,10 @@
-import { Check, Copy, Eye, Lock, Plus, Search, Snowflake, Trash2, Users, X } from 'lucide-react'
+import { Check, Copy, Crosshair, Eye, Lock, Plus, Search, Snowflake, Swords, Trash2, Users, X } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { AddMoneySheet } from '../../components/AddMoneySheet'
 import { Strikes } from '../../components/DayGrid'
 import { Avatar, Button, Field, ProviderMark, Tag, Toggle } from '../../components/ui'
 import { categories } from '../../data/categories'
-import { POST_PLATFORMS, PROVIDERS, providerKey, type PostPlatform, type Category, type ChessSettings, type Challenge, type Criterion, type Exercise, type Privacy, type Provider, type VerificationSettings } from '../../data/types'
+import { POST_PLATFORMS, PROVIDERS, providerKey, type Place, type PostPlatform, type Category, type ChessSettings, type Challenge, type Criterion, type Exercise, type Privacy, type Provider, type VerificationSettings } from '../../data/types'
 import { AtStake, RulesMatrix } from '../../components/RulesMatrix'
 import { LANGUAGES, matrixRows, outcomes, type MatrixInput } from '../../lib/matrix'
 import { cx, usd } from '../../lib/format'
@@ -38,10 +38,25 @@ const templates: Record<Provider, { days: string; count: string; unit: string; i
   Duolingo: { days: 'a Duolingo lesson', count: 'Duolingo XP', unit: 'XP', ideas: 'Keep the streak alive, finally learn that language' },
   'Chess.com': { days: 'games on Chess.com', count: 'games on Chess.com', unit: 'games', ideas: 'Daily games, a rating climb, beat your friends' },
   Lichess: { days: 'games on Lichess', count: 'games on Lichess', unit: 'games', ideas: 'Daily games, puzzles-to-games, rating climbs' },
+  Friends: { days: 'an update other members confirm', count: 'confirmed days', unit: 'days', ideas: 'Anything else: rizz, prayer, no junk food. Members confirm each other’s days' },
+  'Check-in': { days: 'a check-in at the place', count: 'check-ins', unit: 'check-ins', ideas: 'Show up: the gym, the library, church, the office. Your phone’s location proves it' },
+  YouTube: { days: 'an upload on your channel', count: 'uploads', unit: 'uploads', ideas: 'Upload daily, Shorts every day, a video a week' },
+  Twitch: { days: 'an hour streamed', count: 'hours streamed', unit: 'hours', ideas: 'Stream on schedule, grow your channel' },
+  Steam: { days: 'a new achievement', count: 'achievements', unit: 'achievements', ideas: 'Finish your backlog, 100% a game, achievement hunting' },
+  Todoist: { days: 'tasks completed', count: 'tasks completed', unit: 'tasks', ideas: 'Clear your to-do list, deep-work days, side-project tasks' },
   Post: { days: 'a public post', count: 'public posts', unit: 'posts', ideas: '#100DaysOfCode, building in public, posting daily on X, LinkedIn, Bluesky or TikTok' },
   Camera: { days: '100 camera-counted push-ups', count: 'camera-counted push-ups', unit: 'push-ups', ideas: 'Push-ups, sit-ups or squats, counted by the phone camera' },
   Health: { days: '10,000 steps from Apple Health or Health Connect', count: 'kilometres walked', unit: 'km', ideas: 'Steps and walking distance from the phone, via the mobile app' },
   Photo: { days: 'an approved photo of your progress', count: 'approved progress photos', unit: 'photos', ideas: 'Anything without an integration. Photos are reviewed before they count' },
+}
+
+/** Highest stake when members confirm each other's days (the server enforces the same). */
+const FRIEND_MAX_STAKE = 20
+
+/** A Steam store link ("store.steampowered.com/app/1145360/Hades/") or a bare app ID → the ID. */
+function steamAppId(input: string) {
+  const id = Number(input.match(/app\/(\d+)/)?.[1] ?? input.trim())
+  return Number.isInteger(id) && id > 0 && id < 1e8 ? id : null
 }
 
 /** What a total counts, e.g. "wins" when only won chess games count. */
@@ -66,6 +81,56 @@ const IDEAS: { draft: Partial<Draft> }[] = [
   },
   {
     draft: {
+      title: 'Gym rat: show up 5 days a week',
+      description: 'Check in at your gym and stay at least 45 minutes. Your phone’s location proves you were there.',
+      category: 'Fitness',
+      provider: 'Check-in',
+      mode: 'days',
+      duration: 30,
+      required: 21,
+      checkin: { mode: 'own', place: null, radiusM: 150, minMinutes: 45 },
+    },
+  },
+  {
+    draft: {
+      title: '1 on 1: who breaks first?',
+      description: 'You against one friend. Post what you did every day and confirm each other. Whoever misses first loses the bragging rights.',
+      category: 'Social',
+      provider: 'Friends',
+      mode: 'days',
+      duration: 30,
+      required: 27,
+      format: 'duel',
+      privacy: 'private',
+      friendsConfirms: 1,
+    },
+  },
+  {
+    draft: {
+      title: 'Shorts every day for 30 days',
+      description: 'Upload a YouTube Short (or a video) every day. Checked straight from your channel.',
+      category: 'Content Creation',
+      provider: 'YouTube',
+      mode: 'days',
+      duration: 30,
+      required: 25,
+      ytUploads: 1,
+    },
+  },
+  {
+    draft: {
+      title: 'Clear your to-do list',
+      description: 'Finish at least 3 Todoist tasks every weekday for a month.',
+      category: 'Productivity',
+      provider: 'Todoist',
+      mode: 'days',
+      duration: 30,
+      required: 22,
+      todoistTasks: 3,
+    },
+  },
+  {
+    draft: {
       title: 'Touch grass daily',
       description: 'Get outside every day. Park, beach, rooftop, anywhere that isn’t your room.',
       category: 'Lifestyle',
@@ -79,14 +144,13 @@ const IDEAS: { draft: Partial<Draft> }[] = [
   {
     draft: {
       title: 'Rizz era: talk to someone new',
-      description: 'Confidence is a skill. Start one real conversation a day with someone you don’t know. Be respectful: no photos of the people you meet, and no means no.',
+      description: 'Confidence is a skill. Start one real conversation a day with someone you don’t know, then tell the group how it went. Be respectful: no names or photos of the people you meet, and no means no.',
       category: 'Social',
-      provider: 'Photo',
+      provider: 'Friends',
       mode: 'days',
       duration: 30,
       required: 20,
-      photoInstructions: 'A selfie or photo of the place you went today (no photos of other people)',
-      criteria: [{ id: 'r1', text: 'Start one real conversation with someone new', frequency: 'daily', check: 'self', required: false }],
+      friendsConfirms: 1,
     },
   },
   {
@@ -183,6 +247,12 @@ const NAME_RULES: { test: RegExp; patch: (text: string) => Partial<Draft> }[] = 
   { test: /solana|web3|crypto|dapp|smart contract|anchor|on-?chain/, patch: () => ({ category: 'Web3', provider: 'Solana' }) },
   { test: /commit|github|open source|side project|ship|launch|\bmvp\b/, patch: () => ({ category: 'Building', provider: 'GitHub' }) },
   { test: /rust|typescript|javascript|python|golang|\bgo\b|react|swift|kotlin|\bcode\b|coding|programming/, patch: () => ({ category: 'Coding', provider: 'GitHub' }) },
+  { test: /youtube|shorts|\bvlog/, patch: () => ({ category: 'Content Creation', provider: 'YouTube' }) },
+  { test: /twitch|stream(ing)?\b/, patch: () => ({ category: 'Content Creation', provider: 'Twitch' }) },
+  { test: /steam|achievements?|backlog|100%/, patch: () => ({ category: 'Gaming', provider: 'Steam' }) },
+  { test: /todoist|to-?do|tasks?\b/, patch: () => ({ category: 'Productivity', provider: 'Todoist' }) },
+  { test: /\b(gym|library|church|mosque|office|class(es)?|lectures?)\b|show up|attend/, patch: (t) => ({ category: /gym/.test(t) ? 'Fitness' : /church|mosque/.test(t) ? 'Lifestyle' : 'Learning', provider: 'Check-in' }) },
+  { test: /rizz|talk to|conversation|confidence|make friends|dating|pray|prayer|no junk|accountability/, patch: () => ({ category: 'Social', provider: 'Friends' }) },
   { test: /push-?ups?/, patch: () => ({ category: 'Fitness', provider: 'Camera', camera: { exercise: 'pushups', reps: 100 } }) },
   { test: /squats?/, patch: () => ({ category: 'Fitness', provider: 'Camera', camera: { exercise: 'squats', reps: 100 } }) },
   { test: /sit-?ups?|crunches|\babs\b/, patch: () => ({ category: 'Fitness', provider: 'Camera', camera: { exercise: 'situps', reps: 100 } }) },
@@ -196,10 +266,7 @@ const NAME_RULES: { test: RegExp; patch: (text: string) => Partial<Draft> }[] = 
     patch: (t) => ({ category: 'Gaming', provider: 'Photo', photoInstructions: `A screenshot of today’s ${/fifa|ea\s*fc/.test(t) ? 'FIFA' : ''} match result with your username visible`.replace('  ', ' ') }),
   },
   { test: /read|book|pages|booktok|novel/, patch: () => ({ category: 'Learning', provider: 'Photo', photoInstructions: 'A photo of the page you finished on today, with the page number visible' }) },
-  {
-    test: /rizz|talk to|conversation|confidence|social|network|make friends|dating/,
-    patch: () => ({ category: 'Social', provider: 'Photo', photoInstructions: 'A selfie or photo of the place you went today (no photos of other people)' }),
-  },
+  { test: /social|network/, patch: () => ({ category: 'Social', provider: 'Friends' }) },
   { test: /reels|shorts|youtube|instagram|vlog|stream|content|creator|upload/, patch: () => ({ category: 'Content Creation', provider: 'Photo', photoInstructions: 'A screenshot of today’s post with the date and your username visible' }) },
   { test: /writ|blog|words|essay|journal|newsletter/, patch: () => ({ category: 'Writing', provider: 'Photo', photoInstructions: 'A screenshot of today’s writing with the word count visible' }) },
   {
@@ -216,8 +283,10 @@ function suggestFromName(title: string, description: string): Partial<Draft> | n
   if (title.trim().length < 4) return null
   const rule = NAME_RULES.find((r) => r.test.test(text))
   const duration = lengthFrom(title.toLowerCase())
-  if (!rule && !duration) return null
-  const patch: Partial<Draft> = { ...(rule ? { mode: 'days' as const, ...rule.patch(text) } : {}) }
+  // "1v1", "me vs Tobi", "duel": a private 1 on 1, whatever it's about.
+  const duel = /\b(1v1|1 ?on ?1|one on one|vs|versus|duel)\b/.test(text)
+  if (!rule && !duration && !duel) return null
+  const patch: Partial<Draft> = { ...(rule ? { mode: 'days' as const, ...rule.patch(text) } : {}), ...(duel ? { format: 'duel' as const, privacy: 'private' as const } : {}) }
   if (duration) Object.assign(patch, { duration, required: Math.round(duration * 0.85) })
   return patch
 }
@@ -260,6 +329,17 @@ interface Draft {
   duoXp: number
   /** Chess.com or Lichess settings */
   chess: ChessSettings
+  /** "duel": you and one other person, private */
+  format: 'group' | 'duel'
+  /** Members needed to confirm a friend-checked day */
+  friendsConfirms: number
+  /** Location check-in: one place for everyone, or each person's own */
+  checkin: { mode: 'host' | 'own'; place: Place | null; radiusM: number; minMinutes: number }
+  ytUploads: number
+  twitchMinutes: number
+  /** Steam game: store link or app ID as typed, and its name */
+  steam: { appId: string; game: string }
+  todoistTasks: number
   /** Daily public post settings */
   post: { platforms: PostPlatform[]; tag: string; dayNumber: boolean }
   lcMin: 'Easy' | 'Medium' | 'Hard'
@@ -301,6 +381,13 @@ const initial: Draft = {
   duoXp: 10,
   chess: { minGames: 1 },
   post: { platforms: ['x', 'linkedin', 'bluesky', 'tiktok'], tag: '', dayNumber: false },
+  format: 'group',
+  friendsConfirms: 1,
+  checkin: { mode: 'own', place: null, radiusM: 150, minMinutes: 0 },
+  ytUploads: 1,
+  twitchMinutes: 60,
+  steam: { appId: '', game: '' },
+  todoistTasks: 3,
   lcMin: 'Easy',
   lcSource: 'any',
   lcList: '',
@@ -407,6 +494,13 @@ function draftFrom(c: EditableChallenge): Draft {
     wakaMinutes: v.wakatime?.minMinutes ?? initial.wakaMinutes,
     duoXp: v.duolingo?.minXp ?? initial.duoXp,
     chess: v.chesscom ?? v.lichess ?? initial.chess,
+    format: c.format ?? 'group',
+    friendsConfirms: v.friends?.minConfirms ?? initial.friendsConfirms,
+    checkin: v.checkin ? { mode: v.checkin.place ? 'host' : 'own', place: v.checkin.place ?? null, radiusM: v.checkin.radiusM, minMinutes: v.checkin.minMinutes ?? 0 } : initial.checkin,
+    ytUploads: v.youtube?.minUploads ?? initial.ytUploads,
+    twitchMinutes: v.twitch?.minMinutes ?? initial.twitchMinutes,
+    steam: v.steam ? { appId: String(v.steam.appId), game: v.steam.game ?? '' } : initial.steam,
+    todoistTasks: v.todoist?.minTasks ?? initial.todoistTasks,
     post: v.post ? { platforms: v.post.platforms, tag: v.post.tag ?? '', dayNumber: !!v.post.dayNumber } : initial.post,
     lcMin: v.leetcode?.minDifficulty ?? 'Easy',
     lcSource: v.leetcode?.assigned ?? 'any',
@@ -507,8 +601,17 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
         ? `Rule ${badRule + 1} needs at least 5 characters, or remove it.`
         : d.provider === 'LeetCode' && d.mode === 'days' && d.lcSource === 'list' && !parseProblemList(d.lcList).ok(d.duration)
           ? 'Fix the problem list: it needs a valid problem for each day.'
+          : d.provider === 'Steam' && !steamAppId(d.steam.appId)
+            ? 'Add the Steam game: paste its store link or app ID.'
+            : d.provider === 'Check-in' && d.checkin.mode === 'host' && (!d.checkin.place?.lat || (d.checkin.place.name ?? '').trim().length < 2)
+              ? 'Name the place and save its location (tap “I’m here” while you’re there), or let each person pick their own.'
+              : null,
+    Stake:
+      d.stakeMode === 'range' && d.range[0] >= d.range[1]
+        ? 'The highest stake has to be more than the lowest.'
+        : d.provider === 'Friends' && d.stakeMode !== 'none' && (d.stakeMode === 'range' ? d.range[1] : d.stake) > FRIEND_MAX_STAKE
+          ? `Members confirm each other’s days here, so stakes go up to $${FRIEND_MAX_STAKE}.`
           : null,
-    Stake: d.stakeMode === 'range' && d.range[0] >= d.range[1] ? 'The highest stake has to be more than the lowest.' : null,
     Strikes: null,
     Rewards: d.pool > ledger.available ? `Your sponsor pool (${usd(d.pool)}) is more than your balance (${usd(ledger.available, { cents: true })}). Lower it or add money.` : null,
     Review: unverifiedHost
@@ -543,8 +646,9 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
         title: d.title.trim(),
         description: d.description.trim(),
         category: d.category,
-        privacy: d.privacy,
-        ...(d.limit ? { limit: Number(d.limit) } : {}),
+        privacy: d.format === 'duel' ? 'private' : d.privacy,
+        format: d.format,
+        ...(d.format === 'duel' ? { limit: 2 } : d.limit ? { limit: Number(d.limit) } : {}),
         providers: draftMatrix(d).providers.map(providerKey),
         verificationConfig: verificationConfig(d),
         requirement: requirementText(d),
@@ -872,6 +976,33 @@ function Basics({
         </div>
       </fieldset>
       <fieldset>
+        <legend className="text-sm font-semibold">Format</legend>
+        <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+          <Choice on={d.format === 'group'} onClick={() => set('format', 'group')} className="flex items-start gap-3">
+            <Users size={22} className="mt-0.5 shrink-0 text-cobalt" />
+            <span>
+              <span className="block font-semibold">Group</span>
+              <span className="text-sm text-slate">Open to as many people as you like, with a leaderboard</span>
+            </span>
+          </Choice>
+          <Choice
+            on={d.format === 'duel'}
+            onClick={() => {
+              set('format', 'duel')
+              set('privacy', 'private')
+            }}
+            className="flex items-start gap-3"
+          >
+            <Swords size={22} className="mt-0.5 shrink-0 text-cobalt" />
+            <span>
+              <span className="block font-semibold">1 on 1</span>
+              <span className="text-sm text-slate">You against one friend. Private: they join with your code</span>
+            </span>
+          </Choice>
+        </div>
+      </fieldset>
+      {d.format === 'group' && (
+      <fieldset>
         <legend className="text-sm font-semibold">Who can join</legend>
         <div className="mt-2.5 grid gap-2 sm:grid-cols-3">
           {(
@@ -893,21 +1024,94 @@ function Basics({
           ))}
         </div>
       </fieldset>
-      <Field label="Participant limit" hint="Optional. Leave empty for no limit.">
-        <input
-          inputMode="numeric"
-          value={d.limit}
-          onChange={(e) => set('limit', e.target.value.replace(/\D/g, ''))}
-          placeholder="No limit"
-          className={cx(inputClass, 'max-w-48')}
-        />
-      </Field>
+      )}
+      {d.format === 'group' && (
+        <Field label="Participant limit" hint="Optional. Leave empty for no limit.">
+          <input
+            inputMode="numeric"
+            value={d.limit}
+            onChange={(e) => set('limit', e.target.value.replace(/\D/g, ''))}
+            placeholder="No limit"
+            className={cx(inputClass, 'max-w-48')}
+          />
+        </Field>
+      )}
+    </div>
+  )
+}
+
+/** Where people check in: one place the host saves now, or each person's own. */
+function CheckinSettings({ d, set }: { d: Draft; set: SetFn }) {
+  const toast = useToast()
+  const [locating, setLocating] = useState(false)
+  const ci = d.checkin
+  const put = (patch: Partial<Draft['checkin']>) => set('checkin', { ...ci, ...patch })
+
+  function here() {
+    if (!navigator.geolocation) return toast({ tone: 'error', title: 'This browser can’t share your location.', inbox: false })
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false)
+        put({ place: { name: ci.place?.name || '', lat: pos.coords.latitude, lng: pos.coords.longitude } })
+        toast({ title: 'Location saved', body: `Accurate to about ${Math.round(pos.coords.accuracy)} m.`, inbox: false })
+      },
+      () => {
+        setLocating(false)
+        toast({ tone: 'error', title: 'We couldn’t get your location', body: 'Allow location for this site in your browser settings, then try again.', inbox: false })
+      },
+      { enableHighAccuracy: true, timeout: 15_000 },
+    )
+  }
+
+  return (
+    <div className="mt-5 space-y-4">
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Choice on={ci.mode === 'own'} onClick={() => put({ mode: 'own' })}>
+          <span className="block font-semibold">Each person’s own place</span>
+          <span className="text-sm text-slate">Their gym or library. They save it after joining, and it locks at the first check-in</span>
+        </Choice>
+        <Choice on={ci.mode === 'host'} onClick={() => put({ mode: 'host' })}>
+          <span className="block font-semibold">One place for everyone</span>
+          <span className="text-sm text-slate">A campus, a church, a club. Go there and save it</span>
+        </Choice>
+      </div>
+      {ci.mode === 'host' && (
+        <div className="grid max-w-xl gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+          <Field label="Place name">
+            <input value={ci.place?.name ?? ''} maxLength={80} onChange={(e) => put({ place: { lat: ci.place?.lat ?? 0, lng: ci.place?.lng ?? 0, ...ci.place, name: e.target.value } })} placeholder="e.g. Unilag Sports Centre" className={inputClass} />
+          </Field>
+          <Button variant="secondary" busy={locating} onClick={here}>
+            <Crosshair size={16} /> {ci.place?.lat ? 'Update location' : 'I’m here: save location'}
+          </Button>
+        </div>
+      )}
+      {ci.mode === 'host' && ci.place && !ci.place.lat && <p className="text-sm text-slate">Go to the place and tap “I’m here” to save its location.</p>}
+      <div className="grid max-w-xl gap-4 sm:grid-cols-2">
+        <Field label="How close counts">
+          <Select label="How close counts" value={String(ci.radiusM)} onChange={(v) => put({ radiusM: Number(v) })} options={[100, 150, 250, 500].map((n) => ({ value: String(n), label: `Within ${n} m` }))} />
+        </Field>
+        <Field label="Time there">
+          <Select
+            label="Time there"
+            value={String(ci.minMinutes)}
+            onChange={(v) => put({ minMinutes: Number(v) })}
+            options={[0, 30, 45, 60, 90].map((n) => ({ value: String(n), label: n ? `Check out after ${n} min` : 'Just check in' }))}
+          />
+        </Field>
+      </div>
     </div>
   )
 }
 
 /** Words people search with that aren't in a provider's name or description. */
 const SEARCH_WORDS: Partial<Record<Provider, string>> = {
+  Friends: 'friends friend buddy accountability partner confirm vouch rizz prayer pray anything honour honor',
+  'Check-in': 'gym location place library church mosque office class attend attendance show up check in',
+  YouTube: 'youtube video videos shorts vlog upload creator channel',
+  Twitch: 'twitch stream streaming live',
+  Steam: 'steam pc game games gaming achievements backlog',
+  Todoist: 'todoist tasks to-do todo list productivity',
   GitHub: 'git commits code coding open source repo',
   Solana: 'web3 crypto blockchain onchain wallet dapp',
   LeetCode: 'dsa algorithms interview leet',
@@ -922,7 +1126,30 @@ const SEARCH_WORDS: Partial<Record<Provider, string>> = {
   Photo: 'photo screenshot picture instagram reels youtube shorts snapchat reading book anything else',
 }
 
-const providerLabel = (p: Provider) => (p === 'Post' ? 'Social post' : p)
+const providerLabel = (p: Provider) => ({ Post: 'Social post', Friends: 'Friend check', 'Check-in': 'Location check-in' } as Partial<Record<Provider, string>>)[p] ?? p
+
+/** The picker, grouped by what people want to do. Developer tools go last. */
+const GROUPS: { title: string; providers: Provider[]; categories: Category[] }[] = [
+  { title: 'Fitness and showing up', providers: ['Health', 'Camera', 'Check-in'], categories: ['Fitness'] },
+  { title: 'Learning', providers: ['Duolingo'], categories: ['Learning', 'Languages'] },
+  { title: 'Gaming', providers: ['Chess.com', 'Lichess', 'Steam'], categories: ['Gaming'] },
+  { title: 'Creators and social', providers: ['Post', 'YouTube', 'Twitch'], categories: ['Content Creation', 'Social', 'Writing'] },
+  { title: 'Productivity', providers: ['Todoist'], categories: ['Productivity'] },
+  { title: 'Anything else', providers: ['Friends', 'Photo'], categories: ['Lifestyle'] },
+  { title: 'For developers', providers: ['GitHub', 'LeetCode', 'Codeforces', 'WakaTime', 'Solana'], categories: ['Coding', 'Web3', 'Building'] },
+]
+
+function ProviderChoice({ p, d, set }: { p: Provider; d: Draft; set: SetFn }) {
+  return (
+    <Choice on={d.provider === p} onClick={() => set('provider', p)} className="flex items-start gap-3">
+      <ProviderMark provider={p} size={22} />
+      <span>
+        <span className="block font-semibold">{providerLabel(p)}</span>
+        <span className="text-sm text-slate">{templates[p].ideas}</span>
+      </span>
+    </Choice>
+  )
+}
 
 /**
  * Search the ways progress can be checked. When nothing fits, people can still run the challenge
@@ -932,16 +1159,24 @@ function ProviderPicker({ d, set }: { d: Draft; set: SetFn }) {
   const toast = useToast()
   const [q, setQ] = useState('')
   const [requested, setRequested] = useState<Record<string, number | 'sending'>>({})
+  // Steam and Twitch need keys on the server; until they're set, they aren't offered.
+  const off = useApiData<{ steam: boolean; twitch: boolean }>('/verification/providers').data
+  const offered = PROVIDERS.filter((p) => (p !== 'Steam' || off?.steam) && (p !== 'Twitch' || off?.twitch))
   const query = q.trim().toLowerCase()
   const words = query.split(/\s+/).filter(Boolean)
   const shown = words.length
-    ? PROVIDERS.filter((p) => {
+    ? offered.filter((p) => {
         const hay = `${p} ${providerLabel(p)} ${templates[p].ideas} ${SEARCH_WORDS[p] ?? ''}`.toLowerCase()
         return words.every((w) => hay.includes(w))
       })
-    : PROVIDERS
+    : offered
+  // The creator's category goes first.
+  const groups = [...GROUPS]
+    .sort((a, b) => Number(b.categories.includes(d.category)) - Number(a.categories.includes(d.category)))
+    .map((g) => ({ ...g, providers: g.providers.filter((p) => offered.includes(p)) }))
+    .filter((g) => g.providers.length)
   // A name that is exactly a supported app needs no request.
-  const exact = PROVIDERS.some((p) => [p, providerLabel(p)].some((n) => n.toLowerCase().replace(/[^a-z0-9]/g, '') === query.replace(/[^a-z0-9]/g, '')))
+  const exact = offered.some((p) => [p, providerLabel(p)].some((n) => n.toLowerCase().replace(/[^a-z0-9]/g, '') === query.replace(/[^a-z0-9]/g, '')))
   const name = q.trim().replace(/\s+/g, ' ').slice(0, 40)
   const state = requested[name.toLowerCase()]
 
@@ -979,19 +1214,24 @@ function ProviderPicker({ d, set }: { d: Draft; set: SetFn }) {
           className={cx(inputClass, 'pl-11')}
         />
       </label>
-      {shown.length > 0 && (
+      {words.length > 0 && shown.length > 0 && (
         <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
           {shown.map((p) => (
-            <Choice key={p} on={d.provider === p} onClick={() => set('provider', p)} className="flex items-start gap-3">
-              <ProviderMark provider={p} size={22} />
-              <span>
-                <span className="block font-semibold">{providerLabel(p)}</span>
-                <span className="text-sm text-slate">{templates[p].ideas}</span>
-              </span>
-            </Choice>
+            <ProviderChoice key={p} p={p} d={d} set={set} />
           ))}
         </div>
       )}
+      {!words.length &&
+        groups.map((g) => (
+          <div key={g.title} className="mt-5">
+            <h3 className="font-sans text-xs font-semibold tracking-wide text-slate uppercase">{g.title}</h3>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {g.providers.map((p) => (
+                <ProviderChoice key={p} p={p} d={d} set={set} />
+              ))}
+            </div>
+          </div>
+        ))}
       {name.length >= 2 && !exact && (
         <div className={cx('rounded-2xl bg-surface p-4 ring-1 ring-line', shown.length ? 'mt-3' : 'mt-2.5')}>
           <p className="text-[15px] font-semibold">{shown.length ? `Looking for ${name} itself?` : `${name} isn’t checked automatically yet`}</p>
@@ -1025,14 +1265,20 @@ function ProviderPicker({ d, set }: { d: Draft; set: SetFn }) {
 /** "Looks like Languages, checked with Duolingo, 100 days": one tap to use it, never applied on its own. */
 function NameSuggestion({ d, set }: { d: Draft; set: SetFn }) {
   const [dismissed, setDismissed] = useState('')
-  const s = suggestFromName(d.title, d.description)
+  const on = useApiData<{ steam: boolean; twitch: boolean }>('/verification/providers').data
+  let s = suggestFromName(d.title, d.description)
+  // Steam and Twitch may not be switched on yet; suggest a screenshot instead.
+  if (s && ((s.provider === 'Steam' && !on?.steam) || (s.provider === 'Twitch' && !on?.twitch))) {
+    s = { ...s, provider: 'Photo', photoInstructions: s.provider === 'Steam' ? 'A screenshot of the achievement you unlocked today, with the date visible' : 'A screenshot of today’s stream with the date and length visible' }
+  }
   if (!s || dismissed === d.title) return null
   // Only show what would actually change.
   const changes = (Object.keys(s) as (keyof Draft)[]).filter((k) => JSON.stringify(s[k]) !== JSON.stringify(d[k]))
-  if (!changes.some((k) => ['category', 'provider', 'duration', 'post', 'camera'].includes(k))) return null
+  if (!changes.some((k) => ['category', 'provider', 'duration', 'post', 'camera', 'format'].includes(k))) return null
   const parts = [
+    s.format === 'duel' && '1 on 1',
     s.category,
-    s.provider && (s.provider === 'Photo' ? 'checked with a daily photo' : s.provider === 'Post' ? `checked from your posts${s.post?.tag ? ` with ${s.post.tag}` : ''}` : `checked with ${s.provider}`),
+    s.provider && (s.provider === 'Photo' ? 'checked with a daily photo' : s.provider === 'Friends' ? 'confirmed by friends' : s.provider === 'Check-in' ? 'checked by location' : s.provider === 'Post' ? `checked from your posts${s.post?.tag ? ` with ${s.post.tag}` : ''}` : `checked with ${s.provider}`),
     s.duration && `${s.duration} days`,
   ].filter(Boolean)
   return (
@@ -1431,6 +1677,50 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
             </Field>
           </div>
         )}
+        {d.provider === 'Friends' && (
+          <div className="mt-5 max-w-sm space-y-2">
+            <Field label="Confirmations needed each day" hint={`Other members (or you, as host) confirm each day. Stakes go up to $${FRIEND_MAX_STAKE}, since people vouch for each other.`}>
+              <Select
+                label="Confirmations needed"
+                value={String(d.friendsConfirms)}
+                onChange={(v) => set('friendsConfirms', Number(v))}
+                options={[1, 2, 3].map((n) => ({ value: String(n), label: n === 1 ? '1 other member' : `${n} other members` }))}
+              />
+            </Field>
+          </div>
+        )}
+        {d.provider === 'Check-in' && <CheckinSettings d={d} set={set} />}
+        {d.provider === 'YouTube' && d.mode === 'days' && (
+          <div className="mt-5 max-w-xs">
+            <Field label="Uploads a day" hint="Videos and Shorts both count">
+              <Select label="Uploads a day" value={String(d.ytUploads)} onChange={(v) => set('ytUploads', Number(v))} options={[1, 2, 3].map((n) => ({ value: String(n), label: n === 1 ? '1 upload' : `${n} uploads` }))} />
+            </Field>
+          </div>
+        )}
+        {d.provider === 'Twitch' && d.mode === 'days' && (
+          <div className="mt-5 max-w-xs">
+            <Field label="Streaming a day">
+              <Select label="Streaming a day" value={String(d.twitchMinutes)} onChange={(v) => set('twitchMinutes', Number(v))} options={[30, 60, 90, 120, 180].map((n) => ({ value: String(n), label: n < 60 ? `${n} minutes` : `${n / 60} hour${n === 60 ? '' : 's'}` }))} />
+            </Field>
+          </div>
+        )}
+        {d.provider === 'Steam' && (
+          <div className="mt-5 grid max-w-xl gap-4 sm:grid-cols-2">
+            <Field label="Steam game" hint="Paste its Steam store link, or the app ID">
+              <input value={d.steam.appId} onChange={(e) => set('steam', { ...d.steam, appId: e.target.value })} placeholder="store.steampowered.com/app/1145360/…" aria-invalid={!!d.steam.appId && !steamAppId(d.steam.appId)} className={inputClass} />
+            </Field>
+            <Field label="Game name" hint="Shown to people joining">
+              <input value={d.steam.game} maxLength={80} onChange={(e) => set('steam', { ...d.steam, game: e.target.value })} placeholder="e.g. Hades" className={inputClass} />
+            </Field>
+          </div>
+        )}
+        {d.provider === 'Todoist' && d.mode === 'days' && (
+          <div className="mt-5 max-w-xs">
+            <Field label="Tasks a day">
+              <Select label="Tasks a day" value={String(d.todoistTasks)} onChange={(v) => set('todoistTasks', Number(v))} options={[1, 3, 5, 8, 10].map((n) => ({ value: String(n), label: n === 1 ? '1 task' : `${n} tasks` }))} />
+            </Field>
+          </div>
+        )}
         {d.provider === 'Post' && (
           <div className="mt-5 space-y-4">
             <fieldset>
@@ -1722,6 +2012,12 @@ function verificationConfig(d: Draft): VerificationSettings {
   if (d.provider === 'Duolingo') v.duolingo = { minXp: d.duoXp }
   if (d.provider === 'Chess.com') v.chesscom = d.chess
   if (d.provider === 'Lichess') v.lichess = d.chess
+  if (d.provider === 'Friends') v.friends = { minConfirms: d.friendsConfirms }
+  if (d.provider === 'Check-in') v.checkin = { radiusM: d.checkin.radiusM, ...(d.checkin.mode === 'host' && d.checkin.place ? { place: { ...d.checkin.place, name: d.checkin.place.name.trim() } } : {}), ...(d.checkin.minMinutes ? { minMinutes: d.checkin.minMinutes } : {}) }
+  if (d.provider === 'YouTube') v.youtube = { minUploads: d.ytUploads }
+  if (d.provider === 'Twitch') v.twitch = { minMinutes: d.twitchMinutes }
+  if (d.provider === 'Steam') v.steam = { appId: steamAppId(d.steam.appId) ?? 0, ...(d.steam.game.trim() ? { game: d.steam.game.trim() } : {}) }
+  if (d.provider === 'Todoist') v.todoist = { minTasks: d.todoistTasks }
   if (d.provider === 'Post') v.post = { platforms: d.post.platforms, ...(d.post.tag.trim() ? { tag: d.post.tag.trim() } : {}), ...(d.post.dayNumber ? { dayNumber: true } : {}) }
   if (d.provider === 'LeetCode') {
     v.leetcode = { newOnly: true, ...(d.lcMin !== 'Easy' && d.lcSource === 'any' ? { minDifficulty: d.lcMin } : {}) }
@@ -1744,7 +2040,7 @@ function rulesList(d: Draft): [string, string][] {
     ['Freeze', d.freeze ? `Up to ${d.freezeDays} days, once` : 'Not allowed'],
     ['Sponsor pool', d.pool ? `${usd(d.pool)}, ${d.split === 'equal' ? 'equal shares' : 'by progress'}` : 'None'],
     ['Verification', `${d.provider}, ${verificationLevel(d)} level`],
-    ['Who can join', d.privacy === 'public' ? 'Anyone' : d.privacy === 'private' ? 'Private: only people with your link or code' : 'Organization members only'],
+    ['Who can join', d.format === 'duel' ? '1 on 1: you and one person with your code' : d.privacy === 'public' ? 'Anyone' : d.privacy === 'private' ? 'Private: only people with your link or code' : 'Organization members only'],
     ['Fees', feesText(d.stakeMode !== 'none')],
   ]
 }
