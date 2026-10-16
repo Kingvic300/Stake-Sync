@@ -47,29 +47,23 @@ const templates: Record<Provider, { days: string; count: string; unit: string; i
 const unitOf = (d: Draft) => ((d.provider === 'Chess.com' || d.provider === 'Lichess') && d.chess.winsOnly ? 'wins' : templates[d.provider].unit)
 
 /** Ready-made challenges in the way people actually talk about them. Picking one fills the form; everything stays editable. */
-const IDEAS: { tag: string; draft: Partial<Draft> }[] = [
+const IDEAS: { draft: Partial<Draft> }[] = [
   {
-    tag: 'Lock in',
     draft: { title: 'Lock in: 30 days of LeetCode', description: 'One new problem a day for a month. No tutorials-only days, no resubmitting old ones.', category: 'Coding', provider: 'LeetCode', mode: 'days', duration: 30, required: 25 },
   },
   {
-    tag: 'Streak',
     draft: { title: 'Duolingo streak, no excuses', description: 'Keep the owl happy. A real lesson every day; streak freezes don’t count.', category: 'Languages', provider: 'Duolingo', mode: 'days', duration: 30, required: 27, duoXp: 20 },
   },
   {
-    tag: 'Gaming',
     draft: { title: 'Chess.com grind: 3 games a day', description: 'Play three finished games a day for three weeks and watch the rating move.', category: 'Gaming', provider: 'Chess.com', mode: 'days', duration: 21, required: 18, chess: { minGames: 3 } },
   },
   {
-    tag: 'Gaming',
     draft: { title: '50 wins on Lichess', description: 'First to 50 rated wins in a month. Losses don’t count against you; only wins move the bar.', category: 'Gaming', provider: 'Lichess', mode: 'count', duration: 30, target: 50, chess: { minGames: 1, ratedOnly: true, winsOnly: true } },
   },
   {
-    tag: 'Main character',
     draft: { title: 'Main character walk: 10k steps', description: '10,000 steps a day, read from your phone or watch. Headphones in, phone in pocket.', category: 'Fitness', provider: 'Health', mode: 'days', duration: 30, required: 25 },
   },
   {
-    tag: 'Touch grass',
     draft: {
       title: 'Touch grass daily',
       description: 'Get outside every day. Park, beach, rooftop, anywhere that isn’t your room.',
@@ -82,7 +76,6 @@ const IDEAS: { tag: string; draft: Partial<Draft> }[] = [
     },
   },
   {
-    tag: 'Rizz era',
     draft: {
       title: 'Rizz era: talk to someone new',
       description: 'Confidence is a skill. Start one real conversation a day with someone you don’t know. Be respectful: no photos of the people you meet, and no means no.',
@@ -96,22 +89,25 @@ const IDEAS: { tag: string; draft: Partial<Draft> }[] = [
     },
   },
   {
-    tag: 'Creator',
     draft: { title: 'Post every day for 30 days', description: 'TikTok, Reels, Shorts, X: post something every day. Consistency beats going viral once.', category: 'Content Creation', provider: 'Photo', mode: 'days', duration: 30, required: 25, photoInstructions: 'A screenshot of today’s post with the date and your username visible' },
   },
   {
-    tag: 'BookTok',
     draft: { title: 'Read 10 pages a day', description: 'Ten pages a day is a book or two a month. Any book counts.', category: 'Learning', provider: 'Photo', mode: 'days', duration: 30, required: 25, photoInstructions: 'A photo of the page you finished on today, with the page number visible' },
   },
   {
-    tag: 'Gym era',
     draft: { title: '100 push-ups a day', description: 'One hundred a day, any sets you like. The camera counts, so they have to be real.', category: 'Fitness', provider: 'Camera', mode: 'days', duration: 21, required: 18, camera: { exercise: 'pushups', reps: 100 } },
   },
   {
-    tag: 'Ship it',
     draft: { title: 'Ship it: 30 days of commits', description: 'Push real code to your side project every day until it’s live.', category: 'Building', provider: 'GitHub', mode: 'days', duration: 30, required: 25 },
   },
 ]
+
+/** "Chess.com · 18 of 21 days", from the idea itself so it can't drift from what gets filled in. */
+function ideaSummary(i: Partial<Draft>) {
+  const p = i.provider!
+  const unit = (p === 'Chess.com' || p === 'Lichess') && i.chess?.winsOnly ? 'wins' : templates[p].unit
+  return `${p} · ${i.mode === 'count' ? `${i.target} ${unit} in ${i.duration} days` : `${i.required} of ${i.duration} days`}`
+}
 
 // Approved structures only. Creators can't invent their own financial rules.
 const presets = {
@@ -628,27 +624,30 @@ function Basics({
         <fieldset>
           <legend className="text-sm font-semibold">Start from an idea</legend>
           <span className="mt-0.5 block text-sm text-slate">Fills in the form for you. You can change anything after.</span>
-          <div className="-mx-4 mt-2.5 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
-            {IDEAS.map((idea) => (
-              <button
-                key={idea.draft.title}
-                type="button"
-                aria-pressed={d.title === idea.draft.title}
-                onClick={() => onIdea(idea.draft)}
-                className={cx(
-                  'flex shrink-0 snap-start items-center gap-2 rounded-full py-2 pr-4 pl-2 text-left text-sm font-semibold ring-1 ring-inset transition-colors active:scale-[0.98]',
-                  d.title === idea.draft.title ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate/40',
-                )}
-              >
-                <span className="grid size-7 place-items-center rounded-full bg-ground">
-                  <ProviderMark provider={idea.draft.provider!} size={15} />
-                </span>
-                <span>
-                  <span className={cx('block text-[11px] font-semibold tracking-wide uppercase', d.title === idea.draft.title ? 'text-white/70' : 'text-slate')}>{idea.tag}</span>
-                  {idea.draft.title}
-                </span>
-              </button>
-            ))}
+          <div className="-mx-4 mt-2.5 grid snap-x auto-cols-[15.5rem] grid-flow-col gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid-flow-row sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3 2xl:grid-cols-4">
+            {IDEAS.map((idea) => {
+              const on = d.title === idea.draft.title
+              return (
+                <button
+                  key={idea.draft.title}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => onIdea(idea.draft)}
+                  className={cx(
+                    'flex snap-start items-center gap-3 rounded-2xl p-3 text-left ring-1 ring-inset transition-[background-color,box-shadow] active:scale-[0.99]',
+                    on ? 'bg-cobalt-soft ring-2 ring-cobalt' : 'bg-surface ring-line hover:ring-slate/40',
+                  )}
+                >
+                  <span className={cx('grid size-10 shrink-0 place-items-center rounded-xl', on ? 'bg-surface' : 'bg-ground')}>
+                    <ProviderMark provider={idea.draft.provider!} size={20} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-[15px] font-semibold">{idea.draft.title}</span>
+                    <span className="block truncate text-sm text-slate">{ideaSummary(idea.draft)}</span>
+                  </span>
+                </button>
+              )
+            })}
           </div>
         </fieldset>
       )}
