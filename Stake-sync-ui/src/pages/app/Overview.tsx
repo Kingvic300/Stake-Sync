@@ -80,14 +80,14 @@ export function Overview() {
         error ? <RetryPanel className="mt-8" onRetry={refresh} /> : <AppPageSkeleton />
       ) : (
         <>
-          <div className="mt-8 grid gap-5 lg:grid-cols-[1.55fr_1fr]">
+          <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
             <Today items={items} />
             <Balance />
           </div>
 
           <Stats active={items.length} />
 
-          <div className="mt-5 grid gap-5 lg:grid-cols-[1.55fr_1fr]">
+          <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
             <ThisWeek items={items} />
             <Activity />
           </div>
@@ -196,7 +196,7 @@ function TodayRow({ p, c }: { p: Participation; c: Challenge }) {
 
   return (
     <li>
-      <Link to={`/c/${c.id}`} className="grid grid-cols-[auto_1fr_auto] items-center gap-4 px-5 py-4 transition-colors hover:bg-ground/60 sm:px-7">
+      <Link to={`/c/${c.id}`} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 px-5 py-4 transition-colors hover:bg-ground/60 sm:px-7">
         <span className="grid size-11 place-items-center rounded-xl bg-ground">
           <ProviderMark provider={c.providers[c.providers.length - 1]} size={20} />
         </span>
@@ -421,7 +421,7 @@ function Recommended() {
           Explore all
         </Link>
       </div>
-      <div className="mt-5 grid gap-4 md:grid-cols-3">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-3">
         {picks.map((c) => (
           <Link
             key={c.id}

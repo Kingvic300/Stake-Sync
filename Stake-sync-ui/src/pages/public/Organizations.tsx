@@ -57,7 +57,7 @@ export function Organizations() {
       {top.length > 0 && (
         <section className="mx-auto max-w-[120rem] px-4 pb-20 sm:px-6 lg:px-12 2xl:px-16">
           <SectionHead title="Leading organizations this month" />
-          <ul className="mt-6 grid gap-4 md:grid-cols-3">
+          <ul className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-3">
             {top.map((o) => (
               <li key={o.slug} className="rounded-3xl bg-surface p-6 ring-1 ring-line/70">
                 <div className="flex items-center gap-3">
@@ -94,7 +94,7 @@ export function Organizations() {
       <section className="border-y border-line bg-surface">
         <div className="mx-auto max-w-[120rem] px-4 py-20 sm:px-6 lg:px-12 2xl:px-16">
           <SectionHead title="Who runs challenges on Stake-Sync" />
-          <div data-reveal-group className="mt-10 grid gap-4 md:grid-cols-2">
+          <div data-reveal-group className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
             {uses.map((u) => (
               <article key={u.who} className="rounded-3xl bg-ground p-6 sm:p-8">
                 <u.icon size={26} className="text-cobalt" />
@@ -113,12 +113,12 @@ export function Organizations() {
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-[120rem] gap-12 px-4 py-20 sm:px-6 lg:px-12 2xl:px-16 lg:grid-cols-[1fr_1.3fr]">
+      <section className="mx-auto grid grid-cols-[minmax(0,1fr)] max-w-[120rem] gap-12 px-4 py-20 sm:px-6 lg:px-12 2xl:px-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <SectionHead
           title="Everything you need to run it"
           intro="Your organization gets its own account, admins and dashboard. Challenges can be public or limited to your members."
         />
-        <ul data-reveal-group className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
+        <ul data-reveal-group className="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-6 sm:grid-cols-2">
           {[
             ['Create challenges', 'Use templates or set your own requirement, verification and strike rules.'],
             ['Sponsor rewards', 'Fund a reward pool. It’s held in escrow and paid out by the rules.'],
@@ -145,7 +145,7 @@ export function Organizations() {
       <section className="border-y border-line bg-surface">
         <div className="mx-auto max-w-[120rem] px-4 py-20 sm:px-6 lg:px-12 2xl:px-16">
           <SectionHead title="Ways to work with us" intro="Start free with a public challenge. Upgrade when you need private challenges and deeper tools." />
-          <div data-reveal-group className="mt-10 grid gap-4 lg:grid-cols-3">
+          <div data-reveal-group className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-3">
             {[
               {
                 name: 'Community',
@@ -197,7 +197,7 @@ export function Organizations() {
       </section>
 
       <section className="mx-auto max-w-[120rem] px-4 py-20 sm:px-6 lg:px-12 2xl:px-16">
-        <div className="grid gap-10 lg:grid-cols-[1fr_2fr]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <SectionHead title="Questions from organizers" />
           <Faq
             items={[

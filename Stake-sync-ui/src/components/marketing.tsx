@@ -16,7 +16,7 @@ export function PageIntro({ title, intro, children }: { title: ReactNode; intro:
   )
   return (
     <section ref={root} className="mx-auto max-w-[120rem] px-4 pt-14 pb-16 sm:px-6 lg:px-12 2xl:px-16 md:pt-24 md:pb-20">
-      <div data-intro className="grid gap-8 lg:grid-cols-[1.25fr_1fr] lg:items-end">
+      <div data-intro className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-end">
         <h1 className="text-[clamp(2.6rem,6.4vw,4.75rem)] leading-[0.98] font-extrabold tracking-[-0.035em]">{title}</h1>
         <div>
           <p className="text-lg text-slate sm:text-xl">{intro}</p>

@@ -168,7 +168,7 @@ export function Verification() {
           />
           <div className="mt-12 space-y-4">
             {adapters.map((a) => (
-              <article key={a.provider} className="grid gap-6 rounded-3xl bg-ground p-6 sm:p-8 lg:grid-cols-[13rem_1fr_1fr]">
+              <article key={a.provider} className="grid grid-cols-[minmax(0,1fr)] gap-6 rounded-3xl bg-ground p-6 sm:p-8 lg:grid-cols-[13rem_minmax(0,1fr)_minmax(0,1fr)]">
                 <div>
                   <div className="flex items-center gap-3">
                     <span className="grid size-12 place-items-center rounded-2xl bg-surface ring-1 ring-line">
@@ -210,7 +210,7 @@ export function Verification() {
       </section>
 
       <section className="mx-auto max-w-[120rem] px-4 py-20 sm:px-6 lg:px-12 2xl:px-16">
-        <div className="grid gap-12 lg:grid-cols-[1fr_1.2fr]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
           <div>
             <SectionHead
               title="Five states, not pass or fail"
@@ -270,7 +270,7 @@ export function Verification() {
       <section className="border-y border-line bg-surface">
         <div className="mx-auto max-w-[120rem] px-4 py-20 sm:px-6 lg:px-12 2xl:px-16">
           <SectionHead title="Built for when things break" intro="External services fail now and then. The platform plans for it." />
-          <div data-reveal-group className="mt-10 grid gap-px overflow-hidden rounded-3xl bg-line ring-1 ring-line sm:grid-cols-2 lg:grid-cols-3">
+          <div data-reveal-group className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-px overflow-hidden rounded-3xl bg-line ring-1 ring-line sm:grid-cols-2 lg:grid-cols-3">
             {[
               [RefreshCw, 'Automatic retries', 'Failed checks retry with backoff for up to 24 hours.'],
               [CloudOff, 'Outage detection', 'When many checks fail at once, the provider is flagged and nobody is penalised.'],
@@ -293,7 +293,7 @@ export function Verification() {
       </section>
 
       <section className="mx-auto max-w-[120rem] px-4 py-20 sm:px-6 lg:px-12 2xl:px-16">
-        <div className="grid gap-12 lg:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-12 lg:grid-cols-2">
           <div>
             <SectionHead
               title="One person, one identity"
@@ -337,12 +337,12 @@ export function Verification() {
       </section>
 
       <section className="border-y border-line bg-surface">
-        <div className="mx-auto grid max-w-[120rem] gap-10 px-4 py-20 sm:px-6 lg:px-12 2xl:px-16 lg:grid-cols-2">
+        <div className="mx-auto grid grid-cols-[minmax(0,1fr)] max-w-[120rem] gap-10 px-4 py-20 sm:px-6 lg:px-12 2xl:px-16 lg:grid-cols-2">
           <SectionHead
             title="Read-only, always"
             intro="We ask for the narrowest access each provider offers. We can see your activity; we can’t act on your behalf."
           />
-          <dl data-reveal-group className="grid gap-px overflow-hidden rounded-3xl bg-line ring-1 ring-line sm:grid-cols-2">
+          <dl data-reveal-group className="grid grid-cols-[minmax(0,1fr)] gap-px overflow-hidden rounded-3xl bg-line ring-1 ring-line sm:grid-cols-2">
             <div className="bg-surface p-6">
               <dt className="font-semibold text-calm">We can</dt>
               <dd className="mt-2 space-y-1.5 text-[15px] text-slate">

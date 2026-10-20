@@ -242,7 +242,7 @@ function WorkoutBody({ c }: { c: Challenge | null }) {
         <ArrowLeft size={17} /> {c.title}
       </Link>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <section className="relative aspect-[4/3] overflow-hidden rounded-3xl bg-ink">
           <video ref={video} playsInline muted className={cx('absolute inset-0 size-full -scale-x-100 object-cover', stage !== 'live' && 'invisible')} />
           <canvas ref={canvas} className={cx('absolute inset-0 size-full -scale-x-100 object-cover', stage !== 'live' && 'invisible')} />

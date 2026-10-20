@@ -81,7 +81,7 @@ export function Wallet() {
     <div ref={root} className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
       <PageHeader title="Wallet" intro="Every dollar, where it is, and when you can take it out." />
 
-      <section className="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
+      <section className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div className="rounded-3xl bg-ink p-6 text-white sm:p-8">
           <div className="text-sm text-white/60">Available balance</div>
           {ledger.ready ? (
@@ -197,7 +197,7 @@ export function Wallet() {
         </section>
       )}
 
-      <section className="mt-10 grid gap-5 lg:grid-cols-[1fr_1.6fr]">
+      <section className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <div>
           <h2 className="text-2xl font-bold">How you add money</h2>
           <p className="mt-1 text-slate">Switch any time. Both end up as USDC in your balance.</p>

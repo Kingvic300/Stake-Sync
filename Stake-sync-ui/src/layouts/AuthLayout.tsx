@@ -41,7 +41,7 @@ export function AuthLayout() {
   )
 
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[1fr_minmax(0,46%)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,46%)]">
       <div className={cx('flex flex-col px-4 pt-6 sm:px-10', !flow && 'pb-6')}>
         <Logo />
         {/* Onboarding runs edge to edge so its pinned action sits flush with the screen bottom on every step */}

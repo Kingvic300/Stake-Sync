@@ -875,7 +875,7 @@ function Basics({
       <fieldset>
         <legend className="text-sm font-semibold">Host as</legend>
         <span className="mt-0.5 block text-sm text-slate">Organization challenges appear on its dashboard and can be limited to its members.</span>
-        <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+        <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
           <Choice
             on={d.host === 'me'}
             onClick={() => {
@@ -977,7 +977,7 @@ function Basics({
       </fieldset>
       <fieldset>
         <legend className="text-sm font-semibold">Format</legend>
-        <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+        <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
           <Choice on={d.format === 'group'} onClick={() => set('format', 'group')} className="flex items-start gap-3">
             <Users size={22} className="mt-0.5 shrink-0 text-cobalt" />
             <span>
@@ -1004,7 +1004,7 @@ function Basics({
       {d.format === 'group' && (
       <fieldset>
         <legend className="text-sm font-semibold">Who can join</legend>
-        <div className="mt-2.5 grid gap-2 sm:grid-cols-3">
+        <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-3">
           {(
             [
               ['public', 'Anyone', 'Listed in Explore'],
@@ -1066,7 +1066,7 @@ function CheckinSettings({ d, set }: { d: Draft; set: SetFn }) {
 
   return (
     <div className="mt-5 space-y-4">
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
         <Choice on={ci.mode === 'own'} onClick={() => put({ mode: 'own' })}>
           <span className="block font-semibold">Each person’s own place</span>
           <span className="text-sm text-slate">Their gym or library. They save it after joining, and it locks at the first check-in</span>
@@ -1077,7 +1077,7 @@ function CheckinSettings({ d, set }: { d: Draft; set: SetFn }) {
         </Choice>
       </div>
       {ci.mode === 'host' && (
-        <div className="grid max-w-xl gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+        <div className="grid grid-cols-[minmax(0,1fr)] max-w-xl gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
           <Field label="Place name">
             <input value={ci.place?.name ?? ''} maxLength={80} onChange={(e) => put({ place: { lat: ci.place?.lat ?? 0, lng: ci.place?.lng ?? 0, ...ci.place, name: e.target.value } })} placeholder="e.g. Unilag Sports Centre" className={inputClass} />
           </Field>
@@ -1087,7 +1087,7 @@ function CheckinSettings({ d, set }: { d: Draft; set: SetFn }) {
         </div>
       )}
       {ci.mode === 'host' && ci.place && !ci.place.lat && <p className="text-sm text-slate">Go to the place and tap “I’m here” to save its location.</p>}
-      <div className="grid max-w-xl gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] max-w-xl gap-4 sm:grid-cols-2">
         <Field label="How close counts">
           <Select label="How close counts" value={String(ci.radiusM)} onChange={(v) => put({ radiusM: Number(v) })} options={[100, 150, 250, 500].map((n) => ({ value: String(n), label: `Within ${n} m` }))} />
         </Field>
@@ -1215,7 +1215,7 @@ function ProviderPicker({ d, set }: { d: Draft; set: SetFn }) {
         />
       </label>
       {words.length > 0 && shown.length > 0 && (
-        <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+        <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
           {shown.map((p) => (
             <ProviderChoice key={p} p={p} d={d} set={set} />
           ))}
@@ -1225,7 +1225,7 @@ function ProviderPicker({ d, set }: { d: Draft; set: SetFn }) {
         groups.map((g) => (
           <div key={g.title} className="mt-5">
             <h3 className="font-sans text-xs font-semibold tracking-wide text-slate uppercase">{g.title}</h3>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
               {g.providers.map((p) => (
                 <ProviderChoice key={p} p={p} d={d} set={set} />
               ))}
@@ -1318,7 +1318,7 @@ function Requirement({ d, set }: { d: Draft; set: SetFn }) {
       <ProviderPicker d={d} set={set} />
       <fieldset>
         <legend className="text-sm font-semibold">Measure</legend>
-        <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+        <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
           <Choice on={d.mode === 'days'} onClick={() => set('mode', 'days')}>
             <span className="block font-semibold">Active days</span>
             <span className="text-sm text-slate">{t.days} on enough days</span>
@@ -1329,7 +1329,7 @@ function Requirement({ d, set }: { d: Draft; set: SetFn }) {
           </Choice>
         </div>
       </fieldset>
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 sm:grid-cols-2">
         <Field label="Length">
           <Select
             label="Length"
@@ -1379,7 +1379,7 @@ function StakeStep({ d, set }: { d: Draft; set: SetFn }) {
   return (
     <div className="space-y-6">
       <StepHead title="What’s at stake" intro="Stakes are returned to everyone who finishes. They sit in escrow, never with you or us." />
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-3">
         {(
           [
             ['none', 'No stake', 'Free to join'],
@@ -1441,7 +1441,7 @@ function StrikesStep({ d, set }: { d: Draft; set: SetFn }) {
         {(Object.keys(presets) as Preset[]).map((k) => {
           const p = presets[k]
           return (
-            <Choice key={k} on={d.preset === k} onClick={() => set('preset', k)} className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center">
+            <Choice key={k} on={d.preset === k} onClick={() => set('preset', k)} className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
               <span>
                 <span className="block font-semibold">{p.name}</span>
                 <span className="text-sm text-slate">
@@ -1513,7 +1513,7 @@ function Rewards({ d, set, available, onAddMoney }: { d: Draft; set: SetFn; avai
       )}
       <fieldset>
         <legend className="text-sm font-semibold">How the pool is split</legend>
-        <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+        <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
           <Choice on={d.split === 'equal'} onClick={() => set('split', 'equal')}>
             <span className="block font-semibold">Equal shares</span>
             <span className="text-sm text-slate">Everyone who finishes gets the same</span>
@@ -1588,7 +1588,7 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
         <p className="mt-1 text-sm text-slate">No screenshots needed. {d.provider} is read directly once people link their account.</p>
 
         {d.provider === 'GitHub' && d.mode === 'days' && (
-          <div className="mt-5 grid gap-5 sm:grid-cols-2">
+          <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 sm:grid-cols-2">
             <Field label="Commits a day" hint="Each one needs real changes">
               <Select label="Commits a day" value={String(gh.minCommits)} onChange={(v) => setGh({ minCommits: Number(v) })} options={[1, 2, 3, 5].map((n) => ({ value: String(n), label: `${n} ${n === 1 ? 'commit' : 'commits'}` }))} />
             </Field>
@@ -1705,7 +1705,7 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
           </div>
         )}
         {d.provider === 'Steam' && (
-          <div className="mt-5 grid max-w-xl gap-4 sm:grid-cols-2">
+          <div className="mt-5 grid grid-cols-[minmax(0,1fr)] max-w-xl gap-4 sm:grid-cols-2">
             <Field label="Steam game" hint="Paste its Steam store link, or the app ID">
               <input value={d.steam.appId} onChange={(e) => set('steam', { ...d.steam, appId: e.target.value })} placeholder="store.steampowered.com/app/1145360/…" aria-invalid={!!d.steam.appId && !steamAppId(d.steam.appId)} className={inputClass} />
             </Field>
@@ -1802,7 +1802,7 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
           </div>
         )}
         {d.provider === 'Camera' && (
-          <div className="mt-5 grid max-w-md gap-5 sm:grid-cols-2">
+          <div className="mt-5 grid grid-cols-[minmax(0,1fr)] max-w-md gap-5 sm:grid-cols-2">
             <Field label="Exercise">
               <Select label="Exercise" value={d.camera.exercise} onChange={(v) => set('camera', { ...d.camera, exercise: v as Draft['camera']['exercise'] })} options={[{ value: 'pushups', label: 'Push-ups' }, { value: 'situps', label: 'Sit-ups' }, { value: 'squats', label: 'Squats' }]} />
             </Field>
@@ -1851,7 +1851,7 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
                     <Trash2 size={17} />
                   </button>
                 </div>
-                <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-3">
                   <Select
                     label="How often"
                     value={r.frequency}
@@ -1941,7 +1941,7 @@ function LeetcodeProblems({ d, set }: { d: Draft; set: SetFn }) {
     <div className="mt-5 space-y-4">
       <fieldset>
         <legend className="text-sm font-semibold">Which problems count</legend>
-        <div className="mt-2 grid gap-2 sm:grid-cols-3">
+        <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-3">
           {(
             [
               ['any', 'Any new problem', 'Whatever they choose, as long as it’s new to them'],
@@ -2057,7 +2057,7 @@ function Review({ d, available, agreed, onAgree }: { d: Draft; available: number
       </div>
       <dl className="divide-y divide-line border-y border-line">
         {rulesList(d).map(([k, v]) => (
-          <div key={k} className="grid gap-1 py-3 sm:grid-cols-[10rem_1fr]">
+          <div key={k} className="grid grid-cols-[minmax(0,1fr)] gap-1 py-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
             <dt className="text-[15px] text-slate">{k}</dt>
             <dd className="text-[15px] font-medium">{v}</dd>
           </div>

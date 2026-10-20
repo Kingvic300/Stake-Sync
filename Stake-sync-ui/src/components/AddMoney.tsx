@@ -106,7 +106,7 @@ function FromLocal({ compact }: { onDone?: (usdc: number) => void; onSuccess?: (
           dollar rather than the naira.
         </p>
       )}
-      <div className="mt-5 grid grid-cols-[7.5rem_1fr] gap-2">
+      <div className="mt-5 grid grid-cols-[7.5rem_minmax(0,1fr)] gap-2">
         <label>
           <span className="sr-only">Currency</span>
           <Select

@@ -212,7 +212,7 @@ export function Explore() {
           <section className="mt-8">
             <h2 className="text-2xl font-bold">Sponsored</h2>
             <p className="text-slate">Backed by organizations and brands, with prize pools on top of your stake.</p>
-            <div className="mt-5 grid gap-4 md:grid-cols-2">
+            <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
               {sponsored.map((c) => (
                 <SponsoredBlock key={c.id} c={c} />
               ))}

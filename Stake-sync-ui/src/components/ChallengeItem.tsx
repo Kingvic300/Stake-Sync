@@ -21,7 +21,7 @@ export function ChallengeRow({ c }: { c: Challenge }) {
     <li>
       <Link
         to={`/c/${c.id}`}
-        className="group grid grid-cols-[1fr_auto] gap-x-6 gap-y-3 rounded-2xl px-4 py-5 transition-colors hover:bg-surface sm:px-5 lg:grid-cols-[minmax(0,1fr)_7rem_7rem_6rem_7.5rem] lg:items-center"
+        className="group grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-3 rounded-2xl px-4 py-5 transition-colors hover:bg-surface sm:px-5 lg:grid-cols-[minmax(0,1fr)_7rem_7rem_6rem_7.5rem] lg:items-center"
       >
         <div className="col-span-2 min-w-0 lg:col-span-1">
           <div className="flex items-center gap-2 text-sm text-slate">

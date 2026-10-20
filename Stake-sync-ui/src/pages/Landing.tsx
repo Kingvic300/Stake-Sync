@@ -187,7 +187,7 @@ function Hero() {
 
   return (
     <section ref={root} className="relative overflow-hidden">
-      <div className="mx-auto grid max-w-[120rem] items-center gap-12 px-4 pt-12 pb-16 sm:px-6 lg:px-12 2xl:px-16 md:pt-20 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:pb-24">
+      <div className="mx-auto grid grid-cols-[minmax(0,1fr)] max-w-[120rem] items-center gap-12 px-4 pt-12 pb-16 sm:px-6 lg:px-12 2xl:px-16 md:pt-20 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-16 lg:pb-24">
         <div>
           <h1 className="text-[clamp(2.75rem,7vw,5.25rem)] leading-[0.98] font-extrabold tracking-[-0.035em]">
             <span data-hero-line className="block">Lock in.</span>
@@ -313,7 +313,7 @@ function Anything() {
         Start your own challenge for anything, share the code with your friends, and see who actually stays consistent.
         Not about the money? Play for free, climb the leaderboard and build a commitment score people respect.
       </p>
-      <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <ul className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {VIBES.map((v) => (
           <li key={v.title} className="flex items-center gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line/70">
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-ground">
@@ -392,10 +392,10 @@ function MoneyPath() {
             Read how Stake-Sync works
           </Link>
         </div>
-        <ol data-reveal="money" className="relative mt-12 grid gap-10 md:grid-cols-4 md:gap-6">
+        <ol data-reveal="money" className="relative mt-12 grid grid-cols-[minmax(0,1fr)] gap-10 md:grid-cols-4 md:gap-6">
           <span data-money-line aria-hidden className="absolute top-7 right-[12%] left-[12%] hidden h-0.5 bg-line md:block" />
           {moneySteps.map((s, i) => (
-            <li key={s.title} data-money-step className="relative grid grid-cols-[3.5rem_1fr] gap-4 md:block">
+            <li key={s.title} data-money-step className="relative grid grid-cols-[3.5rem_minmax(0,1fr)] gap-4 md:block">
               <span
                 data-money-token
                 className={cx(
@@ -416,7 +416,7 @@ function MoneyPath() {
             </li>
           ))}
         </ol>
-        <dl data-money-terms className="mt-14 grid gap-px overflow-hidden rounded-2xl bg-line ring-1 ring-line sm:grid-cols-4">
+        <dl data-money-terms className="mt-14 grid grid-cols-[minmax(0,1fr)] gap-px overflow-hidden rounded-2xl bg-line ring-1 ring-line sm:grid-cols-4">
           {[
             ['Your stake', 'What you put in. Shown on every screen.'],
             ['Sponsor pool', 'Prize money added by organizations and brands.'],
@@ -446,7 +446,7 @@ function Forgiveness() {
     { miss: '6th miss', cost: '+15%', note: 'of your stake' },
   ]
   return (
-    <section className="mx-auto grid max-w-[120rem] gap-6 px-4 py-20 sm:px-6 lg:px-12 2xl:px-16 lg:grid-cols-2">
+    <section className="mx-auto grid grid-cols-[minmax(0,1fr)] max-w-[120rem] gap-6 px-4 py-20 sm:px-6 lg:px-12 2xl:px-16 lg:grid-cols-2">
       <div data-reveal="ladder" className="rounded-3xl bg-surface p-6 ring-1 ring-line/70 sm:p-8">
         <Strikes total={3} used={0} size={30} />
         <h2 className="mt-5 text-3xl font-bold">One bad day won’t cost you</h2>
@@ -549,7 +549,7 @@ function Verification() {
   return (
     <section className="border-y border-line bg-surface">
       <div className="mx-auto max-w-[120rem] px-4 py-20 sm:px-6 lg:px-12 2xl:px-16">
-        <div className="grid gap-8 lg:grid-cols-[1fr_2fr]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <div>
             <h2 className="text-3xl font-bold sm:text-4xl">Your work proves itself</h2>
             <p className="mt-3 text-lg text-slate">
@@ -560,7 +560,7 @@ function Verification() {
               See what each integration checks
             </Link>
           </div>
-          <ul data-reveal="providers" className="grid gap-px overflow-hidden rounded-2xl bg-line ring-1 ring-line sm:grid-cols-2">
+          <ul data-reveal="providers" className="grid grid-cols-[minmax(0,1fr)] gap-px overflow-hidden rounded-2xl bg-line ring-1 ring-line sm:grid-cols-2">
             {checks.map((c) => (
               <li key={c.provider} className="bg-surface p-6">
                 <div className="flex items-center gap-2.5">
@@ -589,14 +589,14 @@ function Organizations() {
     <section className="mx-auto max-w-[120rem] px-4 py-20 sm:px-6 lg:px-12 2xl:px-16">
       <div className="relative overflow-hidden rounded-[32px] bg-ink px-6 py-10 text-white sm:px-10 sm:py-14">
         <SponsorTexture className="opacity-[0.12]" />
-        <div className="relative grid gap-10 lg:grid-cols-[1.1fr_1fr] lg:items-end">
+        <div className="relative grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-end">
           <div>
             <h2 className="max-w-[16ch] text-4xl font-bold sm:text-5xl">Run a challenge for your community</h2>
             <p className="mt-4 max-w-xl text-lg text-white/70">
               Universities, companies, developer ecosystems and brands use Stake-Sync to run public competitions and
               private team challenges, with or without a stake.
             </p>
-            <ul className="mt-6 grid gap-2 text-[15px] text-white/85 sm:grid-cols-2">
+            <ul className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-2 text-[15px] text-white/85 sm:grid-cols-2">
               {[
                 'Sponsor a reward pool',
                 'Invite members by link or code',
@@ -667,7 +667,7 @@ function Reputation() {
   const top = useApiData<PersonRank[]>('/leaderboards/people').data?.[0]
   const achievements = useApiData<Achievement[], { achievements?: Achievement[] }>(top ? `/users/${encodeURIComponent(top.person.handle)}` : null, (r) => r.achievements ?? []).data ?? []
   return (
-    <section className="mx-auto grid max-w-[120rem] gap-10 px-4 pb-20 sm:px-6 lg:px-12 2xl:px-16 lg:grid-cols-[1fr_1.1fr] lg:items-center">
+    <section className="mx-auto grid grid-cols-[minmax(0,1fr)] max-w-[120rem] gap-10 px-4 pb-20 sm:px-6 lg:px-12 2xl:px-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-center">
       <div>
         <h2 className="text-3xl font-bold sm:text-4xl">A record of doing what you said</h2>
         <p className="mt-3 text-lg text-slate">

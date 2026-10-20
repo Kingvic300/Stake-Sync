@@ -57,7 +57,7 @@ export function LegalPage({
         <div className="mt-5 text-lg text-slate">{summary}</div>
       </header>
 
-      <div className="mt-12 grid gap-10 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-16">
+      <div className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-16">
         <nav aria-label="Contents" className="lg:sticky lg:top-24 lg:self-start">
           <label className="lg:hidden">
             <span className="text-sm font-semibold">Jump to section</span>

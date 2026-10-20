@@ -123,7 +123,7 @@ export function Disputes() {
           <p className="mt-1 text-slate">If a day is ever marked wrongly, open a dispute within 48 hours of the result.</p>
         </div>
       ) : (
-        <div className="mt-6 grid gap-5 lg:grid-cols-[22rem_1fr]">
+        <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[22rem_minmax(0,1fr)]">
           <ul className="space-y-2 lg:self-start" aria-label="Your disputes">
             {cases.map((d) => {
               const on = d.id === selected
@@ -160,7 +160,7 @@ export function Disputes() {
 
       <section className="mt-12">
         <h2 className="text-2xl font-bold">How disputes work</h2>
-        <ol className="mt-5 grid gap-4 md:grid-cols-3">
+        <ol className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-3">
           {[
             ['You open it', 'Pick the result, explain what happened and link your evidence. Do it within 48 hours.'],
             ['A moderator reviews', 'They check the verification data and what the provider reported, and may ask for more.'],

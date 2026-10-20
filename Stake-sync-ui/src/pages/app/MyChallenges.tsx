@@ -178,7 +178,7 @@ function ChallengeProgress({ p, c, hosting, onChanged }: { p: Participation; c: 
         </div>
       </header>
 
-      <div className="grid gap-6 border-t border-line p-5 sm:p-7 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 border-t border-line p-5 sm:p-7 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div>
           {count ? (
             <div>
@@ -287,7 +287,7 @@ function ChallengeProgress({ p, c, hosting, onChanged }: { p: Participation; c: 
         {history && (
           <ul className="divide-y divide-line border-t border-line">
             {p.history.map((h) => (
-              <li key={h.id} className="grid gap-2 px-5 py-3.5 sm:grid-cols-[9rem_14rem_1fr] sm:items-center sm:px-7">
+              <li key={h.id} className="grid grid-cols-[minmax(0,1fr)] gap-2 px-5 py-3.5 sm:grid-cols-[9rem_14rem_minmax(0,1fr)] sm:items-center sm:px-7">
                 <span className="text-sm text-slate tabular">
                   {new Date(h.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
                 </span>
@@ -489,7 +489,7 @@ function Hosting({ list }: { list: Hosted[] }) {
         </p>
       )}
       {running.length > 0 && (
-        <ul className="grid gap-4 lg:grid-cols-2">
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
           {running.map((h) => (
             <HostedCard key={h.challenge.id} h={h} />
           ))}
@@ -498,7 +498,7 @@ function Hosting({ list }: { list: Hosted[] }) {
       {ended.length > 0 && (
         <section>
           <h2 className="text-lg font-bold">Ended</h2>
-          <ul className="mt-3 grid gap-4 lg:grid-cols-2">
+          <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
             {ended.map((h) => (
               <HostedCard key={h.challenge.id} h={h} />
             ))}

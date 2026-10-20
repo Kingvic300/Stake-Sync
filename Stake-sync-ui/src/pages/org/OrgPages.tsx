@@ -147,7 +147,7 @@ function OrgOverview({ d }: { d: Dashboard }) {
         ))}
       </dl>
 
-      <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7">
           <div className="flex items-baseline justify-between gap-4">
             <h2 className="text-xl font-bold">Daily completion</h2>
@@ -448,7 +448,7 @@ function Announcements({ o, list: challenges }: { o: ApiOrg; list: Challenge[] }
   const title = (id: string | null) => (id ? (challenges.find((c) => c.id === id)?.title ?? 'A challenge') : `Everyone in ${o.name}`)
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_1.2fr]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
       <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7 lg:self-start">
         <h2 className="text-xl font-bold">New announcement</h2>
         <p className="mt-1 text-sm text-slate">Notifies everyone in the challenge you pick, or every member.</p>
@@ -505,7 +505,7 @@ function Announcements({ o, list: challenges }: { o: ApiOrg; list: Challenge[] }
 /** A brand-new organization: one clear next step instead of empty charts. */
 function FirstChallenge({ o }: { o: ApiOrg }) {
   return (
-    <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       <div className="rounded-3xl bg-surface p-8 ring-1 ring-line/70">
         <h2 className="text-3xl font-bold">Launch your first challenge</h2>
         <p className="mt-2 max-w-lg text-slate">

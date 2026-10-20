@@ -131,7 +131,7 @@ export function HostReview({ challengeId }: { challengeId: string }) {
               {filter === 'waiting' ? 'You’re all caught up. New photos and flagged sets show up here.' : 'No submissions yet.'}
             </p>
           ) : (
-            <ul className="mt-4 grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+            <ul className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 2xl:grid-cols-3">
               {list.map((s) => {
                 const st = STATUS[s.status]
                 const open = s.status === 'pending_review' && !s.mine

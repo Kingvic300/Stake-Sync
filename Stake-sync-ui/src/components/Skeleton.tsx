@@ -59,7 +59,7 @@ export function AppPageSkeleton() {
     <Loading label="Loading page" className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
       <Bone className="h-10 w-72 max-w-full" />
       <Bone className="mt-3 h-4 w-56" />
-      <div className="mt-8 grid gap-5 lg:grid-cols-[1.6fr_1fr]">
+      <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <div className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7">
           <Bone className="h-6 w-48" />
           <GridSkeleton className="mt-6" />
@@ -75,7 +75,7 @@ export function AppPageSkeleton() {
           <Bone dark className="mt-8 h-11 w-full rounded-xl" />
         </div>
       </div>
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2">
         <PanelSkeleton />
         <PanelSkeleton />
       </div>
@@ -94,7 +94,7 @@ export function ListPageSkeleton() {
           <Bone key={i} className="h-9 w-24 shrink-0 rounded-full" />
         ))}
       </div>
-      <div className="mt-8 grid gap-4 md:grid-cols-2">
+      <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
         <Bone className="h-64 rounded-3xl" />
         <Bone className="h-64 rounded-3xl" />
       </div>
@@ -107,7 +107,7 @@ export function ChallengeRowsSkeleton({ rows = 5, className }: { rows?: number; 
   return (
     <ul className={cx('divide-y divide-line', className)}>
       {Array.from({ length: rows }, (_, i) => (
-        <li key={i} className="grid grid-cols-[1fr_auto] gap-6 px-4 py-5 sm:px-5">
+        <li key={i} className="grid grid-cols-[minmax(0,1fr)_auto] gap-6 px-4 py-5 sm:px-5">
           <span className="space-y-2.5">
             <Bone className="h-3 w-24" />
             <Bone className="h-5 w-64 max-w-full" />
@@ -128,7 +128,7 @@ export function DetailPageSkeleton() {
   return (
     <Loading label="Loading challenge" className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
       <Bone className="h-4 w-28" />
-      <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_22rem]">
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div>
           <Bone className="h-4 w-40" />
           <Bone className="mt-4 h-12 w-3/4" />
@@ -198,7 +198,7 @@ export function ProfilePageSkeleton() {
           <Bone key={i} className="h-20 rounded-2xl" />
         ))}
       </div>
-      <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: 6 }, (_, i) => (
           <Bone key={i} className="h-36 rounded-3xl" />
         ))}
@@ -230,7 +230,7 @@ export function AuthSkeleton() {
 export function MarketingSkeleton() {
   return (
     <Loading label="Loading page" className="mx-auto max-w-[120rem] px-4 pt-14 pb-16 sm:px-6 lg:px-12 2xl:px-16 md:pt-24">
-      <div className="grid gap-8 lg:grid-cols-[1.25fr_1fr] lg:items-end">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-end">
         <span className="space-y-3">
           <Bone className="h-16 w-full" />
           <Bone className="h-16 w-2/3" />
@@ -262,7 +262,7 @@ export function OrgSectionSkeleton() {
       <Bone className="h-9 w-56 max-w-full" />
       <Bone className="mt-3 h-4 w-72 max-w-full" />
       <Bone className="mt-8 h-28 w-full rounded-3xl" />
-      <div className="mt-5 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <PanelSkeleton rows={4} />
         <PanelSkeleton />
       </div>

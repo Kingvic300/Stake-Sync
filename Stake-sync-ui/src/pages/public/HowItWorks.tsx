@@ -48,7 +48,7 @@ export function HowItWorks() {
       <AddMoneySection />
 
       <section className="mx-auto max-w-[120rem] px-4 py-20 sm:px-6 lg:px-12 2xl:px-16">
-        <div className="grid gap-10 lg:grid-cols-[1fr_2fr]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <SectionHead title="Questions people ask" />
           <Faq
             items={[
@@ -120,7 +120,7 @@ function useLoopLine(root: RefObject<HTMLDivElement | null>) {
 function LoopSection() {
   return (
     <section className="border-y border-line bg-surface">
-      <div className="mx-auto grid max-w-[120rem] gap-12 px-4 py-20 sm:px-6 lg:px-12 2xl:px-16 lg:grid-cols-[1fr_1.4fr]">
+      <div className="mx-auto grid grid-cols-[minmax(0,1fr)] max-w-[120rem] gap-12 px-4 py-20 sm:px-6 lg:px-12 2xl:px-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <div className="lg:sticky lg:top-28 lg:self-start">
           <SectionHead
             title="The whole loop, start to finish"
@@ -130,7 +130,7 @@ function LoopSection() {
         <ol data-loop className="relative">
           <span data-loop-line aria-hidden className="absolute top-5 bottom-5 left-5 w-0.5 bg-cobalt" />
           {loop.map(([title, body], i) => (
-            <li key={title} data-loop-stop className="relative grid grid-cols-[2.5rem_1fr] gap-5 pb-9 last:pb-0">
+            <li key={title} data-loop-stop className="relative grid grid-cols-[2.5rem_minmax(0,1fr)] gap-5 pb-9 last:pb-0">
               <span
                 data-dot
                 className="relative z-10 grid size-10 place-items-center rounded-full bg-cobalt font-display text-sm font-bold text-white ring-4 ring-surface tabular"
@@ -165,7 +165,7 @@ function RulesSection() {
       ]
     : []
   return (
-    <section className="mx-auto grid max-w-[120rem] gap-12 px-4 py-20 sm:px-6 lg:px-12 2xl:px-16 lg:grid-cols-2 lg:items-center">
+    <section className="mx-auto grid grid-cols-[minmax(0,1fr)] max-w-[120rem] gap-12 px-4 py-20 sm:px-6 lg:px-12 2xl:px-16 lg:grid-cols-2 lg:items-center">
       <div>
         <SectionHead
           title="You see every rule before you stake"
@@ -192,7 +192,7 @@ function RulesSection() {
           </div>
           <dl data-reveal-group className="mt-5 divide-y divide-line">
             {rules.map(([k, v]) => (
-              <div key={k} className="grid grid-cols-[8.5rem_1fr] gap-4 py-3 text-[15px]">
+              <div key={k} className="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-4 py-3 text-[15px]">
                 <dt className="text-slate">{k}</dt>
                 <dd className="font-medium">{v}</dd>
               </div>
@@ -223,7 +223,7 @@ function StakeSection() {
           title="Your stake is collateral, not a fee"
           intro="It sits in a Solana escrow program for the length of the challenge. Nobody at Stake-Sync can move it. Finish, and it comes back to you."
         />
-        <div data-reveal-group className="mt-10 grid gap-4 md:grid-cols-3">
+        <div data-reveal-group className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-3">
           {kinds.map(([t, b, v]) => (
             <div key={t} className="rounded-3xl bg-ground p-6">
               <div className="font-display text-4xl font-bold tabular">{v}</div>
@@ -232,7 +232,7 @@ function StakeSection() {
             </div>
           ))}
         </div>
-        <div className="mt-12 grid gap-4 md:grid-cols-4">
+        <div className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-4">
           {[
             ['Your stake', 'What you put in, shown on every screen.', 'bg-ink'],
             ['Sponsor pool', 'Prize money added by organizations and brands.', 'bg-gold'],
@@ -268,7 +268,7 @@ function StrikesSection() {
         title="Life happens. The rules allow for it."
         intro="Strikes absorb your first misses. Emergency freezes pause a challenge for a few days when something serious comes up."
       />
-      <div className="mt-10 grid gap-5 lg:grid-cols-2">
+      <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2">
         <div className="rounded-3xl bg-surface p-6 ring-1 ring-line/70 sm:p-8">
           <div className="flex items-center justify-between">
             <h3 className="text-xl font-semibold">Strikes before penalties</h3>
@@ -332,7 +332,7 @@ function DisputeSection() {
   ] as const
   return (
     <section className="border-y border-line bg-surface">
-      <div className="mx-auto grid max-w-[120rem] gap-12 px-4 py-20 sm:px-6 lg:px-12 2xl:px-16 lg:grid-cols-[1fr_1.3fr]">
+      <div className="mx-auto grid grid-cols-[minmax(0,1fr)] max-w-[120rem] gap-12 px-4 py-20 sm:px-6 lg:px-12 2xl:px-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <SectionHead
           title="If verification gets it wrong, you can contest it"
           intro="Any money affected by a disputed result stays locked until it’s resolved. It can’t be paid out or forfeited in the meantime."
@@ -358,7 +358,7 @@ function DisputeSection() {
 
 function RewardsSection() {
   return (
-    <section className="mx-auto grid max-w-[120rem] gap-12 px-4 py-20 sm:px-6 lg:px-12 2xl:px-16 lg:grid-cols-2">
+    <section className="mx-auto grid grid-cols-[minmax(0,1fr)] max-w-[120rem] gap-12 px-4 py-20 sm:px-6 lg:px-12 2xl:px-16 lg:grid-cols-2">
       <div>
         <SectionHead title="Where rewards come from" intro="Finishing gets your stake back. Rewards on top come from:" />
         <ul data-reveal-group className="mt-8 divide-y divide-line border-y border-line">
@@ -419,7 +419,7 @@ function AddMoneySection() {
           title="Add money the way that suits you"
           intro="When you sign up we ask whether you’ve used a crypto wallet before, then set you up accordingly."
         />
-        <div data-reveal-group className="mt-10 grid gap-5 md:grid-cols-2">
+        <div data-reveal-group className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-2">
           <div className="rounded-3xl bg-ground p-6 sm:p-8">
             <h3 className="text-2xl font-bold">New to crypto</h3>
             <p className="mt-2 text-slate">

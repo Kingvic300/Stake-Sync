@@ -107,7 +107,7 @@ export function OrgSettingsPage() {
   return (
     <>
       <OrgHead title="Settings" intro="How your organization appears, and who can get in." />
-      <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <Profile o={d.org} />
         <div className="space-y-5">
           <InviteCode o={d.org} />

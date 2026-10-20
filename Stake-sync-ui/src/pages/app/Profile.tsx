@@ -112,9 +112,9 @@ function ProfileBody({ handle, own, remote }: { handle: string; own: boolean; re
 
   return (
     <div ref={root} className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
-      <section className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
+      <section className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="rounded-3xl bg-surface p-6 ring-1 ring-line/70 sm:p-8">
-          <div className="grid grid-cols-[1fr_auto] items-start gap-x-5 gap-y-4 sm:grid-cols-[auto_1fr_auto]">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-5 gap-y-4 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
             <div className="order-1">
               <Avatar person={person} size={80} src={own ? session?.avatar : undefined} />
             </div>
@@ -237,7 +237,7 @@ function ProfileBody({ handle, own, remote }: { handle: string; own: boolean; re
 function Achievements({ list }: { list: Achievement[] }) {
   const [copied, setCopied] = useState<string | null>(null)
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {list.map((a) => (
         <li key={a.id} className="flex flex-col rounded-3xl bg-surface p-6 ring-1 ring-line/70">
           <div className="flex items-center justify-between">
@@ -273,7 +273,7 @@ function Active() {
   if (!mine) return <div className="h-40 animate-pulse rounded-3xl bg-tile" />
   if (!items.length) return <p className="rounded-3xl bg-surface px-6 py-10 text-center text-slate ring-1 ring-line/70">No active challenges right now.</p>
   return (
-    <ul className="grid gap-4 md:grid-cols-3">
+    <ul className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-3">
       {items.map(({ c, p }) => {
         return (
           <li key={c.id}>
@@ -371,7 +371,7 @@ function Settings() {
   )
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
       <section className="rounded-3xl bg-surface p-6 ring-1 ring-line/70">
         <h2 className="text-xl font-bold">Privacy</h2>
         <ul className="mt-2 divide-y divide-line">

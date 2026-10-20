@@ -158,7 +158,7 @@ function People({ rows }: { rows: PersonRank[] }) {
 
   return (
     <>
-      <ol data-podium className="mt-6 grid gap-3 sm:grid-cols-3">
+      <ol data-podium className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-3">
         {podium.map((r, i) => (
           <li
             key={r.person.handle}

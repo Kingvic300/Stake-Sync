@@ -128,7 +128,7 @@ function Profile({ o, onLeft }: { o: ApiOrg; onLeft: () => void }) {
         <Actions o={o} onLeft={onLeft} />
       </section>
 
-      <div className="grid gap-10 pt-10 lg:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[minmax(0,1fr)_26rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-10 pt-10 lg:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[minmax(0,1fr)_26rem]">
         <div className="min-w-0 space-y-10">
           <section>
             <h2 className="text-2xl font-bold">Challenges</h2>

@@ -38,7 +38,7 @@ export function SiteFooter() {
   return (
     <footer className="bg-ink text-white">
       <div className="mx-auto max-w-[120rem] px-4 pt-16 pb-10 sm:px-6 lg:px-12 2xl:px-16">
-        <div className="grid gap-12 lg:grid-cols-[1.3fr_2fr]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-12 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)]">
           <div className="max-w-sm">
             <Logo invert className="[&_span]:text-white" />
             <p className="mt-5 text-[15px] text-white/65">
