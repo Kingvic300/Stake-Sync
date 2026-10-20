@@ -842,7 +842,8 @@ function Basics({
     <div className="space-y-6">
       <StepHead title="The basics" intro="A clear name and a description of what people are signing up for." />
       {onIdea && (
-        <fieldset>
+        // min-w-0: a fieldset defaults to min-width: min-content, so the scrolling row would widen the whole page on phones.
+        <fieldset className="min-w-0">
           <legend className="text-sm font-semibold">Start from an idea</legend>
           <span className="mt-0.5 block text-sm text-slate">Fills in the form for you. You can change anything after.</span>
           <div className="-mx-4 mt-2.5 grid snap-x auto-cols-[15.5rem] grid-flow-col gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid-flow-row sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3 2xl:grid-cols-4">
