@@ -110,7 +110,7 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
         </div>
       </div>
 
-      <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <Tag tone={c.status === 'ended' ? 'plain' : 'cobalt'}>{status}</Tag>
@@ -186,11 +186,12 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
       {!joined && c.status !== 'ended' && (
         <div className="fixed inset-x-0 bottom-16 z-20 border-t border-line bg-surface/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden">
           <div className="flex items-center justify-between gap-4">
-            <div>
+            <div className="min-w-0">
               <div className="text-sm text-slate">Stake</div>
               <div className="font-display text-lg font-semibold tabular">{stakeLabel(c)}</div>
+              {joinBlockedReason(c) && <div role="status" className="text-xs text-slate">{joinBlockedReason(c)}</div>}
             </div>
-            <Button onClick={() => setJoining(true)} disabled={c.status !== 'open' && c.status !== 'live'}>
+            <Button onClick={() => setJoining(true)} disabled={!!joinBlockedReason(c)}>
               {c.stakeMode === 'none' ? 'Join for free' : `Join for ${usd(c.stakeMode === 'range' ? (c.stakeRange?.[0] ?? c.stake) : c.stake)}`}
             </Button>
           </div>
@@ -263,7 +264,7 @@ function Rules({ c }: { c: RulesChallenge }) {
       <p className="max-w-2xl text-[17px]">{c.description}</p>
 
       {c.stakeMode !== 'none' && (
-        <div className="grid gap-4 rounded-3xl bg-ink p-6 text-white sm:grid-cols-3 sm:p-7">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-3xl bg-ink p-6 text-white sm:grid-cols-3 sm:p-7">
           <div className="sm:col-span-3">
             <h2 className="text-xl font-semibold">If you finish</h2>
           </div>
@@ -301,7 +302,7 @@ function Rules({ c }: { c: RulesChallenge }) {
         </div>
         <dl className="mt-4 divide-y divide-line border-y border-line">
           {rows.map(([k, v]) => (
-            <div key={k} className="grid gap-1 py-3.5 sm:grid-cols-[12rem_1fr] sm:gap-6">
+            <div key={k} className="grid grid-cols-[minmax(0,1fr)] gap-1 py-3.5 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-6">
               <dt className="text-[15px] text-slate">{k}</dt>
               <dd className="text-[15px] font-medium">{v}</dd>
             </div>
@@ -388,12 +389,22 @@ function Progress({ id }: { id: string }) {
 
 /* ----------------------------------------------------------- Side cards */
 
+/** Why joining is blocked, or null when the challenge can be joined. */
+function joinBlockedReason(c: Challenge): string | null {
+  if (c.status === 'ended') return 'This challenge has ended.'
+  if (c.status === 'settling') return 'This challenge is wrapping up and paying out, so it can’t take new people.'
+  if (c.status === 'live' && daysUntil(c.joinBy) < 0) return `Joining closed on ${shortDate(c.joinBy)}. The challenge is already underway.`
+  if (c.limit && c.limit - c.participants <= 0) return 'Every spot is taken.'
+  return null
+}
+
 
 function JoinCard({ c, onJoin }: { c: Challenge; onJoin: () => void }) {
   const ledger = useLedger()
   const closes = useCountdown(`${c.joinBy}T23:59:00+01:00`)
   const spots = c.limit ? c.limit - c.participants : null
-  const open = c.status === 'open' || (c.status === 'live' && daysUntil(c.joinBy) >= 0)
+  const blocked = joinBlockedReason(c)
+  const open = !blocked
 
   return (
     <div className="hidden rounded-3xl bg-surface p-6 shadow-(--shadow-lift) ring-1 ring-line/70 lg:block">
@@ -419,6 +430,11 @@ function JoinCard({ c, onJoin }: { c: Challenge; onJoin: () => void }) {
       <Button className="mt-6 w-full" size="lg" onClick={onJoin} disabled={!open}>
         {c.stakeMode === 'none' ? 'Join for free' : 'Review rules and join'}
       </Button>
+      {blocked && (
+        <p role="status" className="mt-2 text-center text-sm text-slate">
+          {blocked}
+        </p>
+      )}
       <div className="mt-4">
         <Providers providers={c.providers} />
       </div>
