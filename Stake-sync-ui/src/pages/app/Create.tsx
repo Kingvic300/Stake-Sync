@@ -738,7 +738,7 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
         ))}
       </ol>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-8">
           <div data-create-step key={step}>
             {step === 'Basics' && (
