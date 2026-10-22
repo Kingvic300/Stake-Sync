@@ -246,7 +246,7 @@ function Rules({ c }: { c: RulesChallenge }) {
     ['Requirement', c.requirement],
     ['Dates', `${shortDate(c.startsAt)} to ${shortDate(endDate(c))}. Join by ${shortDate(c.joinBy)}`],
     ['Ends', `After day ${c.durationDays}. Results settle once the dispute window closes and every day has a result`],
-    ['Stake', c.stakeMode === 'none' ? 'No stake' : c.stakeMode === 'range' ? `Choose ${stakeLabel(c)}` : `${usd(c.stake)}, the same for everyone`],
+    ['Stake', c.stakeMode === 'none' ? 'No stake' : c.stakeMode === 'range' ? `Choose ${stakeLabel(c)}` : `${stakeLabel(c)}, the same for everyone`],
     ['Sponsor reward', c.sponsorPool ? `${usd(c.sponsorPool)} from ${c.org?.name ?? 'the sponsor'}` : 'None'],
     ['Reward split', c.distribution],
     ['Fees', c.fees?.summary ?? feesText(c.stakeMode !== 'none')],
@@ -277,7 +277,8 @@ function Rules({ c }: { c: RulesChallenge }) {
             <div className="font-display text-3xl font-bold text-gold tabular">{c.sponsorPool ? `+${usd(share, { cents: true })}` : '+ share of forfeits'}</div>
           </div>
           <p className="text-sm text-white/60 sm:self-end">
-            Estimate assumes about {finishers.toLocaleString('en-US')} finishers, plus {100 - FEES.platformSharePct}% of forfeited stakes shared at settlement.
+            Estimate assumes about {finishers.toLocaleString('en-US')} finishers, plus{' '}
+            {c.currency === 'credits' ? '100% of forfeited credits' : `${100 - FEES.platformSharePct}% of forfeited stakes`} shared at settlement.
           </p>
         </div>
       )}
@@ -405,16 +406,19 @@ function JoinCard({ c, onJoin }: { c: Challenge; onJoin: () => void }) {
   const spots = c.limit ? c.limit - c.participants : null
   const blocked = joinBlockedReason(c)
   const open = !blocked
+  const credits = c.currency === 'credits'
 
   return (
     <div className="hidden rounded-3xl bg-surface p-6 shadow-(--shadow-lift) ring-1 ring-line/70 lg:block">
       <div className="text-sm text-slate">Stake to join</div>
       <div className="mt-0.5 font-display text-4xl font-bold tabular">{stakeLabel(c)}</div>
-      <p className="mt-1 text-sm text-slate">Returned when you finish. Held in escrow, not by us.</p>
+      <p className="mt-1 text-sm text-slate">
+        {credits ? 'Paid from your credits and returned when you finish.' : 'Returned when you finish. Held in escrow, not by us.'}
+      </p>
       <ul className="mt-5 space-y-2.5 border-t border-line pt-5 text-[15px]">
         <li className="flex justify-between">
-          <span className="text-slate">Your balance</span>
-          <span className="font-semibold tabular">{usd(ledger.available, { cents: true })}</span>
+          <span className="text-slate">{credits ? 'Your credits' : 'Your balance'}</span>
+          <span className="font-semibold tabular">{usd(credits ? ledger.credits : ledger.available, { cents: true })}</span>
         </li>
         <li className="flex justify-between">
           <span className="text-slate">Joining closes</span>
@@ -467,7 +471,10 @@ function InCard({ c }: { c: Challenge }) {
           </div>
           <div className="mt-3 flex items-center justify-between">
             <span className="text-sm text-white/60">Your stake</span>
-            <span className="font-semibold tabular">{usd(p.stake)}</span>
+            <span className="font-semibold tabular">
+              {usd(p.stake)}
+              {c.currency === 'credits' && ' credits'}
+            </span>
           </div>
           <div className="mt-3 flex items-center justify-between">
             <span className="text-sm text-white/60">Position</span>
@@ -546,9 +553,12 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
   const body = useRef<HTMLDivElement>(null)
   const idx = steps.indexOf(step)
   const allLinked = c.providers.every((p) => isLinked(p, linked, c.verification))
-  const fee = c.stakeMode === 'none' ? 0 : joinFee(amount)
+  // Credit stakes come from welcome credits, with no joining fee and no wallet to sign.
+  const credits = c.currency === 'credits'
+  const fee = c.stakeMode === 'none' || credits ? 0 : joinFee(amount)
   const total = amount + fee
-  const enough = ledger.available >= total
+  const balance = credits ? ledger.credits : ledger.available
+  const enough = balance >= total
 
   useGSAP(
     () => {
@@ -589,12 +599,21 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
       }
       ledger.refresh()
       onJoined?.()
-      toast({ title: `You’re in ${c.title}`, body: c.stakeMode === 'none' ? 'No stake needed. Good luck.' : `${usd(amount)} is in escrow, plus a ${usd(fee, { cents: true })} joining fee.` })
+      toast({
+        title: `You’re in ${c.title}`,
+        body:
+          c.stakeMode === 'none'
+            ? 'No stake needed. Good luck.'
+            : credits
+              ? `${usd(amount)} in credits is staked. Good luck.`
+              : `${usd(amount)} is in escrow, plus a ${usd(fee, { cents: true })} joining fee.`,
+      })
       setStep('done')
     } catch (err) {
       const code = err instanceof ApiError ? err.code : ''
       const declined = /reject|declin|cancel/i.test(String(err))
       if (code === 'insufficient_balance') setTopUp(true)
+      if (credits) ledger.refresh() // undo the optimistic spend
       toast({
         tone: 'error',
         title: declined ? 'Join cancelled' : 'Couldn’t join',
@@ -604,8 +623,10 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
     }
   }
 
-  async function joinFree() {
+  /** No stake, or a credit stake: nothing for a wallet to sign. */
+  async function joinUnsigned() {
     setPaying(true)
+    if (credits) ledger.spendCredits(amount)
     await joinLive()
     setPaying(false)
   }
@@ -618,8 +639,12 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
         Continue
       </Button>
     ) : step === 'accounts' ? (
-      <Button className="w-full" disabled={!allLinked} busy={paying} onClick={() => (c.stakeMode === 'none' ? void joinFree() : setStep('stake'))}>
+      <Button className="w-full" disabled={!allLinked} busy={paying} onClick={() => (c.stakeMode === 'none' ? void joinUnsigned() : setStep('stake'))}>
         {c.stakeMode === 'none' ? 'Join challenge' : 'Continue'}
+      </Button>
+    ) : step === 'stake' && credits ? (
+      <Button className="w-full" disabled={!enough} busy={paying} onClick={() => void joinUnsigned()}>
+        {enough ? `Stake ${usd(total, { cents: true })} in credits and join` : 'Not enough credits'}
       </Button>
     ) : step === 'stake' ? (
       enough ? (
@@ -676,7 +701,7 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
               <AtStake o={outcomes({ ...matrixFor(c), freeStrikes: c.freeStrikes, penalties: c.penalties, staked: c.stakeMode !== 'none' })} stacked />
             </div>
             <ul className="mt-4 divide-y divide-line rounded-2xl bg-ground px-4 text-[15px]">
-              {[c.distribution, `Fees: ${feesText(c.stakeMode !== 'none')}`].map((r) => (
+              {[c.distribution, `Fees: ${credits ? 'None on credit challenges.' : feesText(c.stakeMode !== 'none')}`].map((r) => (
                 <li key={r} className="flex items-start gap-2.5 py-3">
                   <Check size={17} strokeWidth={3} className="mt-0.5 shrink-0 text-cobalt" />
                   {r}
@@ -745,29 +770,35 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
             )}
             <dl className="mt-5 space-y-2.5 rounded-2xl bg-ground p-4 text-[15px]">
               <div className="flex justify-between">
-                <dt className="text-slate">Available balance</dt>
-                <dd className="tabular">{usd(ledger.available, { cents: true })}</dd>
+                <dt className="text-slate">{credits ? 'Your credits' : 'Available balance'}</dt>
+                <dd className="tabular">{usd(balance, { cents: true })}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-slate">Stake, held in escrow</dt>
+                <dt className="text-slate">{credits ? 'Stake, in credits' : 'Stake, held in escrow'}</dt>
                 <dd className="tabular">−{usd(amount, { cents: true })}</dd>
               </div>
-              <div className="flex justify-between">
-                <dt className="text-slate">Joining fee ({FEES.joinPct}%, refunded if cancelled)</dt>
-                <dd className="tabular">−{usd(fee, { cents: true })}</dd>
-              </div>
+              {!credits && (
+                <div className="flex justify-between">
+                  <dt className="text-slate">Joining fee ({FEES.joinPct}%, refunded if cancelled)</dt>
+                  <dd className="tabular">−{usd(fee, { cents: true })}</dd>
+                </div>
+              )}
               <div className="flex justify-between border-t border-line pt-2.5 font-semibold">
-                <dt>Balance after</dt>
-                <dd className={cx('tabular', !enough && 'text-miss')}>{usd(ledger.available - total, { cents: true })}</dd>
+                <dt>{credits ? 'Credits after' : 'Balance after'}</dt>
+                <dd className={cx('tabular', !enough && 'text-miss')}>{usd(balance - total, { cents: true })}</dd>
               </div>
             </dl>
             {!enough && (
               <p className="mt-3 text-sm text-miss">
-                You need {usd(total - ledger.available, { cents: true })} more USDC to join.{network.cluster === 'mainnet-beta' ? ' If your wallet has SOL, we can convert it for you.' : ''}
+                {credits
+                  ? `You have ${usd(balance, { cents: true })} in credits.${c.stakeMode === 'range' ? ' Choose a smaller stake.' : ''}`
+                  : `You need ${usd(total - ledger.available, { cents: true })} more USDC to join.${network.cluster === 'mainnet-beta' ? ' If your wallet has SOL, we can convert it for you.' : ''}`}
               </p>
             )}
             <p className="mt-4 text-sm text-slate">
-              Your stake comes back when you finish (less any penalties), plus your share of the rewards. You can see it under “In challenges” in your wallet the whole time.
+              {credits
+                ? 'Your credits come back when you finish (less any penalties), plus your share of the credits others forfeit. Credits can’t be withdrawn.'
+                : 'Your stake comes back when you finish (less any penalties), plus your share of the rewards. You can see it under “In challenges” in your wallet the whole time.'}
             </p>
           </div>
         )}
@@ -780,10 +811,10 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
             <div data-done-copy>
               <h3 className="mt-5 text-2xl font-bold">Welcome to {c.title}</h3>
               <p className="mt-2 text-slate">
-                {c.stakeMode === 'none' ? 'No stake needed.' : `${usd(amount)} is going into escrow.`}{' '}
+                {c.stakeMode === 'none' ? 'No stake needed.' : credits ? `${usd(amount)} in credits is staked.` : `${usd(amount)} is going into escrow.`}{' '}
                 {c.status === 'open' ? `Day 1 starts ${shortDate(c.startsAt)}.` : 'Your first check runs tonight.'}
               </p>
-              {c.stakeMode !== 'none' && (
+              {c.stakeMode !== 'none' && !credits && (
                 <p role="status" className={cx('mx-auto mt-3 w-fit rounded-full px-3 py-1 text-sm font-semibold', paying ? 'is-busy bg-tile text-slate' : 'bg-calm-soft text-calm')}>
                   {paying ? 'Confirming on Solana' : 'Stake confirmed on Solana'}
                 </p>

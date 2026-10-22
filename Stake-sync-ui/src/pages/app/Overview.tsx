@@ -1,4 +1,4 @@
-import { ArrowUpRight, Check, Clock, Hourglass, KeyRound, Plus, Scale, TrendingUp } from 'lucide-react'
+import { ArrowUpRight, Check, Clock, Coins, Hourglass, KeyRound, Plus, Scale, TrendingUp } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../../auth/context'
@@ -236,6 +236,11 @@ function Balance() {
           {usdShort(ledger.available)}
         </div>
         <div className="text-sm text-white/50">USDC</div>
+        {ledger.credits > 0 && (
+          <Link to="/wallet" className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-sm font-semibold text-gold hover:bg-white/15">
+            <Coins size={14} /> {usd(ledger.credits, { cents: true })} in credits
+          </Link>
+        )}
 
         <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-white/10 pt-5">
           <div>

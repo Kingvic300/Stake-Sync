@@ -19,8 +19,14 @@ export interface Ledger {
   claimable: number
   forfeited: number
   lifetimeRewards: number
+  /** Welcome credits: only credit challenges take them, and they can't be withdrawn */
+  credits: number
+  /** Credits staked in challenges that haven't ended */
+  creditsLocked: number
   add: (usdc: number) => void
   fund: (usdc: number) => void
+  /** Optimistically takes credits for a stake */
+  spendCredits: (amount: number) => void
 }
 
 export const LedgerContext = createContext<Ledger | null>(null)

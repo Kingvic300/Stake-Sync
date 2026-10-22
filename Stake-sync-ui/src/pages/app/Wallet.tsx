@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, Landmark, Lock, Plus, Trophy, Wallet as WalletIcon } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, Coins, Landmark, Lock, Plus, Trophy, Wallet as WalletIcon } from 'lucide-react'
 import { LinkedWallets } from '../../wallet/LinkedWallets'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -129,6 +129,8 @@ export function Wallet() {
         </dl>
       </section>
 
+      <Credits />
+
       <LinkedWallets onAdd={() => setSheet('switch')} />
 
       <section className="mt-10">
@@ -154,10 +156,18 @@ export function Wallet() {
                         {c.title}
                       </Link>
                     </td>
-                    <td className="py-4 text-right font-display font-semibold tabular">{p.stake > 0 ? usd(p.stake) : 'No stake'}</td>
+                    <td className="py-4 text-right font-display font-semibold tabular">
+                      {p.stake > 0 ? `${usd(p.stake)}${c.currency === 'credits' ? ' credits' : ''}` : 'No stake'}
+                    </td>
                     <td className="py-4 pl-4 sm:pl-8">
                       <span className="inline-flex items-center gap-1.5 text-sm">
-                        {p.stake > 0 ? <><Lock size={14} className="text-slate" /> In escrow</> : <span className="text-slate">Free to join, nothing held</span>}
+                        {p.stake === 0 ? (
+                          <span className="text-slate">Free to join, nothing held</span>
+                        ) : c.currency === 'credits' ? (
+                          <><Coins size={14} className="text-slate" /> Credits on the line</>
+                        ) : (
+                          <><Lock size={14} className="text-slate" /> In escrow</>
+                        )}
                         {p.days.some((d) => d.state === 'disputed') && <span className="text-gold-ink">, dispute open</span>}
                       </span>
                     </td>
@@ -269,6 +279,35 @@ export function Wallet() {
   )
 }
 
+/** Welcome credits: play money for credit challenges, kept apart from USDC. */
+function Credits() {
+  const ledger = useLedger()
+  return (
+    <section className="mt-5 flex flex-col gap-4 rounded-3xl bg-gold-soft p-6 sm:flex-row sm:items-center sm:p-8">
+      <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-surface text-gold-ink">
+        <Coins size={22} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-semibold text-gold-ink">Credits</div>
+        {ledger.ready ? (
+          <div className="font-display text-3xl font-bold tabular" data-credits>
+            {usd(ledger.credits, { cents: true })}
+          </div>
+        ) : (
+          <Bone className="mt-1 h-9 w-32" />
+        )}
+        <p className="mt-1 text-sm text-gold-ink">
+          {ledger.creditsLocked > 0 && `${usd(ledger.creditsLocked, { cents: true })} more is staked in challenges. `}
+          Stake them on credit challenges; anything you win comes back as credits. Credits can’t be withdrawn or sent.
+        </p>
+      </div>
+      <Button to="/explore" variant="secondary" className="shrink-0">
+        Find a challenge
+      </Button>
+    </section>
+  )
+}
+
 function Tile({ icon, label, value, sub }: { icon: ReactNode; label: string; value: number; sub: string }) {
   return (
     <div className="bg-surface p-5">
@@ -310,6 +349,7 @@ interface HistoryRow {
   fiatAmount?: number | null
   fiatCurrency?: string | null
   detail?: string | null
+  currency?: 'usd' | 'credits'
 }
 
 interface Claim {
@@ -386,6 +426,7 @@ function TxnRow({ t }: { t: HistoryRow }) {
         <div className={cx('font-display font-semibold tabular', incoming && 'text-calm')}>
           {incoming ? '+' : '−'}
           {usd(Math.abs(t.amount), { cents: true })}
+          {t.currency === 'credits' && <span className="ml-1 text-sm font-normal text-slate">credits</span>}
         </div>
         {t.signature && (
           <div className="text-xs text-slate tabular" title="Solana transaction">

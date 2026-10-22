@@ -88,6 +88,8 @@ export interface Challenge {
   /** 0 means no stake required */
   stake: number
   stakeMode: 'none' | 'fixed' | 'range'
+  /** 'credits': stakes paid in welcome credits, which can't be withdrawn */
+  currency?: 'usd' | 'credits'
   stakeRange?: [number, number]
   sponsorPool: number
   durationDays: number

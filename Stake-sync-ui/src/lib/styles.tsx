@@ -55,8 +55,9 @@ export const tileClass: Record<ProofState, string> = {
 
 export function stakeLabel(c: Challenge) {
   if (c.stakeMode === 'none') return 'No stake'
-  if (c.stakeMode === 'range' && c.stakeRange) return `${usd(c.stakeRange[0])}–${usd(c.stakeRange[1])}`
-  return usd(c.stake)
+  const unit = c.currency === 'credits' ? ' credits' : ''
+  if (c.stakeMode === 'range' && c.stakeRange) return `${usd(c.stakeRange[0])}–${usd(c.stakeRange[1])}${unit}`
+  return `${usd(c.stake)}${unit}`
 }
 
 /** Input chrome without a font size, for inputs that set their own. */

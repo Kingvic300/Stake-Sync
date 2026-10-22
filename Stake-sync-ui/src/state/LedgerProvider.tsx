@@ -13,11 +13,12 @@ interface WalletSummary {
   forfeited: number
   lifetimeRewards: number
   wallets: { address: string; usdc: number | null }[]
+  credits: { balance: number; locked: number }
 }
 
 export function LedgerProvider({ children }: { children: ReactNode }) {
   const { live } = useAuth()
-  const [s, set] = useState({ available: 0, locked: 0, claimable: 0, forfeited: 0, lifetimeRewards: 0 })
+  const [s, set] = useState({ available: 0, locked: 0, claimable: 0, forfeited: 0, lifetimeRewards: 0, credits: 0, creditsLocked: 0 })
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
   const [walletBalances, setWalletBalances] = useState<Record<string, number | null>>({})
@@ -31,7 +32,15 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     api<WalletSummary>('/payments/wallet')
       .then((w) => {
         if (!alive) return
-        set((v) => ({ available: w.available ?? v.available, locked: w.locked, claimable: w.claimable, forfeited: w.forfeited, lifetimeRewards: w.lifetimeRewards }))
+        set((v) => ({
+          available: w.available ?? v.available,
+          locked: w.locked,
+          claimable: w.claimable,
+          forfeited: w.forfeited,
+          lifetimeRewards: w.lifetimeRewards,
+          credits: w.credits.balance,
+          creditsLocked: w.credits.locked,
+        }))
         setWalletBalances(Object.fromEntries(w.wallets.map((x) => [x.address, x.usdc])))
         setFailed(w.available === null)
         setLoaded(true)
@@ -54,6 +63,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       refresh,
       add: (usdc: number) => set((v) => ({ ...v, available: round(v.available + usdc) })),
       fund: (usdc: number) => set((v) => ({ ...v, available: round(v.available - usdc) })),
+      spendCredits: (amount: number) => set((v) => ({ ...v, credits: round(v.credits - amount), creditsLocked: round(v.creditsLocked + amount) })),
     }),
     [s, loaded, failed, walletBalances, refresh],
   )
