@@ -5,7 +5,9 @@ export const FEES = {
   /** On top of each stake when joining. Refunded if the challenge is cancelled. */
   joinPct: 2,
   /** Stake-Sync's share of forfeited stakes and penalties. Finishers split the rest. */
-  platformSharePct: 60,
+  platformSharePct: 10,
+  /** On top of what an organization puts in a sponsor pool. Refunded if the challenge is cancelled. */
+  orgSponsorPct: 5,
 }
 
 const round = (n: number) => Math.round(n * 100) / 100

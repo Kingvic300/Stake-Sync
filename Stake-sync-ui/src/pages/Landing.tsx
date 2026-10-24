@@ -195,8 +195,8 @@ function Hero() {
             <span data-hero-line className="block">Get paid for it.</span>
           </h1>
           <p className="mt-6 max-w-[34rem] text-lg text-slate sm:text-xl">
-            Bet on yourself. Duolingo streaks, chess grinds, 10k steps, daily posts, shipping code: pick a challenge, put a USDC
-            stake on it, and the apps you already use prove you showed up. Finish, and your stake comes back with your share of
+            Bet on yourself. Duolingo streaks, chess grinds, 10k steps, daily posts, shipping code: pick a challenge, put money
+            on it, and the apps you already use prove you showed up. Finish, and your stake comes back with your share of
             the rewards.
           </p>
           <div className="mt-8 grid gap-3 sm:flex">
@@ -209,7 +209,7 @@ function Hero() {
           </div>
           <p className="mt-6 flex items-center gap-2 text-sm text-slate">
             <ShieldCheck size={16} className="text-calm" />
-            Stakes sit in a Solana escrow program. Nobody at Stake-Sync can move them.
+            Stakes are locked in escrow. Nobody at Stake-Sync can move them.
           </p>
         </div>
 
@@ -373,7 +373,7 @@ function OpenNow() {
 /* ----------------------------------------------------------- Money path */
 
 const moneySteps = [
-  { title: 'You stake $20', body: 'USDC moves from your wallet into this challenge’s escrow when you join.', amount: '$20', tone: 'ink' },
+  { title: 'You stake $20', body: 'Your stake moves from your balance into this challenge’s escrow when you join.', amount: '$20', tone: 'ink' },
   { title: 'It’s locked, not ours', body: 'The escrow program holds it. Admins can’t withdraw it and the rules can’t change.', amount: '$20', tone: 'line' },
   { title: 'Your days get verified', body: 'GitHub confirms each day. Misses use your free strikes before any penalty.', amount: '$20', tone: 'cobalt' },
   { title: 'Settle and claim', body: 'Your stake comes back with your share of the $5,000 sponsor pool.', amount: '$25.94', tone: 'gold' },

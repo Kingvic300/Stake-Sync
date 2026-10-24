@@ -8,7 +8,7 @@ import { POST_PLATFORMS, PROVIDERS, providerKey, type Place, type PostPlatform, 
 import { AtStake, RulesMatrix } from '../../components/RulesMatrix'
 import { LANGUAGES, matrixRows, outcomes, type MatrixInput } from '../../lib/matrix'
 import { cx, usd } from '../../lib/format'
-import { feesText } from '../../lib/fees'
+import { FEES, feesText } from '../../lib/fees'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
 import { inputClass } from '../../lib/styles'
 import { canManage, useMyOrgs, type MyOrg } from '../../lib/useMyOrgs'
@@ -1291,16 +1291,18 @@ function NameSuggestion({ d, set }: { d: Draft; set: SetFn }) {
     s.duration && `${s.duration} days`,
   ].filter(Boolean)
   return (
-    <div className="-mt-3 flex flex-wrap items-center gap-3 rounded-2xl bg-cobalt-soft p-3 pl-4 ring-1 ring-cobalt/30">
-      {s.provider && (
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface">
-          <ProviderMark provider={s.provider} size={18} />
-        </span>
-      )}
-      <p className="min-w-0 flex-1 text-[15px]">
-        <span className="font-semibold">Suggested:</span> {parts.join(' · ')}
-      </p>
-      <span className="flex gap-2">
+    <div className="-mt-3 flex flex-col gap-3 rounded-2xl bg-cobalt-soft p-3 pl-4 ring-1 ring-cobalt/30 sm:flex-row sm:items-center">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        {s.provider && (
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface">
+            <ProviderMark provider={s.provider} size={18} />
+          </span>
+        )}
+        <p className="min-w-0 flex-1 text-[15px]">
+          <span className="font-semibold">Suggested:</span> {parts.join(' · ')}
+        </p>
+      </div>
+      <span className="flex shrink-0 gap-2 sm:justify-end">
         <Button
           size="sm"
           onClick={() => {
@@ -1407,7 +1409,7 @@ function StakeStep({ d, set }: { d: Draft; set: SetFn }) {
           <legend className="text-sm font-semibold">Paid in</legend>
           <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
             <Choice on={!d.credits} onClick={() => set('credits', false)}>
-              <span className="block font-semibold">USDC</span>
+              <span className="block font-semibold">Real money</span>
               <span className="text-sm text-slate">Real money, held in escrow</span>
             </Choice>
             <Choice on={Boolean(d.credits)} onClick={() => set('credits', true)}>
@@ -1514,7 +1516,7 @@ function Rewards({ d, set, available, onAddMoney }: { d: Draft; set: SetFn; avai
     <div className="space-y-6">
       <StepHead title="Rewards" intro="Finishers always get their stake back. Add a sponsor pool to give them something extra." />
       {inCredits(d) ? (
-        <p className="rounded-2xl bg-ground p-4 text-[15px]">Sponsor pools are paid in USDC, so credit challenges don’t have one.</p>
+        <p className="rounded-2xl bg-ground p-4 text-[15px]">Sponsor pools are real money, so credit challenges don’t have one.</p>
       ) : (
         <>
           <Field label="Sponsor pool" hint={`Funded from your balance when you publish. You have ${usd(available, { cents: true })}.`}>
@@ -2246,6 +2248,8 @@ function Published({ d, root, created }: { d: Draft; root: RefObject<HTMLDivElem
 function FundPool({ id, amount, org }: { id: string; amount: number; org?: string }) {
   const toast = useToast()
   const [done, setDone] = useState(false)
+  // Organizations pay a fee on top (refunded if the challenge is cancelled); the API charges the same.
+  const fee = org ? Math.round(amount * FEES.orgSponsorPct) / 100 : 0
   async function fund(sign: SignBytes) {
     try {
       const r = await api<{ status: 'needs_signature'; contributionId: string; transaction: string }>(`/payments/sponsor/${encodeURIComponent(id)}`, { method: 'POST', body: { amount, org } })
@@ -2267,10 +2271,15 @@ function FundPool({ id, amount, org }: { id: string; amount: number; org?: strin
   return (
     <div className="mt-6 rounded-2xl bg-gold-soft p-4 text-left">
       <p className="font-semibold text-gold-ink">One more step: fund the {usd(amount)} sponsor pool</p>
-      <p className="mt-1 text-sm text-gold-ink">It goes from your wallet into the challenge’s escrow, for everyone who finishes. Setting up the escrow takes about a minute after publishing.</p>
+      <p className="mt-1 text-sm text-gold-ink">It goes from your balance into the challenge’s escrow, for everyone who finishes. Setting up the escrow takes about a minute after publishing.</p>
+      {fee > 0 && (
+        <p className="mt-2 text-sm text-gold-ink">
+          Plus a {usd(fee)} Stake-Sync fee ({FEES.orgSponsorPct}%), refunded if the challenge is cancelled. Total {usd(amount + fee)}.
+        </p>
+      )}
       <div className="mt-3">
-        <Suspense fallback={<Button className="w-full" busy>Fund {usd(amount)}</Button>}>
-          <SignButton label={`Fund ${usd(amount)}`} onSign={fund} />
+        <Suspense fallback={<Button className="w-full" busy>Fund {usd(amount + fee)}</Button>}>
+          <SignButton label={`Fund ${usd(amount + fee)}`} onSign={fund} />
         </Suspense>
       </div>
     </div>

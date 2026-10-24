@@ -235,7 +235,7 @@ function Balance() {
         <div className="mt-1 font-display text-4xl font-bold tabular sm:text-5xl" data-available>
           {usdShort(ledger.available)}
         </div>
-        <div className="text-sm text-white/50">USDC</div>
+        <div className="text-sm text-white/50">US dollars</div>
         {ledger.credits > 0 && (
           <Link to="/wallet" className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-sm font-semibold text-gold hover:bg-white/15">
             <Coins size={14} /> {usd(ledger.credits, { cents: true })} in credits

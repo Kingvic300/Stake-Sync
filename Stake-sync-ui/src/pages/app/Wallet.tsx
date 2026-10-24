@@ -55,8 +55,8 @@ export function Wallet() {
     announced.current = true
     toast(
       returned === 'buy'
-        ? { title: 'Payment submitted', body: 'Once the payment partner confirms it, your USDC usually arrives within a few minutes. Your balance updates when it does.' }
-        : { title: 'Cash-out started', body: 'Our payment partner pays your bank once your USDC reaches it, usually within a few hours.' },
+        ? { title: 'Payment submitted', body: 'Once the payment partner confirms it, the money usually reaches your balance within a few minutes.' }
+        : { title: 'Cash-out started', body: 'Our payment partner pays your bank once your money reaches it, usually within a few hours.' },
     )
     setParams({}, { replace: true })
     refresh()
@@ -93,7 +93,7 @@ export function Wallet() {
           ) : (
             <Bone dark className="mt-2 h-14 w-56" />
           )}
-          <div className="text-sm text-white/50">USDC in your main wallet, ready to stake or withdraw. SOL isn’t counted.</div>
+          <div className="text-sm text-white/50">Ready to stake or withdraw.</div>
           {elsewhere > 0 && (
             <p className="mt-2 text-sm text-gold">
               {usd(elsewhere, { cents: true })} is in your other {otherCount === 1 ? 'wallet' : 'wallets'}. Make {otherCount === 1 ? 'it' : 'one'} your main wallet below to use it.
@@ -210,7 +210,7 @@ export function Wallet() {
       <section className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <div>
           <h2 className="text-2xl font-bold">How you add money</h2>
-          <p className="mt-1 text-slate">Switch any time. Both end up as USDC in your balance.</p>
+          <p className="mt-1 text-slate">Switch any time. Both end up in your balance, in US dollars.</p>
           <ul className="mt-4 space-y-2">
             <PayMethod
               icon={<Landmark size={18} />}
@@ -221,7 +221,7 @@ export function Wallet() {
             />
             <PayMethod
               icon={<WalletIcon size={18} />}
-              title="Solana wallet"
+              title="Crypto wallet (advanced)"
               body="Phantom, Solflare, Backpack and others"
               active={!onrampEnabled || session?.walletPath === 'connect'}
             />
@@ -429,7 +429,7 @@ function TxnRow({ t }: { t: HistoryRow }) {
           {t.currency === 'credits' && <span className="ml-1 text-sm font-normal text-slate">credits</span>}
         </div>
         {t.signature && (
-          <div className="text-xs text-slate tabular" title="Solana transaction">
+          <div className="text-xs text-slate tabular" title="Transaction record">
             {t.signature.length > 16 ? `${t.signature.slice(0, 4)}…${t.signature.slice(-4)}` : t.signature}
           </div>
         )}
@@ -461,7 +461,7 @@ function WithdrawSheet({ onClose }: { onClose: () => void }) {
     onSent: (address: string) => {
       setSentTo(address)
       ledger.refresh()
-      toast({ title: 'Money sent', body: `${usd(value, { cents: true })} USDC to ${shortAddress(address)}.` })
+      toast({ title: 'Money sent', body: `${usd(value, { cents: true })} to ${shortAddress(address)}.` })
     },
   }
 
@@ -473,7 +473,7 @@ function WithdrawSheet({ onClose }: { onClose: () => void }) {
       if (!r) return // left for the partner's page
       setOpening(false)
       onClose()
-      toast({ title: 'Cash-out with LocalRamp', body: 'If you sent your USDC, LocalRamp pays your bank once it arrives. It shows in your history when it’s done.' })
+      toast({ title: 'Cash-out with LocalRamp', body: 'If you sent the money, LocalRamp pays your bank once it arrives. It shows in your history when it’s done.' })
     } catch (err) {
       setOpening(false)
       toast({ tone: 'error', title: 'Couldn’t open the payment page', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
@@ -498,7 +498,7 @@ function WithdrawSheet({ onClose }: { onClose: () => void }) {
     >
       {sentTo ? (
         <p className="text-[15px] text-slate">
-          {usd(value, { cents: true })} USDC went to {shortAddress(sentTo)}. It usually arrives in under a minute.
+          {usd(value, { cents: true })} went to {shortAddress(sentTo)}. It usually arrives in under a minute.
         </p>
       ) : (
         <div className="space-y-5">
@@ -520,7 +520,7 @@ function WithdrawSheet({ onClose }: { onClose: () => void }) {
               {(
                 [
                   ['bank', 'Bank account', onrampEnabled ? 'Paid in naira through LocalRamp' : 'Coming soon'],
-                  ['wallet', 'Another wallet', 'Any Solana address you choose'],
+                  ['wallet', 'Another wallet', 'A crypto wallet address (Solana)'],
                 ] as const
               ).map(([k, t, sub]) => (
                 <button

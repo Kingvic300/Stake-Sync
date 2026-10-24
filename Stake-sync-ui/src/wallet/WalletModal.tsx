@@ -2,7 +2,9 @@ import { WalletReadyState, type WalletName } from '@solana/wallet-adapter-base'
 import { useWallet } from '@solana/wallet-adapter-react'
 import { ExternalLink } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useAuth } from '../auth/context'
 import { Sheet } from '../components/Sheet'
+import { api } from '../lib/api'
 import { cx } from '../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../lib/gsap'
 import { useToast } from '../toast/context'
@@ -31,6 +33,10 @@ export function WalletModal({ onClose }: { onClose: () => void }) {
   const { error, clearError } = useWalletUi()
   const toast = useToast()
   const [pending, setPending] = useState<string | null>(null)
+  const { live } = useAuth()
+  // The wallet app opens this page in its own browser, which doesn't share our sign-in. A one-time
+  // code in the link signs them in there, so they carry on where they were.
+  const [handoff, setHandoff] = useState<string | null>(null)
   const list = useRef<HTMLDivElement>(null)
 
   const detected = useMemo(
@@ -49,6 +55,21 @@ export function WalletModal({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (error) toast({ tone: 'error', title: 'Wallet not connected', body: error, inbox: false })
   }, [error, toast])
+
+  useEffect(() => {
+    if (!live || !isMobile()) return
+    api<{ code: string }>('/auth/handoff', { method: 'POST' })
+      .then((r) => setHandoff(r.code))
+      .catch(() => {
+        // Without it the wallet's browser asks them to sign in again.
+      })
+  }, [live])
+
+  function here() {
+    const url = new URL(location.href)
+    if (handoff) url.searchParams.set('handoff', handoff)
+    return url.toString()
+  }
 
   const waiting = pending !== null && !error && (connecting || !connected)
 
@@ -113,7 +134,7 @@ export function WalletModal({ onClose }: { onClose: () => void }) {
             </h3>
             <ul className="mt-2 space-y-2">
               {missing.map((p) => {
-                const href = isMobile() && p.open ? p.open(location.href) : p.install
+                const href = isMobile() && p.open ? p.open(here()) : p.install
                 return (
                   <li key={p.name} data-wallet-row>
                     <a

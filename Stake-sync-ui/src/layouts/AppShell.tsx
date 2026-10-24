@@ -50,13 +50,12 @@ export function AppShell() {
             <NetworkSwitcher />
             <Link
               to="/wallet"
-              aria-label={`Balance ${usd(available, { cents: true })} USDC. Open wallet`}
-              title={`${usd(available, { cents: true })} USDC`}
+              aria-label={`Balance ${usd(available, { cents: true })}. Open wallet`}
+              title={`${usd(available, { cents: true })}`}
               className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-surface px-3 text-sm sm:pr-4 font-semibold whitespace-nowrap ring-1 ring-line transition-shadow hover:ring-slate/40"
             >
               <span className="size-2 rounded-full bg-calm" aria-hidden />
               <span className="tabular">{usdShort(available)}</span>
-              <span className="hidden font-normal text-slate xl:inline">USDC</span>
             </Link>
             <NotificationsMenu />
             <AccountMenu />

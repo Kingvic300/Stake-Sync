@@ -55,7 +55,7 @@ export function NetworkSwitcher() {
               <p className="mt-1 text-sm text-slate">
                 {NETWORKS[confirm].test
                   ? 'Devnet uses free test money. Nothing there is worth real dollars.'
-                  : 'Mainnet uses real USDC. Stakes and payouts are real money.'}{' '}
+                  : 'Stakes and payouts are real money.'}{' '}
                 Each network has its own sign-in, balance and challenges.
               </p>
               <div className="mt-3 flex gap-2">
@@ -85,7 +85,7 @@ export function NetworkSwitcher() {
                   <span className={cx('mt-1.5 size-2 shrink-0 rounded-full', n.test ? 'bg-gold' : 'bg-calm')} aria-hidden />
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{n.label}</span>
-                    <span className="block text-sm text-slate">{!available ? 'Coming soon' : n.test ? 'Test money, for trying things out' : 'Real USDC'}</span>
+                    <span className="block text-sm text-slate">{!available ? 'Coming soon' : n.test ? 'Test money, for trying things out' : 'Real money'}</span>
                   </span>
                   {current && <Check size={16} className="mt-1 text-cobalt" />}
                 </button>

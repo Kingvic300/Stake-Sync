@@ -8,10 +8,10 @@ export function OnrampSoon({ what = 'Paying in naira or your local currency', on
       <p className="flex items-center gap-2 font-semibold">
         <Clock size={18} /> Coming soon
       </p>
-      <p className="mt-1.5 text-[15px]">{what} is on the way. For now, add USDC from a Solana wallet or an exchange.</p>
+      <p className="mt-1.5 text-[15px]">{what} is on the way. For now, you can add money from a crypto wallet.</p>
       {onUseWallet && (
         <Button size="sm" variant="secondary" className="mt-4" onClick={onUseWallet}>
-          Use a Solana wallet instead
+          Use a crypto wallet instead
         </Button>
       )}
     </div>

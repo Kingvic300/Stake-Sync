@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth, type WalletPath } from '../auth/context'
 import { ApiError } from '../lib/api'
+import { useApiData } from '../lib/useApiData'
 import { embeddedWalletsEnabled, ONRAMP_SOON, onrampEnabled, openOnramp } from '../lib/payments'
 import { useToast } from '../toast/context'
 import { cx } from '../lib/format'
@@ -23,7 +24,7 @@ const currencies = [
 const WalletPanel = lazy(() => import('../wallet/WalletPanel'))
 const EmbeddedSetup = lazy(() => import('../wallet/embedded/EmbeddedSetup'))
 
-/** Top up from a connected Solana wallet, or pay in local currency that arrives as USDC. */
+/** Pay in local currency (the default), or top up from a crypto wallet someone already has. */
 export function AddMoney({
   path,
   onDone,
@@ -56,8 +57,10 @@ function FromLocal({ compact }: { onDone?: (usdc: number) => void; onSuccess?: (
 
   const cur = currencies.find((c) => c.code === code)!
   const value = Number(amount) || 0
-  // The partner quotes the real rate, so only the amount is checked here.
-  const valid = value > 0
+  // The smallest top-up is about $3 in their currency. The partner quotes the real rate at checkout.
+  const min = useApiData<{ amount: number | null }>(onrampEnabled ? `/payments/onramp/minimum?fiat=${code}` : null).data?.amount ?? null
+  const belowMin = min !== null && value > 0 && value < min
+  const valid = value > 0 && !belowMin
 
   async function toPartner() {
     if (!onrampEnabled) return toast(ONRAMP_SOON)
@@ -81,15 +84,15 @@ function FromLocal({ compact }: { onDone?: (usdc: number) => void; onSuccess?: (
       <div>
         <p className="text-slate">
           {ownWallet
-            ? 'Your USDC goes straight to a wallet only you control. Connect one first (Phantom, Solflare or Backpack are free), then pay in your own currency.'
-            : 'Your USDC goes into a wallet that belongs to you. We’ll create one in a few seconds; no app or seed phrase needed.'}
+            ? 'Connect your crypto wallet (Phantom, Solflare or Backpack). Money you add goes straight into it.'
+            : 'We’ll set up your Stake-Sync balance in a few seconds. Only you can move what’s in it; no app or passwords to write down.'}
         </p>
         <div className="mt-4">
           <Suspense fallback={<WalletSkeleton />}>{ownWallet ? <WalletPanel compact /> : <EmbeddedSetup onUnavailable={switchToOwnWallet} />}</Suspense>
         </div>
         {embeddedWalletsEnabled && (
           <button type="button" onClick={() => setOwnWallet((v) => !v)} className="mt-3 w-full text-center text-sm font-semibold text-cobalt hover:underline">
-            {ownWallet ? 'Create a wallet for me instead' : 'I already have a Solana wallet'}
+            {ownWallet ? 'Set it up for me instead' : 'Advanced: use my own crypto wallet'}
           </button>
         )}
       </div>
@@ -102,8 +105,7 @@ function FromLocal({ compact }: { onDone?: (usdc: number) => void; onSuccess?: (
     <div>
       {!compact && (
         <p className="text-slate">
-          Pay in your own currency. LocalRamp, our payment partner, converts it to USDC, a digital dollar that follows the US
-          dollar rather than the naira.
+          Pay in your own currency. Your balance is kept in US dollars, so it holds its value during a challenge.
         </p>
       )}
       <div className="mt-5 grid grid-cols-[7.5rem_minmax(0,1fr)] gap-2">
@@ -128,15 +130,21 @@ function FromLocal({ compact }: { onDone?: (usdc: number) => void; onSuccess?: (
           />
         </label>
       </div>
+      {min !== null && (
+        <p className={cx('mt-2 text-sm', belowMin ? 'font-semibold text-miss' : 'text-slate')}>
+          The smallest amount you can add is {cur.symbol}
+          {min.toLocaleString('en')} (about $3).
+        </p>
+      )}
 
       <p className="mt-4 rounded-2xl bg-ground p-4 text-[15px] text-slate">
-        Next, LocalRamp shows the exact rate, its fee and how much USDC you’ll get. Nothing is charged until you
-        confirm there. The USDC goes straight to your own wallet.
+        Next, LocalRamp, our payment partner, shows the exact rate, its fee and how many dollars you’ll get. Nothing
+        is charged until you confirm there.
       </p>
       <ul className="mt-3 space-y-1 text-sm text-slate">
         <li>LocalRamp sets the rate and its fee, and shows the final amount before you pay. Cashing out to your bank later costs a similar fee.</li>
         <li>
-          USDC is issued by Circle and isn’t a bank deposit.{' '}
+          Your balance is held as USDC, a digital dollar issued by Circle. It isn’t a bank deposit.{' '}
           <Link to="/terms#risks" target="_blank" className="font-semibold text-cobalt hover:underline">
             What to know
           </Link>

@@ -59,6 +59,26 @@ async function dataUrlFile(url: string) {
   return new File([blob], 'avatar.jpg', { type: blob.type || 'image/jpeg' })
 }
 
+/**
+ * A wallet app's in-app browser doesn't share storage with the browser someone signed in from, so the
+ * link that opens it carries a one-time `handoff` code. Exchange it for a session before the app renders.
+ */
+export async function redeemHandoff() {
+  const url = new URL(location.href)
+  const code = url.searchParams.get('handoff')
+  if (!code) return
+  url.searchParams.delete('handoff')
+  history.replaceState(history.state, '', url)
+  // Redeem even with a saved session: the wallet's browser may still hold an older sign-in or another account.
+  if (!apiEnabled) return
+  try {
+    const r = await api<AuthResult>('/auth/handoff/redeem', { method: 'POST', body: { token: code }, token: '' })
+    save({ ...fromUser(r.user), accessToken: r.accessToken, refreshToken: r.refreshToken })
+  } catch {
+    // Expired or already used: they sign in as usual.
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(load)
 

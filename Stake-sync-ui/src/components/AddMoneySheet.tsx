@@ -22,7 +22,7 @@ export function AddMoneySheet({ onClose, onAdded, need }: { onClose: () => void;
         {(
           [
             ['local', onrampEnabled ? 'Local currency' : 'Local currency (soon)'],
-            ['connect', 'Solana wallet'],
+            ['connect', 'Crypto wallet'],
           ] as const
         ).map(([k, l]) => (
           <button
@@ -45,7 +45,7 @@ export function AddMoneySheet({ onClose, onAdded, need }: { onClose: () => void;
           onDone={(usdc) => {
             if (path === 'local') ledger.add(usdc)
             else ledger.refresh() // USDC sent to the wallet from elsewhere shows up here
-            toast(path === 'local' ? { title: 'Money added', body: `${usdc.toFixed(2)} USDC is in your balance.` } : { title: 'Wallet ready', body: `It holds ${usdc.toFixed(2)} USDC.` })
+            toast(path === 'local' ? { title: 'Money added', body: `$${usdc.toFixed(2)} is in your balance.` } : { title: 'Wallet ready', body: `It holds $${usdc.toFixed(2)}.` })
             onAdded?.(usdc)
             onClose()
           }}

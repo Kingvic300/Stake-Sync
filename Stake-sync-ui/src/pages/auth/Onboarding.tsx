@@ -1,6 +1,6 @@
 import { Check, ChevronLeft, Sparkles, Wallet } from 'lucide-react'
-import { useRef, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useNavigate, useSearchParams } from 'react-router'
 import { useAuth, type WalletPath } from '../../auth/context'
 import { AddMoney } from '../../components/AddMoney'
 import { ConnectProviderSheet } from '../../components/ConnectProvider'
@@ -57,12 +57,22 @@ export function Onboarding() {
   const { session, live, completeOnboarding, updateProfile } = useAuth()
   const navigate = useNavigate()
   const toast = useToast()
-  const [step, setStep] = useState<Step>('profile')
+  // Progress lives in the URL too, so opening this page in a wallet app's browser picks up the same step.
+  const [params, setParams] = useSearchParams()
+  const [step, setStep] = useState<Step>(() => {
+    const s = params.get('step') as Step
+    return order.includes(s) && (s !== 'money' || params.get('path')) ? s : 'profile'
+  })
   const [name, setName] = useState(session?.name ?? '')
   const [username, setUsername] = useState(session?.username ?? (session?.email.split('@')[0] ?? '').toLowerCase().replace(/[^a-z0-9_]/g, ''))
   const [bio, setBio] = useState(session?.bio ?? '')
-  const [path, setPath] = useState<WalletPath | null>(null)
-  const [interests, setInterests] = useState<Category[]>([])
+  const [path, setPath] = useState<WalletPath | null>(() => {
+    const p = params.get('path')
+    return p === 'connect' || p === 'local' ? p : null
+  })
+  const [interests, setInterests] = useState<Category[]>(() =>
+    (params.get('interests')?.split(',') ?? []).filter((c): c is Category => (categories as string[]).includes(c)),
+  )
   const [linked, setLinked] = useState<string[]>(session?.connected ?? [])
   const [funded, setFunded] = useState(false)
   const [connecting, setConnecting] = useState<Provider | null>(null)
@@ -87,6 +97,11 @@ export function Onboarding() {
     },
     { scope: root, dependencies: [step] },
   )
+
+  useEffect(() => {
+    const next = new URLSearchParams({ step, ...(path ? { path } : {}), ...(interests.length ? { interests: interests.join(',') } : {}) })
+    if (next.toString() !== params.toString()) setParams(next, { replace: true })
+  }, [step, path, interests, params, setParams])
 
   function go(next: Step) {
     dir.current = order.indexOf(next) > index ? 1 : -1
@@ -196,13 +211,13 @@ export function Onboarding() {
           <>
             <h1 className="text-4xl font-bold">Last thing, {first}. Have you used a crypto wallet before?</h1>
             <p className="mt-3 text-slate">
-              Stakes are paid in USDC, a digital dollar. You only need this to put money on a challenge; free ones work
+              Stakes are in US dollars, and you pay in your own currency. You only need this to put money on a challenge; free ones work
               without it. We’ll set you up either way.
             </p>
             <div className="mt-8 space-y-3">
               <Choice
                 icon={<Wallet size={22} />}
-                title="Yes, I have a Solana wallet"
+                title="Yes, I have a crypto wallet"
                 body="Connect Phantom, Solflare or Backpack and top up from it."
                 selected={path === 'connect'}
                 onClick={() => setPath('connect')}
@@ -212,8 +227,8 @@ export function Onboarding() {
                 title="No, I’m new to this"
                 body={
                   live && !embeddedWalletsEnabled
-                    ? `${onrampEnabled ? 'Add money in naira or your local currency.' : 'Paying in naira is coming soon.'} You’ll connect a free wallet app to hold your USDC.`
-                    : `We’ll create a wallet for you. ${onrampEnabled ? 'Add money in naira or your local currency and it’s converted to USDC.' : 'Paying in naira is coming soon; until then, receive USDC from a friend or exchange.'}`
+                    ? `${onrampEnabled ? 'Add money in naira or your local currency.' : 'Paying in naira is coming soon.'} You’ll connect a free wallet app to hold your balance.`
+                    : `We’ll set up your balance for you. ${onrampEnabled ? 'Add money in naira or your local currency; your balance is kept in dollars.' : 'Paying in naira is coming soon.'}`
                 }
                 selected={path === 'local'}
                 onClick={() => setPath('local')}

@@ -75,7 +75,7 @@ export function SendForm({
       </Field>
       {blocked ?? (
         <Button className="w-full" onClick={() => void send()} disabled={!amountOk || !to.trim() || !sign} busy={busy}>
-          {busy ? 'Waiting for your wallet' : `Send ${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDC`}
+          {busy ? 'Waiting for your wallet' : `Send $${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
         </Button>
       )}
     </div>

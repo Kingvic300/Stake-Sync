@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
-import { AuthProvider } from './auth/AuthProvider'
+import { AuthProvider, redeemHandoff } from './auth/AuthProvider'
 import { GuestOnly } from './auth/GuestOnly'
 import { MySettings, RequireAuth } from './auth/RequireAuth'
 import {
@@ -119,16 +119,18 @@ window.addEventListener('vite:preloadError', (e) => {
 // A page that loaded fine clears the flag, so the next deploy can reload again.
 window.addEventListener('load', () => window.setTimeout(() => sessionStorage.removeItem('stakesync.reloaded'), 10_000))
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <AuthProvider>
-      <LedgerProvider>
-        <InboxProvider>
-          <ToastProvider>
-            <RouterProvider router={router} />
-          </ToastProvider>
-        </InboxProvider>
-      </LedgerProvider>
-    </AuthProvider>
-  </StrictMode>,
+void redeemHandoff().finally(() =>
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <AuthProvider>
+        <LedgerProvider>
+          <InboxProvider>
+            <ToastProvider>
+              <RouterProvider router={router} />
+            </ToastProvider>
+          </InboxProvider>
+        </LedgerProvider>
+      </AuthProvider>
+    </StrictMode>,
+  ),
 )

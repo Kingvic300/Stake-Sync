@@ -2,7 +2,7 @@ import { ShieldCheck } from 'lucide-react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/context'
 import { Logo } from './Logo'
-import { Button, ProviderMark } from './ui'
+import { Button } from './ui'
 
 const columns: { title: string; links: [string, string][] }[] = [
   {
@@ -85,11 +85,7 @@ export function SiteFooter() {
           <p>© 2026 Stake-Sync. All rights reserved.</p>
           <p className="flex items-center gap-2">
             <ShieldCheck size={16} className="text-calm" />
-            Stakes are held in a Solana escrow program. Nobody at Stake-Sync can move them.
-          </p>
-          <p className="flex items-center gap-2">
-            <ProviderMark provider="Solana" size={14} tone={false} />
-            Built on Solana
+            Stakes are locked in escrow. Nobody at Stake-Sync can move them.
           </p>
         </div>
       </div>

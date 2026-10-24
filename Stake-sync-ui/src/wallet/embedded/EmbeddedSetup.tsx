@@ -88,7 +88,7 @@ function SetupBody({ onReady, onUnavailable }: { onReady?: () => void; onUnavail
         <p className="flex items-center gap-2 font-semibold text-calm">
           <Check size={17} strokeWidth={3} /> Your wallet <CopyAddress address={wallet.address} className="text-calm" /> is ready
         </p>
-        <p className="mt-1 text-[15px] text-slate">Only you can move what’s in it. You can take the key to any Solana wallet app.</p>
+        <p className="mt-1 text-[15px] text-slate">Only you can move what’s in it. You can move it to your own wallet app any time.</p>
         <button
           type="button"
           onClick={() => void exportWallet({ address: wallet.address }).catch(() => {})}
@@ -104,7 +104,7 @@ function SetupBody({ onReady, onUnavailable }: { onReady?: () => void; onUnavail
     <div className="rounded-2xl bg-cobalt-soft p-4">
       <p className="font-semibold">{wallet ? 'Link your wallet' : 'Create your wallet'}</p>
       <p className="mt-1 text-[15px] text-slate">
-        A Solana wallet for your USDC, protected by your Stake-Sync sign-in. It’s yours: we can’t move your money, and you can
+        Your balance, protected by your Stake-Sync sign-in. It’s yours: we can’t move your money, and you can
         export the key to any wallet app.
       </p>
       <Button className="mt-3 w-full" onClick={() => void setUp()} busy={busy}>

@@ -27,7 +27,7 @@ function SendBody({ amount, amountOk, onSent }: { amount: number; amountOk: bool
   if (!primary) {
     return (
       <p className="rounded-2xl bg-ground p-4 text-[15px] text-slate">
-        Link a wallet first: choose <span className="font-semibold text-ink">Add money</span>, then <span className="font-semibold text-ink">Solana wallet</span>.
+        Link a wallet first: choose <span className="font-semibold text-ink">Add money</span>, then <span className="font-semibold text-ink">Crypto wallet</span>.
       </p>
     )
   }

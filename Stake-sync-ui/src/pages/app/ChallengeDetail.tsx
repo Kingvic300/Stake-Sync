@@ -665,7 +665,7 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
             }
             alternative={
               <Button variant="ghost" className="w-full" onClick={() => setTopUp(true)}>
-                Or add {usd(total - ledger.available, { cents: true })} in USDC
+                Or add {usd(total - ledger.available, { cents: true })}
               </Button>
             }
           />
@@ -792,7 +792,7 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
               <p className="mt-3 text-sm text-miss">
                 {credits
                   ? `You have ${usd(balance, { cents: true })} in credits.${c.stakeMode === 'range' ? ' Choose a smaller stake.' : ''}`
-                  : `You need ${usd(total - ledger.available, { cents: true })} more USDC to join.${network.cluster === 'mainnet-beta' ? ' If your wallet has SOL, we can convert it for you.' : ''}`}
+                  : `You need ${usd(total - ledger.available, { cents: true })} more to join.${network.cluster === 'mainnet-beta' ? ' If your wallet has SOL, we can convert it for you.' : ''}`}
               </p>
             )}
             <p className="mt-4 text-sm text-slate">
@@ -816,7 +816,7 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
               </p>
               {c.stakeMode !== 'none' && !credits && (
                 <p role="status" className={cx('mx-auto mt-3 w-fit rounded-full px-3 py-1 text-sm font-semibold', paying ? 'is-busy bg-tile text-slate' : 'bg-calm-soft text-calm')}>
-                  {paying ? 'Confirming on Solana' : 'Stake confirmed on Solana'}
+                  {paying ? 'Confirming your stake' : 'Stake confirmed and locked in escrow'}
                 </p>
               )}
               <p className="mt-4 inline-flex items-center gap-1.5 text-sm text-slate">

@@ -213,12 +213,16 @@ const terms: LegalSection[] = [
         <p>Stake-Sync charges two fees on challenges with stakes. Both are shown before you join and are part of the rules you accept:</p>
         <ul>
           <li>
-            <strong>Joining fee:</strong> 2% on top of your stake. A 20 USDC stake costs 20.40 USDC. It’s held in escrow with
+            <strong>Joining fee:</strong> 2% on top of your stake. A $20 stake costs $20.40. It’s held in escrow with
             your stake and refunded in full if the challenge is cancelled.
           </li>
           <li>
             <strong>Share of forfeits:</strong> of the stakes and penalties forfeited by people who miss days, Stake-Sync keeps
-            60% and everyone who finishes shares the other 40% equally. If nobody finishes, the forfeits go to Stake-Sync.
+            10% and everyone who finishes shares the other 90% equally. If nobody finishes, the forfeits go to Stake-Sync.
+          </li>
+          <li>
+            <strong>Organization sponsor pools:</strong> organizations pay 5% on top of what they put in a challenge’s
+            pool. A $1,000 pool costs $1,050. The fee is refunded in full if the challenge is cancelled.
           </li>
         </ul>
         <p>

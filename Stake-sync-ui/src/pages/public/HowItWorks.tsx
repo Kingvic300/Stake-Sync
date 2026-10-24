@@ -58,7 +58,7 @@ export function HowItWorks() {
               },
               {
                 q: 'Can Stake-Sync take my stake?',
-                a: 'No. Stakes are held by the escrow program on Solana. It only releases money according to the rules locked in when the challenge started. Admins have no withdrawal access.',
+                a: 'No. Stakes are locked in an escrow program on the blockchain. It only releases money according to the rules locked in when the challenge started. Admins have no withdrawal access.',
               },
               {
                 q: 'What if GitHub or LeetCode is down on my deadline?',
@@ -66,11 +66,11 @@ export function HowItWorks() {
               },
               {
                 q: 'Do I need to understand crypto?',
-                a: 'No. Soon you’ll be able to add money in naira or your local currency, converted to USDC, a digital dollar, by our payment partner. If you already have a Solana wallet, you can connect it instead.',
+                a: 'No. Add money in naira or your local currency and your balance is kept in US dollars. If you already have a crypto wallet, you can connect it instead.',
               },
               {
-                q: 'Why USDC, and what does converting cost?',
-                a: 'USDC follows the US dollar, so your balance isn’t eaten by naira inflation during a challenge (it still moves with the dollar and the exchange rate). It’s issued by Circle and isn’t a bank deposit. LocalRamp, our payment partner, charges a fee each way and shows the exact rate and amount before you pay.',
+                q: 'Why dollars, and what does converting cost?',
+                a: 'Your balance is kept in US dollars (held as USDC, a digital dollar issued by Circle), so it isn’t eaten by naira inflation during a challenge. It still moves with the exchange rate, and it isn’t a bank deposit. The smallest amount you can add is about $3. LocalRamp, our payment partner, charges a fee each way and shows the exact rate and amount before you pay.',
               },
               {
                 q: 'Are there challenges without a stake?',
@@ -221,7 +221,7 @@ function StakeSection() {
       <div className="mx-auto max-w-[120rem] px-4 py-20 sm:px-6 lg:px-12 2xl:px-16">
         <SectionHead
           title="Your stake is collateral, not a fee"
-          intro="It sits in a Solana escrow program for the length of the challenge. Nobody at Stake-Sync can move it. Finish, and it comes back to you."
+          intro="It’s locked in escrow for the length of the challenge. Nobody at Stake-Sync can move it. Finish, and it comes back to you."
         />
         <div data-reveal-group className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-3">
           {kinds.map(([t, b, v]) => (
@@ -423,19 +423,19 @@ function AddMoneySection() {
           <div className="rounded-3xl bg-ground p-6 sm:p-8">
             <h3 className="text-2xl font-bold">New to crypto</h3>
             <p className="mt-2 text-slate">
-              We create a wallet for you behind the scenes. Pay by bank transfer or card in naira, cedi, shilling or
-              dollars, and it arrives as USDC.
+              We set up your balance behind the scenes. Pay by bank transfer or card in naira, cedi, shilling or
+              dollars, and it’s kept in US dollars.
             </p>
             <div className="mt-6 flex items-center justify-between rounded-2xl bg-surface p-4 ring-1 ring-line">
               <span className="font-display text-xl font-semibold tabular">₦31,000</span>
               <span className="text-slate">becomes</span>
-              <span className="font-display text-xl font-semibold tabular">19.76 USDC</span>
+              <span className="font-display text-xl font-semibold tabular">$19.76</span>
             </div>
           </div>
           <div className="rounded-3xl bg-ground p-6 sm:p-8">
             <h3 className="text-2xl font-bold">Already have a wallet</h3>
             <p className="mt-2 text-slate">
-              Connect Phantom, Solflare or Backpack and top up in USDC. Your wallet also unlocks Solana-verified
+              Connect Phantom, Solflare or Backpack and top up from it. Your wallet also unlocks on-chain
               challenges.
             </p>
             <div className="mt-6 flex items-center gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line">
