@@ -66,11 +66,11 @@ export function HowItWorks() {
               },
               {
                 q: 'Do I need to understand crypto?',
-                a: 'No. Add money in naira or your local currency and your balance is kept in US dollars. If you already have a crypto wallet, you can connect it instead.',
+                a: 'A little. We set up a balance for you, and you add money by buying USDC on an exchange such as Binance or Bybit and sending it to your balance on the Solana network. If you already have a crypto wallet, you can connect it instead.',
               },
               {
-                q: 'Why dollars, and what does converting cost?',
-                a: 'Your balance is kept in US dollars (held as USDC, a digital dollar issued by Circle), so it isn’t eaten by naira inflation during a challenge. It still moves with the exchange rate, and it isn’t a bank deposit. The smallest amount you can add is about $3. LocalRamp, our payment partner, charges a fee each way and shows the exact rate and amount before you pay.',
+                q: 'Why USDC?',
+                a: 'USDC is a digital US dollar issued by Circle, so your stake isn’t eaten by naira inflation during a challenge. Its value in your own currency still moves with the exchange rate, and it isn’t a bank deposit. Stake-Sync charges nothing to add or withdraw USDC; your exchange may charge to buy, sell or withdraw it.',
               },
               {
                 q: 'Are there challenges without a stake?',
@@ -423,13 +423,13 @@ function AddMoneySection() {
           <div className="rounded-3xl bg-ground p-6 sm:p-8">
             <h3 className="text-2xl font-bold">New to crypto</h3>
             <p className="mt-2 text-slate">
-              We set up your balance behind the scenes. Pay by bank transfer or card in naira, cedi, shilling or
-              dollars, and it’s kept in US dollars.
+              We set up your balance behind the scenes. Buy USDC on any exchange and send it to your balance on the
+              Solana network.
             </p>
             <div className="mt-6 flex items-center justify-between rounded-2xl bg-surface p-4 ring-1 ring-line">
-              <span className="font-display text-xl font-semibold tabular">₦31,000</span>
-              <span className="text-slate">becomes</span>
-              <span className="font-display text-xl font-semibold tabular">$19.76</span>
+              <span className="font-display text-xl font-semibold tabular">20 USDC</span>
+              <span className="text-slate">arrives as</span>
+              <span className="font-display text-xl font-semibold tabular">$20.00</span>
             </div>
           </div>
           <div className="rounded-3xl bg-ground p-6 sm:p-8">

@@ -210,8 +210,8 @@ export function Organizations() {
                 a: 'Into the challenge’s escrow when you fund it, plus a 5% Stake-Sync fee that’s refunded if the challenge is cancelled. It’s paid out to finishers by the distribution rule you set, and anyone can verify it on-chain.',
               },
               {
-                q: 'Can we pay sponsorship in local currency?',
-                a: 'Coming soon. Funding in naira, cedi, shilling or dollars by bank transfer or card is on the way. For now, fund from a crypto wallet.',
+                q: 'How do we pay sponsorship?',
+                a: 'In USDC on the Solana network, from a crypto wallet or sent from an exchange to your organization balance.',
               },
               {
                 q: 'Can we restrict a challenge to our members?',

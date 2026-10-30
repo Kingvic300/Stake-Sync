@@ -1,30 +1,16 @@
-import { lazy, Suspense, useCallback, useState } from 'react'
-import { Link } from 'react-router'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { useAuth, type WalletPath } from '../auth/context'
-import { ApiError } from '../lib/api'
-import { useApiData } from '../lib/useApiData'
-import { embeddedWalletsEnabled, ONRAMP_SOON, onrampEnabled, openOnramp } from '../lib/payments'
-import { useToast } from '../toast/context'
-import { cx } from '../lib/format'
-import { inputBase } from '../lib/styles'
+import { embeddedWalletsEnabled } from '../lib/payments'
+import { useLedger } from '../state/ledger-context'
+import { CopyAddress } from './CopyAddress'
 import { WalletSkeleton } from './Skeleton'
 import { Button } from './ui'
-import { Select } from './Select'
-import { OnrampSoon } from './OnrampSoon'
-
-// Currencies people can pay in; the partner quotes the live rate.
-const currencies = [
-  { code: 'NGN', symbol: '₦', name: 'Nigerian naira', perUsdc: 1545 },
-  { code: 'GHS', symbol: 'GH₵', name: 'Ghanaian cedi', perUsdc: 15.6 },
-  { code: 'KES', symbol: 'KSh', name: 'Kenyan shilling', perUsdc: 129 },
-  { code: 'USD', symbol: '$', name: 'US dollar', perUsdc: 1 },
-] as const
 
 // All Solana code lives in this chunk; it only downloads when someone picks the wallet path.
 const WalletPanel = lazy(() => import('../wallet/WalletPanel'))
 const EmbeddedSetup = lazy(() => import('../wallet/embedded/EmbeddedSetup'))
 
-/** Pay in local currency (the default), or top up from a crypto wallet someone already has. */
+/** Send USDC to the person's own address (the default), or top up from a crypto wallet they connect. */
 export function AddMoney({
   path,
   onDone,
@@ -38,7 +24,7 @@ export function AddMoney({
   onSuccess?: (usdc: number) => void
   compact?: boolean
 }) {
-  if (path === 'local') return <FromLocal onDone={onDone} onSuccess={onSuccess} compact={compact} />
+  if (path === 'local') return <ToAddress onDone={onDone} onSuccess={onSuccess} compact={compact} />
   return (
     <Suspense fallback={<WalletSkeleton />}>
       <WalletPanel onDone={onDone} onSuccess={onSuccess} compact={compact} />
@@ -46,40 +32,22 @@ export function AddMoney({
   )
 }
 
-function FromLocal({ compact }: { onDone?: (usdc: number) => void; onSuccess?: (usdc: number) => void; compact?: boolean }) {
-  const [code, setCode] = useState<(typeof currencies)[number]['code']>('NGN')
-  const [amount, setAmount] = useState('31000')
+/**
+ * Money comes in as USDC only: the person sends it on Solana to their own address, from an exchange
+ * or another wallet. Sets up a wallet first if they don't have one.
+ */
+function ToAddress({ onDone, onSuccess, compact }: { onDone?: (usdc: number) => void; onSuccess?: (usdc: number) => void; compact?: boolean }) {
   const { session } = useAuth()
-  const toast = useToast()
-  const [opening, setOpening] = useState(false)
+  const ledger = useLedger()
   const [ownWallet, setOwnWallet] = useState(!embeddedWalletsEnabled)
   const switchToOwnWallet = useCallback(() => setOwnWallet(true), [])
+  const address = session?.wallets?.[0]
 
-  const cur = currencies.find((c) => c.code === code)!
-  const value = Number(amount) || 0
-  // The smallest top-up is about $3 in their currency. The partner quotes the real rate at checkout.
-  const min = useApiData<{ amount: number | null }>(onrampEnabled ? `/payments/onramp/minimum?fiat=${code}` : null).data?.amount ?? null
-  const belowMin = min !== null && value > 0 && value < min
-  const valid = value > 0 && !belowMin
+  useEffect(() => {
+    if (address) onSuccess?.(ledger.available)
+  }, [address, ledger.available, onSuccess])
 
-  async function toPartner() {
-    if (!onrampEnabled) return toast(ONRAMP_SOON)
-    setOpening(true)
-    try {
-      const r = await openOnramp('buy', { fiat: code, amount: value })
-      if (!r) return // left for the partner's page
-      if (r.paid) return window.location.assign('/wallet?onramp=buy')
-      setOpening(false)
-      toast({ tone: 'info', title: 'Payment not finished', body: 'Nothing was charged. You can try again whenever you’re ready.', inbox: false })
-    } catch (err) {
-      setOpening(false)
-      toast({ tone: 'error', title: 'Couldn’t open the payment page', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
-    }
-  }
-
-
-  // The partner sends USDC to the person's own wallet, so one has to be linked first.
-  if (!session?.wallets?.length) {
+  if (!address) {
     return (
       <div>
         <p className="text-slate">
@@ -99,65 +67,32 @@ function FromLocal({ compact }: { onDone?: (usdc: number) => void; onSuccess?: (
     )
   }
 
-  if (!onrampEnabled) return <OnrampSoon />
-
   return (
     <div>
-      {!compact && (
-        <p className="text-slate">
-          Pay in your own currency. Your balance is kept in US dollars, so it holds its value during a challenge.
-        </p>
-      )}
-      <div className="mt-5 grid grid-cols-[7.5rem_minmax(0,1fr)] gap-2">
-        <label>
-          <span className="sr-only">Currency</span>
-          <Select
-            label="Currency"
-            value={code}
-            onChange={setCode}
-            className="font-semibold"
-            options={currencies.map((c) => ({ value: c.code, label: c.code, hint: c.name }))}
-          />
-        </label>
-        <label>
-          <span className="sr-only">Amount in {cur.name}</span>
-          <input
-            inputMode="decimal"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))}
-            className={cx(inputBase, 'font-display text-2xl font-semibold tabular')}
-            aria-invalid={!valid}
-          />
-        </label>
+      {!compact && <p className="text-slate">Your balance is held in USDC, a digital US dollar, so it holds its value during a challenge.</p>}
+      <div className="mt-5 rounded-2xl bg-ground p-4">
+        <p className="text-sm font-semibold">Send USDC to this address</p>
+        <p className="mt-2 font-mono text-[15px] break-all">{address}</p>
+        <CopyAddress address={address} className="mt-2 -ml-1.5" />
       </div>
-      {min !== null && (
-        <p className={cx('mt-2 text-sm', belowMin ? 'font-semibold text-miss' : 'text-slate')}>
-          The smallest amount you can add is {cur.symbol}
-          {min.toLocaleString('en')} (about $3).
-        </p>
-      )}
-
-      <p className="mt-4 rounded-2xl bg-ground p-4 text-[15px] text-slate">
-        Next, LocalRamp, our payment partner, shows the exact rate, its fee and how many dollars you’ll get. Nothing
-        is charged until you confirm there.
-      </p>
-      <ul className="mt-3 space-y-1 text-sm text-slate">
-        <li>LocalRamp sets the rate and its fee, and shows the final amount before you pay. Cashing out to your bank later costs a similar fee.</li>
+      <ul className="mt-4 space-y-1.5 text-sm text-slate">
+        <li>Buy USDC on any exchange (for example Binance, Bybit or KuCoin), then withdraw it to this address.</li>
         <li>
-          Your balance is held as USDC, a digital dollar issued by Circle. It isn’t a bank deposit.{' '}
-          <Link to="/terms#risks" target="_blank" className="font-semibold text-cobalt hover:underline">
-            What to know
-          </Link>
+          <strong className="text-ink">Choose the Solana network</strong> when you withdraw. USDC sent on another network, or any other coin, can be lost.
         </li>
+        <li>It usually arrives within a minute.</li>
       </ul>
-
-
-      <p className="mt-4 text-sm text-slate">
-        Payments are handled by LocalRamp, which may ask you to verify your identity the first time.
-      </p>
-      <Button className="mt-5 w-full" onClick={() => void toPartner()} disabled={!valid} busy={opening}>
-        {opening ? 'Opening the payment page' : 'Continue to payment'}
-      </Button>
+      {onDone && (
+        <Button
+          className="mt-5 w-full"
+          onClick={() => {
+            ledger.refresh()
+            onDone(ledger.available)
+          }}
+        >
+          I’ve sent it
+        </Button>
+      )}
     </div>
   )
 }

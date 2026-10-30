@@ -1,11 +1,10 @@
 import { ArrowDownLeft, ArrowUpRight, Coins, Landmark, Lock, Plus, Trophy, Wallet as WalletIcon } from 'lucide-react'
 import { LinkedWallets } from '../../wallet/LinkedWallets'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
 import { useAuth } from '../../auth/context'
 import { AddMoneySheet } from '../../components/AddMoneySheet'
 import { Sheet } from '../../components/Sheet'
-import { OnrampSoon } from '../../components/OnrampSoon'
 import { Bone, WalletSkeleton } from '../../components/Skeleton'
 import { Button, Field, PageHeader } from '../../components/ui'
 import { useMine } from '../../data/useMine'
@@ -16,7 +15,7 @@ import { prefersMotion } from '../../lib/gsap'
 import { inputBase } from '../../lib/styles'
 import { useLedger } from '../../state/ledger-context'
 import { api, ApiError } from '../../lib/api'
-import { embeddedWalletsEnabled, ONRAMP_SOON, onrampEnabled, openOnramp } from '../../lib/payments'
+import { embeddedWalletsEnabled } from '../../lib/payments'
 import { useToast } from '../../toast/context'
 
 const SendPanel = lazy(() => import('../../wallet/SendPanel'))
@@ -35,34 +34,15 @@ export function Wallet() {
   const [sheet, setSheet] = useState<'add' | 'withdraw' | 'switch' | null>(null)
   const [filter, setFilter] = useState<Filter>('all')
   const root = useRef<HTMLDivElement>(null)
-  const [params, setParams] = useSearchParams()
-  const returned = params.get('onramp')
   const { refresh, failed, ready } = ledger
   // Money in linked wallets other than the main one can't be staked until it's made main.
   const others = Object.entries(ledger.walletBalances).filter(([a, v]) => a !== session?.wallets?.[0] && (v ?? 0) > 0)
   const elsewhere = others.reduce((sum, [, v]) => sum + (v ?? 0), 0)
   const otherCount = others.length
-  const announced = useRef(false)
 
   useEffect(() => {
     if (failed) toast({ tone: 'error', title: 'Couldn’t read your wallet', body: ready ? 'Your balance may be out of date.' : 'Your balance will show once we can reach the network.', action: { label: 'Try again', onClick: refresh }, inbox: false })
   }, [failed, ready, refresh, toast])
-
-  // Back from the payment partner. The money moves on their side; the balance follows when it lands.
-  useEffect(() => {
-    if (returned !== 'buy' && returned !== 'sell') return
-    if (announced.current) return
-    announced.current = true
-    toast(
-      returned === 'buy'
-        ? { title: 'Payment submitted', body: 'Once the payment partner confirms it, the money usually reaches your balance within a few minutes.' }
-        : { title: 'Cash-out started', body: 'Our payment partner pays your bank once your money reaches it, usually within a few hours.' },
-    )
-    setParams({}, { replace: true })
-    refresh()
-    const later = window.setTimeout(refresh, 60_000)
-    return () => window.clearTimeout(later)
-  }, [returned, setParams, toast, refresh])
 
   const { mine } = useMine()
   const stakes = (mine?.active ?? []).map(({ c, p }) => ({ c, p }))
@@ -210,20 +190,19 @@ export function Wallet() {
       <section className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <div>
           <h2 className="text-2xl font-bold">How you add money</h2>
-          <p className="mt-1 text-slate">Switch any time. Both end up in your balance, in US dollars.</p>
+          <p className="mt-1 text-slate">Switch any time. Both end up in your balance as USDC.</p>
           <ul className="mt-4 space-y-2">
             <PayMethod
               icon={<Landmark size={18} />}
-              title="Local currency"
-              body="Bank transfer or card in NGN, GHS, KES or USD"
-              active={onrampEnabled && session?.walletPath !== 'connect'}
-              soon={!onrampEnabled}
+              title="Send USDC"
+              body="From any exchange, on the Solana network"
+              active={session?.walletPath !== 'connect'}
             />
             <PayMethod
               icon={<WalletIcon size={18} />}
-              title="Crypto wallet (advanced)"
+              title="Crypto wallet"
               body="Phantom, Solflare, Backpack and others"
-              active={!onrampEnabled || session?.walletPath === 'connect'}
+              active={session?.walletPath === 'connect'}
             />
           </ul>
         </div>
@@ -320,7 +299,7 @@ function Tile({ icon, label, value, sub }: { icon: ReactNode; label: string; val
   )
 }
 
-function PayMethod({ icon, title, body, active, soon }: { icon: ReactNode; title: string; body: string; active: boolean; soon?: boolean }) {
+function PayMethod({ icon, title, body, active }: { icon: ReactNode; title: string; body: string; active: boolean }) {
   return (
     <li className="flex items-center gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line/70">
       <span className="grid size-10 place-items-center rounded-xl bg-ground">{icon}</span>
@@ -328,11 +307,7 @@ function PayMethod({ icon, title, body, active, soon }: { icon: ReactNode; title
         <span className="block font-semibold">{title}</span>
         <span className="text-sm text-slate">{body}</span>
       </span>
-      {soon ? (
-        <span className="rounded-full bg-gold-soft px-2.5 py-1 text-xs font-semibold text-gold-ink">Coming soon</span>
-      ) : (
-        active && <span className="rounded-full bg-calm-soft px-2.5 py-1 text-xs font-semibold text-calm">Default</span>
-      )}
+      {active && <span className="rounded-full bg-calm-soft px-2.5 py-1 text-xs font-semibold text-calm">Default</span>}
     </li>
   )
 }
@@ -439,16 +414,14 @@ function TxnRow({ t }: { t: HistoryRow }) {
 }
 
 /**
- * The money is in the person's own wallet. Cashing out to a bank goes through the payment partner
- * (they collect bank details, quote the rate and pay out); sending to a wallet is signed by theirs.
+ * The money is in the person's own wallet, so withdrawing is sending USDC to another Solana address
+ * (an exchange deposit address or their own wallet). Their wallet signs it.
  */
 function WithdrawSheet({ onClose }: { onClose: () => void }) {
   const ledger = useLedger()
   const toast = useToast()
   const { session } = useAuth()
   const [amount, setAmount] = useState(String(Math.floor(ledger.available)))
-  const [to, setTo] = useState<'bank' | 'wallet'>(onrampEnabled ? 'bank' : 'wallet')
-  const [opening, setOpening] = useState(false)
   const [sentTo, setSentTo] = useState<string | null>(null)
   const value = Number(amount) || 0
   const amountOk = value >= 1 && value <= ledger.available
@@ -465,21 +438,6 @@ function WithdrawSheet({ onClose }: { onClose: () => void }) {
     },
   }
 
-  async function toBank() {
-    if (!onrampEnabled) return toast(ONRAMP_SOON)
-    setOpening(true)
-    try {
-      const r = await openOnramp('sell', { amount: value })
-      if (!r) return // left for the partner's page
-      setOpening(false)
-      onClose()
-      toast({ title: 'Cash-out with LocalRamp', body: 'If you sent the money, LocalRamp pays your bank once it arrives. It shows in your history when it’s done.' })
-    } catch (err) {
-      setOpening(false)
-      toast({ tone: 'error', title: 'Couldn’t open the payment page', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
-    }
-  }
-
   return (
     <Sheet
       title={sentTo ? 'Sent' : 'Withdraw'}
@@ -488,10 +446,6 @@ function WithdrawSheet({ onClose }: { onClose: () => void }) {
         sentTo ? (
           <Button className="w-full" onClick={onClose}>
             Done
-          </Button>
-        ) : to === 'bank' ? (
-          <Button className="w-full" disabled={!amountOk} busy={opening} onClick={() => void toBank()}>
-            {opening ? 'Opening the payment page' : `Cash out ${usd(value, { cents: true })}`}
           </Button>
         ) : undefined
       }
@@ -514,43 +468,12 @@ function WithdrawSheet({ onClose }: { onClose: () => void }) {
               />
             </div>
           </Field>
-          <fieldset>
-            <legend className="text-sm font-semibold">Send to</legend>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              {(
-                [
-                  ['bank', 'Bank account', onrampEnabled ? 'Paid in naira through LocalRamp' : 'Coming soon'],
-                  ['wallet', 'Another wallet', 'A crypto wallet address (Solana)'],
-                ] as const
-              ).map(([k, t, sub]) => (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={to === k}
-                  onClick={() => setTo(k)}
-                  className={cx('rounded-xl p-3.5 text-left ring-1 ring-inset', to === k ? 'bg-cobalt-soft ring-2 ring-cobalt' : 'ring-line hover:ring-slate/40')}
-                >
-                  <span className="block font-semibold">{t}</span>
-                  <span className="block text-sm text-slate">{sub}</span>
-                </button>
-              ))}
-            </div>
-          </fieldset>
-          {to === 'bank' && !onrampEnabled ? (
-            <OnrampSoon what="Cashing out to your bank" onUseWallet={() => setTo('wallet')} />
-          ) : to === 'bank' ? (
-            <p className="rounded-2xl bg-ground p-4 text-[15px] text-slate">
-              Next, LocalRamp asks for your bank details and shows the exact rate, its fee and
-              what you’ll receive. Nothing leaves your wallet until you confirm there.
-            </p>
-          ) : (
-            <Suspense fallback={<WalletSkeleton />}>
-              {embedded ? <EmbeddedSend {...sendProps} /> : <SendPanel {...sendProps} />}
-            </Suspense>
-          )}
+          <p className="rounded-2xl bg-ground p-4 text-[15px] text-slate">
+            Sends USDC on the Solana network. To cash out, use your exchange’s USDC deposit address and pick Solana there too.
+          </p>
+          <Suspense fallback={<WalletSkeleton />}>{embedded ? <EmbeddedSend {...sendProps} /> : <SendPanel {...sendProps} />}</Suspense>
         </div>
       )}
     </Sheet>
   )
 }
-

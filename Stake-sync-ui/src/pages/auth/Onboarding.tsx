@@ -12,7 +12,7 @@ import { cx } from '../../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
 import { takeNext } from '../../lib/next'
 import { ApiError } from '../../lib/api'
-import { embeddedWalletsEnabled, onrampEnabled } from '../../lib/payments'
+import { embeddedWalletsEnabled } from '../../lib/payments'
 import { inputClass } from '../../lib/styles'
 import { useToast } from '../../toast/context'
 
@@ -211,7 +211,7 @@ export function Onboarding() {
           <>
             <h1 className="text-4xl font-bold">Last thing, {first}. Have you used a crypto wallet before?</h1>
             <p className="mt-3 text-slate">
-              Stakes are in US dollars, and you pay in your own currency. You only need this to put money on a challenge; free ones work
+              Stakes are in USDC, a digital US dollar you can buy on any exchange. You only need this to put money on a challenge; free ones work
               without it. We’ll set you up either way.
             </p>
             <div className="mt-8 space-y-3">
@@ -227,8 +227,8 @@ export function Onboarding() {
                 title="No, I’m new to this"
                 body={
                   live && !embeddedWalletsEnabled
-                    ? `${onrampEnabled ? 'Add money in naira or your local currency.' : 'Paying in naira is coming soon.'} You’ll connect a free wallet app to hold your balance.`
-                    : `We’ll set up your balance for you. ${onrampEnabled ? 'Add money in naira or your local currency; your balance is kept in dollars.' : 'Paying in naira is coming soon.'}`
+                    ? 'You’ll connect a free wallet app to hold your balance, then send it USDC from an exchange.'
+                    : 'We’ll set up your balance for you. Then send it USDC from any exchange.'
                 }
                 selected={path === 'local'}
                 onClick={() => setPath('local')}

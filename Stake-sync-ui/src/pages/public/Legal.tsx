@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { LegalPage, type LegalSection } from '../../components/LegalPage'
 
 // Drafts written for Stake-Sync's product model. They must be reviewed by counsel before launch.
-const UPDATED = 'October 11, 2026'
+const UPDATED = 'October 30, 2026'
 
 const terms: LegalSection[] = [
   {
@@ -181,26 +181,27 @@ const terms: LegalSection[] = [
     title: 'Adding and withdrawing money',
     body: (
       <>
-        <p>You can add money in two ways:</p>
+        <p>
+          Money goes in and out of Stake-Sync only as USDC on the Solana network. You add it by sending USDC to your
+          wallet address (for example from an exchange) or by connecting your own Solana wallet, and you withdraw by
+          sending it to a Solana address you choose. Stake-Sync doesn’t convert local currency.
+        </p>
         <ul>
           <li>
-            <strong>Local currency.</strong> Payments by bank transfer or card go through our payment partner
-            (currently LocalRamp), which converts them to USDC. Their terms also apply, and they may
-            ask you to verify your identity.
+            <strong>Check the network.</strong> USDC sent on another network, or any other coin, may be lost, and we can’t
+            recover it.
           </li>
           <li>
             <strong>Your own Solana wallet.</strong> You approve each transaction in your wallet. You are responsible for
             keeping your wallet and recovery phrase secure; we can’t recover them for you.
           </li>
+          <li>
+            <strong>Exchanges.</strong> Buying, selling or withdrawing USDC on an exchange is between you and that exchange.
+            Its terms, fees and identity checks apply.
+          </li>
         </ul>
         <p>
-          <strong>Converting costs money.</strong> Our partner sets the exchange rate and charges a fee each way (when you add money and again when you cash out to your bank). The exact rate, fee and the amount
-          you’ll receive are shown before you pay. Stake-Sync doesn’t set or receive these fees. Rates move, so converting
-          back later can give you more or less local currency than you paid.
-        </p>
-        <p>
-          Stake-Sync pays the Solana network fees for actions in the app. Withdrawals go to your bank through our partners or
-          to a wallet you choose, and may take time to arrive.
+          Stake-Sync pays the Solana network fees for actions in the app. Withdrawals may take time to arrive.
         </p>
       </>
     ),
@@ -229,8 +230,8 @@ const terms: LegalSection[] = [
           We never take a fee from your own stake when you finish (only the penalties in the challenge rules apply), and
           sponsor prize money always goes in full to the people who finish. Because part of our revenue comes from forfeits,
           we earn more when people don’t finish; that’s why the rules, the strike limits and every result are fixed and
-          checkable before and after you join. Fees for a challenge never change once it has started. Payment partner fees
-          for converting currency are separate (see “Adding and withdrawing money”).
+          checkable before and after you join. Fees for a challenge never change once it has started. Any fees your exchange
+          charges to buy, sell or withdraw USDC are separate (see “Adding and withdrawing money”).
         </p>
       </>
     ),
@@ -382,11 +383,6 @@ const privacy: LegalSection[] = [
           never ask for, see or store your recovery phrase or private keys.
         </p>
         <p>
-          <strong>Payment information:</strong> when you add money in local currency, our payment partners collect the
-          payment and identity details they need. We receive confirmation of the payment and its status, not your full card
-          or bank details.
-        </p>
-        <p>
           <strong>Usage and device information:</strong> pages and features you use, approximate location from your IP
           address, device and browser type, and diagnostic logs.
         </p>
@@ -443,9 +439,6 @@ const privacy: LegalSection[] = [
     body: (
       <>
         <ul>
-          <li>
-            <strong>Payment partners</strong> (currently LocalRamp) that convert local currency and process withdrawals, and may verify identity.
-          </li>
           <li>
             <strong>Verification providers</strong> you connect, to the extent needed to read your activity.
           </li>
