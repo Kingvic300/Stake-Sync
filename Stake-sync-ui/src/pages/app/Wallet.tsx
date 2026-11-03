@@ -205,6 +205,9 @@ export function Wallet() {
               active={session?.walletPath === 'connect'}
             />
           </ul>
+          <Link to="/add-money" target="_blank" className="mt-3 inline-block text-sm font-semibold text-cobalt hover:underline">
+            Step-by-step guide to adding and taking out money
+          </Link>
         </div>
 
         <div>

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { useAuth, type WalletPath } from '../auth/context'
 import { embeddedWalletsEnabled } from '../lib/payments'
 import { useLedger } from '../state/ledger-context'
@@ -82,6 +83,9 @@ function ToAddress({ onDone, onSuccess, compact }: { onDone?: (usdc: number) => 
         </li>
         <li>It usually arrives within a minute.</li>
       </ul>
+      <Link to="/add-money" target="_blank" className="mt-3 inline-block text-sm font-semibold text-cobalt hover:underline">
+        New to USDC? Step-by-step guide
+      </Link>
       {onDone && (
         <Button
           className="mt-5 w-full"

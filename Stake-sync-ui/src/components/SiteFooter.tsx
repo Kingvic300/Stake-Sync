@@ -10,6 +10,7 @@ const columns: { title: string; links: [string, string][] }[] = [
     links: [
       ['/how-it-works', 'How it works'],
       ['/verification', 'Verification'],
+      ['/add-money', 'Adding money'],
       ['/organizations', 'For organizations'],
     ],
   },
