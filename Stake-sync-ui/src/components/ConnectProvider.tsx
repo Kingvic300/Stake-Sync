@@ -225,7 +225,18 @@ function proofSteps(site: Site) {
  * LeetCode, Codeforces, Duolingo, Chess.com and Lichess have no OAuth, so ownership is proven by a
  * short code on the profile.
  */
-export function ConnectProviderSheet({ provider, onClose, onConnected }: { provider: Provider; onClose: () => void; onConnected: (provider: string) => void }) {
+export function ConnectProviderSheet({
+  provider,
+  onClose,
+  onConnected,
+  reconnect,
+}: {
+  provider: Provider
+  onClose: () => void
+  onConnected: (provider: string) => void
+  /** The account is linked but stopped working: say why we're asking again */
+  reconnect?: boolean
+}) {
   const toast = useToast()
   const { pathname } = useLocation()
   const { refreshUser } = useAuth()
@@ -303,7 +314,12 @@ export function ConnectProviderSheet({ provider, onClose, onConnected }: { provi
   }
 
   return (
-    <Sheet title={step === 'platform' ? 'Where do you post?' : `Connect ${name}`} onClose={onClose} width={460}>
+    <Sheet title={step === 'platform' ? 'Where do you post?' : `${reconnect ? 'Reconnect' : 'Connect'} ${name}`} onClose={onClose} width={460}>
+      {reconnect && (
+        <p className="mb-5 rounded-2xl bg-gold-soft p-4 text-[15px] text-gold-ink">
+          We can’t check your challenge days until {name} is connected again. Once it is, we check every past day that was waiting on it. Days we can’t check within 24 hours count as missed.
+        </p>
+      )}
       <div className="flex items-center gap-3">
         <span className="grid size-12 place-items-center rounded-2xl bg-ground">
           <ProviderMark provider={provider} size={24} />

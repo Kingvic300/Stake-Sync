@@ -49,6 +49,7 @@ function fromUser(u: ApiUser, base: Partial<Session> = {}): Session {
     onboarded: u.onboarded,
     walletPath: u.fundingPreference === 'wallet' ? 'connect' : u.fundingPreference === 'local' ? 'local' : base.walletPath,
     connected: u.connected.filter((c) => c.status !== 'revoked').map((c) => c.provider),
+    needsReconnect: u.connected.filter((c) => c.status === 'needs_reconnect').map((c) => c.provider),
     wallets: u.wallets.filter((w) => w.verified).map((w) => w.address),
     embeddedWallets: u.wallets.filter((w) => w.verified && w.kind === 'embedded').map((w) => w.address),
   }

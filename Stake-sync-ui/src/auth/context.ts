@@ -13,6 +13,8 @@ export interface Session {
   walletPath?: WalletPath
   /** Verification accounts linked to this profile, by provider name (e.g. "GitHub") */
   connected?: string[]
+  /** Linked accounts that stopped working (revoked or expired), by provider name: checks wait on them */
+  needsReconnect?: string[]
   /** Wallets proven to belong to this account, primary first */
   wallets?: string[]
   /** The subset of `wallets` Stake-Sync created for this person (Privy), not connected ones */

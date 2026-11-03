@@ -1,6 +1,7 @@
 import { Compass, House, LayoutGrid, Plus, Trophy, Wallet } from 'lucide-react'
 import { Link, NavLink, Outlet } from 'react-router'
 import { Logo } from '../components/Logo'
+import { ReconnectPrompt } from '../components/ReconnectPrompt'
 import { ScrollToTop } from '../components/ScrollToTop'
 import { cx, usd, usdShort } from '../lib/format'
 import { useLedger } from '../state/ledger-context'
@@ -66,6 +67,7 @@ export function AppShell() {
       <main id="main" className="flex-1 pb-24 lg:pb-12">
         <Outlet />
       </main>
+      <ReconnectPrompt />
 
       <nav
         aria-label="Main"

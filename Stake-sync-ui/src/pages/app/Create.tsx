@@ -461,10 +461,24 @@ function verificationLevel(d: Draft) {
 /** Six months out, the latest start the API accepts. */
 const inSixMonths = () => new Date(Date.now() + 179 * 86_400_000).toISOString().slice(0, 10)
 
-/** Tomorrow as YYYY-MM-DD in local time, the earliest start date. */
-const tomorrow = () => {
-  const d = new Date(Date.now() + 86_400_000)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+/**
+ * The earliest start date as YYYY-MM-DD in local time. A challenge starts at midnight, and the API
+ * wants that at least 2 hours away (3 here, so the form doesn't pass and then fail on publish).
+ */
+const earliestStart = () => {
+  const d = new Date(Date.now() + 3 * 3600_000)
+  if (d.getHours() || d.getMinutes() || d.getSeconds() || d.getMilliseconds()) d.setDate(d.getDate() + 1)
+  return ymd(d)
+}
+
+/** Why the start date can't be used, or null. Checked on the date's own step and again before publishing. */
+function startProblem(start: string) {
+  const min = earliestStart()
+  if (start < min) return `Pick a start date from ${new Date(`${min}T00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })} on, so people have time to join.`
+  if (start > inSixMonths()) return 'Pick a start date within the next six months.'
+  return null
 }
 
 /** GET /challenges/:id, with the fields an edit needs to rebuild the form. */
@@ -602,7 +616,8 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
           ? `Add ${short(d.description.trim().length, 20)} more ${short(d.description.trim().length, 20) === 1 ? 'character' : 'characters'} to the description (20 minimum).`
           : null,
     Requirement:
-      d.mode === 'days' ? (d.required > d.duration ? `Days needed (${d.required}) can’t be more than the challenge length (${d.duration}).` : null) : d.target > 0 ? null : 'Set a target above 0.',
+      startProblem(d.start) ??
+      (d.mode === 'days' ? (d.required > d.duration ? `Days needed (${d.required}) can’t be more than the challenge length (${d.duration}).` : null) : d.target > 0 ? null : 'Set a target above 0.'),
     Rules:
       badRule >= 0
         ? `Rule ${badRule + 1} needs at least 5 characters, or remove it.`
@@ -623,6 +638,8 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
     Rewards: !inCredits(d) && d.pool > ledger.available ? `Your sponsor pool (${usd(d.pool)}) is more than your balance (${usd(ledger.available, { cents: true })}). Lower it or add money.` : null,
     Review: unverifiedHost
       ? `${unverifiedHost.name} isn’t verified yet. Go back to Basics and choose “Just me”.`
+      : startProblem(d.start)
+        ? `${startProblem(d.start)} Go back to Requirement to change it.`
       : !inCredits(d) && d.pool > ledger.available ? `Your sponsor pool is more than your balance. Go back to Rewards to lower it.` : !agreed ? 'Tick the box to agree to the challenge rules and terms.' : null,
   }
   const valid = Object.fromEntries(steps.map((s) => [s, why[s] === null])) as Record<Step, boolean>
@@ -1354,7 +1371,7 @@ function Requirement({ d, set }: { d: Draft; set: SetFn }) {
           />
         </Field>
         <Field label="Starts">
-          <DatePicker label="Starts" value={d.start} min={tomorrow()} max={inSixMonths()} onChange={(v) => set('start', v)} />
+          <DatePicker label="Starts" value={d.start} min={earliestStart()} max={inSixMonths()} onChange={(v) => set('start', v)} />
         </Field>
       </div>
       {d.mode === 'days' ? (
