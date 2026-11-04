@@ -1,3 +1,19 @@
 {
-    "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+    "rewrites": [
+        {
+            "source": "/:kind(i|join|c|orgs)/:key",
+            "has": [
+                {
+                    "type": "header",
+                    "key": "user-agent",
+                    "value": "(?i).*(whatsapp|facebookexternalhit|facebot|meta-externalagent|twitterbot|slackbot|slack-imgproxy|discordbot|linkedinbot|telegrambot|skypeuripreview|teams|pinterest|redditbot|applebot|embedly|iframely|vkshare|quora link preview|snapchat|viber|signal|mastodon|cardyb|bluesky|googlebot|bingbot|duckduckbot|yandex|google-inspectiontool|outbrain|tumblr|nuzzel|w3c_validator).*"
+                }
+            ],
+            "destination": "/api/og?path=/:kind/:key"
+        },
+        {
+            "source": "/(.*)",
+            "destination": "/index.html"
+        }
+    ]
 }
