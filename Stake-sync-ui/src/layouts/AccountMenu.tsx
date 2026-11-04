@@ -209,8 +209,8 @@ export function AccountMenu() {
                   type="button"
                   role="radio"
                   aria-checked={theme === k}
-                  onClick={() => {
-                    setThemePref(k)
+                  onClick={(e) => {
+                    setThemePref(k, e.currentTarget)
                     setTheme(k)
                   }}
                   className={cx(

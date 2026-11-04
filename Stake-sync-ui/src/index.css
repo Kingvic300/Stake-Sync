@@ -84,6 +84,16 @@
   }
 }
 
+/* Theme switch: the new theme grows out of the toggle as a circle (clip animated in lib/theme.ts) */
+.theme-switching::view-transition-old(root),
+.theme-switching::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+.theme-switching::view-transition-new(root) {
+  z-index: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

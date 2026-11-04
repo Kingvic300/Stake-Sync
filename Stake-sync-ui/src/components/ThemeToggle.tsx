@@ -14,7 +14,7 @@ export function ThemeToggle({ className }: { className?: string }) {
   return (
     <button
       type="button"
-      onClick={() => setThemePref(dark ? 'light' : 'dark')}
+      onClick={(e) => setThemePref(dark ? 'light' : 'dark', e.currentTarget)}
       aria-label={label}
       title={label}
       className={cx('relative grid size-10 shrink-0 place-items-center rounded-full text-slate transition-colors hover:bg-ink/5 hover:text-ink', className)}

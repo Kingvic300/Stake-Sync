@@ -31,15 +31,43 @@ function apply(pref: ThemePref) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark() ? BAR.dark : BAR.light)
 }
 
-export function setThemePref(pref: ThemePref) {
+/**
+ * Saves and shows a theme. Pass the element that was clicked and the new theme spreads out from it
+ * as a growing circle; without one (or under reduced motion / no View Transitions) it swaps at once.
+ */
+export function setThemePref(pref: ThemePref, from?: Element | null) {
   try {
     if (pref === 'system') localStorage.removeItem(KEY)
     else localStorage.setItem(KEY, pref)
   } catch {
     // Storage blocked: the choice lasts for this page only.
   }
-  apply(pref)
-  window.dispatchEvent(new Event(EVENT))
+  const willBeDark = pref === 'system' ? Boolean(media()?.matches) : pref === 'dark'
+  const swap = () => {
+    apply(pref)
+    window.dispatchEvent(new Event(EVENT))
+  }
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  if (!from || reduced || willBeDark === isDark() || typeof document.startViewTransition !== 'function') {
+    swap()
+    return
+  }
+  const box = from.getBoundingClientRect()
+  const x = box.left + box.width / 2
+  const y = box.top + box.height / 2
+  const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
+  const root = document.documentElement
+  root.classList.add('theme-switching')
+  const vt = document.startViewTransition(swap)
+  vt.ready
+    .then(() => {
+      root.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
+        { duration: 550, easing: 'cubic-bezier(0.65, 0, 0.35, 1)', pseudoElement: '::view-transition-new(root)' },
+      )
+    })
+    .catch(() => {})
+  vt.finished.finally(() => root.classList.remove('theme-switching'))
 }
 
 /** Calls back whenever the shown theme may have changed (a new choice, or the device switching). */
