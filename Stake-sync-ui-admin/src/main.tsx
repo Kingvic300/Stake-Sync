@@ -32,6 +32,7 @@ const router = createBrowserRouter([
           { path: 'challenges', element: lazyPage(() => import('./pages/Challenges'), 'Challenges', <ListPageSkeleton />) },
           { path: 'organizations', element: lazyPage(() => import('./pages/Orgs'), 'Orgs', <ListPageSkeleton />) },
           { path: 'health', element: lazyPage(() => import('./pages/Health'), 'Health', <AppPageSkeleton />) },
+          { path: 'credit-requests', element: lazyPage(() => import('./pages/CreditRequests'), 'CreditRequests', <ListPageSkeleton />) },
           { path: 'app-requests', element: lazyPage(() => import('./pages/AppRequests'), 'AppRequests', <ListPageSkeleton />) },
           { path: 'treasury', element: <RequireRole roles={FINANCE_ROLES}>{lazyPage(() => import('./pages/Treasury'), 'Treasury', <AppPageSkeleton />)}</RequireRole> },
           { path: 'escrow', element: <RequireRole roles={FINANCE_ROLES}>{lazyPage(() => import('./pages/Escrow'), 'Escrow', <AppPageSkeleton />)}</RequireRole> },

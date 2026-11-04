@@ -5,3 +5,6 @@ export const LOG_ROLES: AdminRole[] = ['Super admin', 'Risk analyst']
 
 /** Revenue and the treasury wallet (matches the API's view_finance permission). */
 export const FINANCE_ROLES: AdminRole[] = ['Super admin', 'Risk analyst', 'Finance (view only)']
+
+/** Approve or decline members' requests for credits (matches the API's grant_credits permission). */
+export const CREDIT_ROLES: AdminRole[] = ['Super admin', 'Support', 'Risk analyst']

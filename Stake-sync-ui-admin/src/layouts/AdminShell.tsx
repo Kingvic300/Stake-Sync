@@ -22,6 +22,7 @@ import {
   X,
   type LucideIcon,
   Lightbulb,
+  HandCoins,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
@@ -53,6 +54,7 @@ function useNav(): { title: string; items: NavItem[] }[] {
   const seesReports = Boolean(session && ['Super admin', 'Moderator'].includes(session.role))
   const seesTeam = session?.role === 'Super admin'
   const open = (s: string) => s !== 'Approved' && s !== 'Failure confirmed'
+  const creditRequests = useAdminApi<{ id: string }[]>('/admin/credit-requests?status=pending').data
   return [
     { title: '', items: [{ to: '/', label: 'Overview', icon: Gauge }] },
     {
@@ -63,6 +65,7 @@ function useNav(): { title: string; items: NavItem[] }[] {
         { to: '/risk', label: 'Risk and Sybil', icon: ShieldAlert, count: risks.filter((r) => r.status === 'Open').length },
         ...(seesReports ? [{ to: '/reports', label: 'Reports', icon: Flag, count: reports.length }] : []),
         { to: '/approvals', label: 'Approvals', icon: KeyRound, count: approvals.length },
+        { to: '/credit-requests', label: 'Credit requests', icon: HandCoins, count: creditRequests?.length ?? 0 },
       ],
     },
     {
