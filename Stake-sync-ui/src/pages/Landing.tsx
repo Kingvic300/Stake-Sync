@@ -1,5 +1,5 @@
-import { CloudOff, RotateCcw, ShieldCheck } from 'lucide-react'
-import { useRef, type RefObject } from 'react'
+import { Check, CloudOff, RotateCcw, ShieldCheck, X } from 'lucide-react'
+import { useRef, useState, type RefObject } from 'react'
 import { Link } from 'react-router'
 import { ChallengeRow, ListHeader, SponsorTexture } from '../components/ChallengeItem'
 import { DayGrid, Strikes } from '../components/DayGrid'
@@ -13,6 +13,7 @@ import { buttonClass } from '../lib/styles'
 import { gsap, motionOK, useGSAP } from '../lib/gsap'
 import { color } from '../lib/tokens'
 import { useComingSoon } from '../lib/comingSoon'
+import { CHECK_GROUPS, checkFor } from '../data/checks'
 import { ComingSoonTag } from '../components/ComingSoonTag'
 
 export function Landing() {
@@ -75,7 +76,6 @@ function useScrollStory(root: RefObject<HTMLDivElement | null>) {
         })
 
         gsap.from('[data-reveal="proofs"] > li', { ...rise, y: 12, stagger: 0.1, scrollTrigger: at('[data-reveal="proofs"]') })
-        gsap.from('[data-reveal="providers"] > li', { ...rise, stagger: 0.08, scrollTrigger: at('[data-reveal="providers"]') })
 
         // Numbers count up from zero the first time they scroll into view.
         gsap.utils.toArray<HTMLElement>('[data-count]').forEach((el) => {
@@ -529,57 +529,112 @@ const providerTitle: Record<Provider, string> = {
   Reading: 'Reading',
 }
 
-const checks: { provider: keyof typeof providerTitle & Provider; what: string[] }[] = [
-  { provider: 'GitHub', what: ['Commits with real diffs', 'Pull requests and merges', 'Releases'] },
-  { provider: 'Solana', what: ['Program deployments', 'Transactions', 'Contract interactions'] },
-  { provider: 'LeetCode', what: ['Accepted submissions', 'Difficulty', 'Problems you hadn’t solved before'] },
-  { provider: 'Codeforces', what: ['Accepted solutions', 'Problem rating', 'Problems you hadn’t solved before'] },
-  { provider: 'WakaTime', what: ['Minutes of coding a day', 'Tracked in your editor', 'Hard to fake'] },
-  { provider: 'Duolingo', what: ['Your daily streak', 'XP earned', 'Streak freezes don’t count'] },
-  { provider: 'Chess.com', what: ['Games played a day', 'Rated games or wins only', 'Read from your public games'] },
-  { provider: 'Lichess', what: ['Games played a day', 'Rated games or wins only', 'Read from your public games'] },
-  { provider: 'Friends', what: ['Anything at all', 'Other members confirm your day', 'Great for 1 on 1s'] },
-  { provider: 'Check-in', what: ['Gym, library, church, class', 'Your phone’s location', 'Check in and out'] },
-  { provider: 'YouTube', what: ['Daily uploads and Shorts', 'Read from your channel', 'No password needed'] },
-  { provider: 'Post', what: ['A post a day on X, LinkedIn or Bluesky', 'Your hashtag and day number', 'Checked from the link, instantly'] },
-  { provider: 'Camera', what: ['Push-ups, sit-ups and squats', 'Counted on your phone', 'Video only if you choose'] },
-  { provider: 'Health', what: ['Daily steps', 'Walking and running distance', 'Apple Health or Health Connect'] },
-  { provider: 'Photo', what: ['Anything without an integration', 'Checked for edits and reuse', 'Reviewed before it counts'] },
-  { provider: 'Reading', what: ['The host’s book, read in the app', '“Still reading?” every 10 minutes', 'A quiz on what you read'] },
-]
-
 function Verification() {
   const comingSoon = useComingSoon()
+  const [active, setActive] = useState(CHECK_GROUPS[0].id)
+  const tabs = useRef<(HTMLButtonElement | null)[]>([])
+  const group = CHECK_GROUPS.find((g) => g.id === active) ?? CHECK_GROUPS[0]
+
+  // Arrow keys move between groups, as in any tab list.
+  function onKey(e: React.KeyboardEvent, i: number) {
+    const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0
+    const to = e.key === 'Home' ? 0 : e.key === 'End' ? CHECK_GROUPS.length - 1 : step ? (i + step + CHECK_GROUPS.length) % CHECK_GROUPS.length : -1
+    if (to < 0) return
+    e.preventDefault()
+    setActive(CHECK_GROUPS[to].id)
+    tabs.current[to]?.focus()
+  }
+
   return (
     <section className="border-y border-line bg-surface">
-      <div className="mx-auto max-w-[120rem] px-4 py-20 sm:px-6 lg:px-12 2xl:px-16">
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-          <div>
-            <h2 className="text-3xl font-bold sm:text-4xl">Your work proves itself</h2>
-            <p className="mt-3 text-lg text-slate">
-              No honour system. Connect the account you already use, or let your phone count your reps and steps, and
-              progress is checked against meaningful criteria. Commit spam and recycled answers don’t count.
-            </p>
-            <Link to="/verification" className="mt-4 inline-block font-semibold text-cobalt hover:underline">
-              See what each integration checks
-            </Link>
+      <div className="mx-auto grid max-w-[120rem] grid-cols-[minmax(0,1fr)] gap-10 px-4 py-20 sm:px-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-16 lg:px-12 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] 2xl:px-16">
+        <div className="lg:sticky lg:top-24 lg:self-start">
+          <h2 className="text-3xl font-bold sm:text-4xl">Your work proves itself</h2>
+          <p className="mt-3 max-w-xl text-lg text-slate">
+            No honour system. Each check reads the account you already use, or your phone, and only real progress
+            counts. Here’s what gets through and what doesn’t.
+          </p>
+
+          <div role="tablist" aria-label="Kinds of challenge" aria-orientation="vertical" className="-mx-4 mt-8 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:gap-1 lg:overflow-visible lg:px-0">
+            {CHECK_GROUPS.map((g, i) => {
+              const on = g.id === active
+              return (
+                <button
+                  key={g.id}
+                  ref={(el) => void (tabs.current[i] = el)}
+                  id={`checks-tab-${g.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  aria-controls="checks-panel"
+                  tabIndex={on ? 0 : -1}
+                  onClick={() => setActive(g.id)}
+                  onKeyDown={(e) => onKey(e, i)}
+                  className={cx(
+                    'flex shrink-0 items-center justify-between gap-4 rounded-xl px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt lg:w-full',
+                    on ? 'bg-cobalt-soft text-ink ring-2 ring-cobalt ring-inset' : 'bg-ground text-ink hover:bg-ink/[0.06] lg:bg-transparent',
+                  )}
+                >
+                  <span className="font-semibold whitespace-nowrap">{g.title}</span>
+                  <span className={cx('hidden items-center gap-1.5 sm:flex', !on && 'opacity-60')} aria-hidden>
+                    {g.providers.map((p) => (
+                      <ProviderMark key={p} provider={p} size={15} />
+                    ))}
+                  </span>
+                </button>
+              )
+            })}
           </div>
-          <ul data-reveal="providers" className="grid grid-cols-[minmax(0,1fr)] gap-px overflow-hidden rounded-2xl bg-line ring-1 ring-line sm:grid-cols-2">
-            {checks.map((c) => (
-              <li key={c.provider} className="bg-surface p-6">
-                <div className="flex items-center gap-2.5">
-                  <ProviderMark provider={c.provider} size={22} />
-                  <h3 className="font-sans text-lg font-semibold">{providerTitle[c.provider]}</h3>
-                  {comingSoon(c.provider) && <ComingSoonTag />}
-                </div>
-                <ul className="mt-3 space-y-1 text-[15px] text-slate">
-                  {c.what.map((w) => (
-                    <li key={w}>{w}</li>
-                  ))}
-                </ul>
-              </li>
-            ))}
+
+          <Link to="/verification" className="mt-6 hidden font-semibold text-cobalt hover:underline lg:inline-block">
+            See every rule for each check
+          </Link>
+        </div>
+
+        <div id="checks-panel" role="tabpanel" aria-labelledby={`checks-tab-${group.id}`} key={group.id} className="checks-panel min-w-0">
+          <p className="text-lg text-slate">{group.blurb}</p>
+          <ul className="mt-6 divide-y divide-line border-y border-line">
+            {group.providers.map((p) => {
+              const c = checkFor(p)
+              if (!c) return null
+              return (
+                <li key={p} className="grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-4 py-7 md:grid-cols-[13rem_minmax(0,1fr)_minmax(0,1fr)]">
+                  <div className="flex flex-wrap items-center gap-2.5 md:flex-col md:items-start">
+                    <span className="flex items-center gap-2.5">
+                      <ProviderMark provider={p} size={22} />
+                      <h3 className="font-sans text-lg font-semibold">{providerTitle[p]}</h3>
+                    </span>
+                    {comingSoon(p) && <ComingSoonTag />}
+                  </div>
+                  <div>
+                    <h4 className="font-sans text-sm font-semibold text-calm">Counts</h4>
+                    <ul className="mt-2 space-y-1.5 text-[15px]">
+                      {c.counts.slice(0, 3).map((w) => (
+                        <li key={w} className="flex gap-2.5">
+                          <Check size={16} strokeWidth={3} className="mt-1 shrink-0 text-calm" aria-hidden />
+                          {w}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <h4 className="font-sans text-sm font-semibold text-miss">Doesn’t count</h4>
+                    <ul className="mt-2 space-y-1.5 text-[15px] text-slate">
+                      {c.ignored.slice(0, 3).map((w) => (
+                        <li key={w} className="flex gap-2.5">
+                          <X size={16} strokeWidth={3} className="mt-1 shrink-0 text-miss" aria-hidden />
+                          <span className="line-through decoration-miss/40 decoration-1">{w}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </li>
+              )
+            })}
           </ul>
+          <Link to="/verification" className="mt-6 inline-block font-semibold text-cobalt hover:underline lg:hidden">
+            See every rule for each check
+          </Link>
         </div>
       </div>
     </section>

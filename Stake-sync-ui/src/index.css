@@ -310,3 +310,16 @@
   color: oklch(82% 0.04 250);
 }
 }
+
+/* Landing checks: a new group fades in when picked (user-triggered only) */
+@media (prefers-reduced-motion: no-preference) {
+  .checks-panel {
+    animation: checks-in 220ms ease-out;
+  }
+}
+@keyframes checks-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
