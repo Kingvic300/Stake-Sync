@@ -173,3 +173,130 @@
     background-color: color-mix(in oklch, white 18%, transparent);
   }
 }
+
+
+/* ---------- Dark theme: chosen ([data-theme="dark"]) or following the device ---------- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ground: oklch(16.5% 0.018 272);
+  --color-surface: oklch(21% 0.022 272);
+  /* ink stays a dark fill (cards, scrims); text uses --color-fg */
+  --color-ink: oklch(27% 0.03 272);
+  --color-fg: oklch(95.5% 0.008 265);
+  --color-slate: oklch(74% 0.025 266);
+  --color-line: oklch(32% 0.022 270);
+  --color-tile: oklch(29% 0.02 270);
+  --color-cobalt: oklch(58% 0.22 266);
+  --color-cobalt-deep: oklch(80% 0.12 268);
+  --color-cobalt-soft: oklch(30% 0.08 268);
+  --color-gold: oklch(78% 0.159 78.8);
+  --color-gold-ink: oklch(84% 0.13 82);
+  --color-gold-soft: oklch(30% 0.06 82);
+  --color-miss: oklch(66% 0.19 23);
+  --color-miss-soft: oklch(30% 0.07 20);
+  --color-calm: oklch(70% 0.13 160);
+  --color-calm-soft: oklch(28% 0.05 160);
+  --shadow-lift: 0 1px 0 oklch(0% 0 0 / 0.3), 0 8px 24px -12px oklch(0% 0 0 / 0.6);
+  --shadow-sheet: 0 -1px 0 oklch(0% 0 0 / 0.3), 0 24px 64px -16px oklch(0% 0 0 / 0.7);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+  color-scheme: dark;
+  --color-ground: oklch(16.5% 0.018 272);
+  --color-surface: oklch(21% 0.022 272);
+  /* ink stays a dark fill (cards, scrims); text uses --color-fg */
+  --color-ink: oklch(27% 0.03 272);
+  --color-fg: oklch(95.5% 0.008 265);
+  --color-slate: oklch(74% 0.025 266);
+  --color-line: oklch(32% 0.022 270);
+  --color-tile: oklch(29% 0.02 270);
+  --color-cobalt: oklch(58% 0.22 266);
+  --color-cobalt-deep: oklch(80% 0.12 268);
+  --color-cobalt-soft: oklch(30% 0.08 268);
+  --color-gold: oklch(78% 0.159 78.8);
+  --color-gold-ink: oklch(84% 0.13 82);
+  --color-gold-soft: oklch(30% 0.06 82);
+  --color-miss: oklch(66% 0.19 23);
+  --color-miss-soft: oklch(30% 0.07 20);
+  --color-calm: oklch(70% 0.13 160);
+  --color-calm-soft: oklch(28% 0.05 160);
+  --shadow-lift: 0 1px 0 oklch(0% 0 0 / 0.3), 0 8px 24px -12px oklch(0% 0 0 / 0.6);
+  --shadow-sheet: 0 -1px 0 oklch(0% 0 0 / 0.3), 0 24px 64px -16px oklch(0% 0 0 / 0.7);
+  }
+}
+:root[data-theme="dark"] body,
+:root[data-theme="dark"] .text-ink,
+:root[data-theme="dark"] .hover\:text-ink:hover,
+:root[data-theme="dark"] .group:hover .group-hover\:text-ink,
+:root[data-theme="dark"] .marker\:text-ink ::marker {
+  color: var(--color-fg);
+}
+/* White fills sit on dark: use a raised surface so ink text on them stays readable. */
+:root[data-theme="dark"] .bg-white,
+:root[data-theme="dark"] .hover\:bg-white:hover,
+:root[data-theme="dark"] .group:hover .group-hover\:bg-white {
+  background-color: oklch(25% 0.025 272);
+}
+:root[data-theme="dark"] .bg-ink\/5,
+:root[data-theme="dark"] .hover\:bg-ink\/5:hover {
+  background-color: oklch(100% 0 0 / 0.06);
+}
+/* Selected outlines are ink in light mode; cobalt shows on dark. */
+:root[data-theme="dark"] .ring-ink {
+  --tw-ring-color: var(--color-cobalt);
+}
+/* Gold buttons keep dark text. */
+:root[data-theme="dark"] .bg-gold.text-ink {
+  color: oklch(21.3% 0.028 274.5);
+}
+/* cobalt-deep is a light text colour here; button hovers need a deeper fill. */
+:root[data-theme="dark"] .hover\:bg-cobalt-deep:hover,
+:root[data-theme="dark"] .active\:bg-cobalt-deep:active {
+  background-color: oklch(50% 0.22 266);
+}
+/* Two hand-picked dark text colours, lightened. */
+:root[data-theme="dark"] .text-\[oklch\(45\%_0\.17_23\)\] {
+  color: oklch(78% 0.12 23);
+}
+:root[data-theme="dark"] .text-\[oklch\(35\%_0\.05_250\)\] {
+  color: oklch(82% 0.04 250);
+}
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme="light"]) body,
+:root:not([data-theme="light"]) .text-ink,
+:root:not([data-theme="light"]) .hover\:text-ink:hover,
+:root:not([data-theme="light"]) .group:hover .group-hover\:text-ink,
+:root:not([data-theme="light"]) .marker\:text-ink ::marker {
+  color: var(--color-fg);
+}
+/* White fills sit on dark: use a raised surface so ink text on them stays readable. */
+:root:not([data-theme="light"]) .bg-white,
+:root:not([data-theme="light"]) .hover\:bg-white:hover,
+:root:not([data-theme="light"]) .group:hover .group-hover\:bg-white {
+  background-color: oklch(25% 0.025 272);
+}
+:root:not([data-theme="light"]) .bg-ink\/5,
+:root:not([data-theme="light"]) .hover\:bg-ink\/5:hover {
+  background-color: oklch(100% 0 0 / 0.06);
+}
+/* Selected outlines are ink in light mode; cobalt shows on dark. */
+:root:not([data-theme="light"]) .ring-ink {
+  --tw-ring-color: var(--color-cobalt);
+}
+/* Gold buttons keep dark text. */
+:root:not([data-theme="light"]) .bg-gold.text-ink {
+  color: oklch(21.3% 0.028 274.5);
+}
+/* cobalt-deep is a light text colour here; button hovers need a deeper fill. */
+:root:not([data-theme="light"]) .hover\:bg-cobalt-deep:hover,
+:root:not([data-theme="light"]) .active\:bg-cobalt-deep:active {
+  background-color: oklch(50% 0.22 266);
+}
+/* Two hand-picked dark text colours, lightened. */
+:root:not([data-theme="light"]) .text-\[oklch\(45\%_0\.17_23\)\] {
+  color: oklch(78% 0.12 23);
+}
+:root:not([data-theme="light"]) .text-\[oklch\(35\%_0\.05_250\)\] {
+  color: oklch(82% 0.04 250);
+}
+}

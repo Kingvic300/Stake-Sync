@@ -1,4 +1,4 @@
-import { ChevronRight, HelpCircle, KeyRound, LogOut, Plus, Scale, Settings, Trophy, User, Wallet } from 'lucide-react'
+import { ChevronRight, HelpCircle, KeyRound, LogOut, Monitor, Moon, Plus, Scale, Settings, Sun, Trophy, User, Wallet } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { personOf, useAuth } from '../auth/context'
@@ -11,6 +11,7 @@ import { gsap, prefersMotion, useGSAP } from '../lib/gsap'
 import { canManage, useMyOrgs } from '../lib/useMyOrgs'
 import { useLedger } from '../state/ledger-context'
 import { useToast } from '../toast/context'
+import { getThemePref, setThemePref, type ThemePref } from '../lib/theme'
 
 export function AccountMenu() {
   const [open, setOpen] = useState(false)
@@ -20,7 +21,10 @@ export function AccountMenu() {
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const { session, signOut } = useAuth()
-  const { available } = useLedger()
+  const ledger = useLedger()
+  // Credits are the balance until real money opens.
+  const available = ledger.realMoney ? ledger.available : ledger.credits
+  const [theme, setTheme] = useState<ThemePref>(getThemePref)
   const navigate = useNavigate()
   const toast = useToast()
   const handle = session?.username ?? ''
@@ -185,6 +189,39 @@ export function AccountMenu() {
               </span>
               Create an organization
             </button>
+          </div>
+
+          <div className="border-t border-line px-3 py-3" data-row>
+            <div className="mb-2 text-xs font-semibold text-slate" id="theme-label">
+              Theme
+            </div>
+            <div role="radiogroup" aria-labelledby="theme-label" className="grid grid-cols-3 gap-1 rounded-xl bg-ground p-1">
+              {(
+                [
+                  ['system', 'System', <Monitor key="m" size={15} />],
+                  ['light', 'Light', <Sun key="s" size={15} />],
+                  ['dark', 'Dark', <Moon key="d" size={15} />],
+                ] as const
+              ).map(([k, label, icon]) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={theme === k}
+                  onClick={() => {
+                    setThemePref(k)
+                    setTheme(k)
+                  }}
+                  className={cx(
+                    'flex h-9 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold transition-colors',
+                    theme === k ? 'bg-surface shadow-sm ring-1 ring-line' : 'text-slate hover:text-ink',
+                  )}
+                >
+                  {icon}
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="border-t border-line p-1.5">

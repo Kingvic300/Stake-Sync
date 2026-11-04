@@ -15,6 +15,7 @@ import {
   ProfilePageSkeleton,
 } from './components/Skeleton'
 import './index.css'
+import { initTheme } from './lib/theme'
 import { AppShell } from './layouts/AppShell'
 import { OrgShell } from './layouts/OrgShell'
 import { lazyPage } from './lib/lazyPage'
@@ -25,6 +26,8 @@ import { EnterCode, NotFound, RouteError } from './pages/system/Status'
 import { LedgerProvider } from './state/LedgerProvider'
 import { InboxProvider } from './notifications/InboxProvider'
 import { ToastProvider } from './toast/ToastProvider'
+
+initTheme()
 
 const router = createBrowserRouter([
   {

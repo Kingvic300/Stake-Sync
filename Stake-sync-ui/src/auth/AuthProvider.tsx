@@ -110,7 +110,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const sync = useCallback(
     (u: ApiUser) => {
       const s = load()
-      if (s?.accessToken) update(fromUser(u, s))
+      if (!s?.accessToken) return
+      // Finished onboarding here but the server never heard: say so again instead of sending them back.
+      if (s.onboarded && !u.onboarded) {
+        update({ ...fromUser(u, s), onboarded: true })
+        api<ApiUser>('/me', { method: 'PATCH', body: { onboarded: true } }).catch((e) => reportError(e, { where: 'resend onboarded' }))
+        return
+      }
+      update(fromUser(u, s))
     },
     [update],
   )
@@ -176,10 +183,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       completeOnboarding: (walletPath: WalletPath, interests?: string[]) => {
         if (!session) return
         update({ ...session, onboarded: true, walletPath })
-        // If this doesn't land, the next sign-in simply offers onboarding again.
-        api<ApiUser>('/me', { method: 'PATCH', body: { onboarded: true, fundingPreference: walletPath === 'connect' ? 'wallet' : 'local', ...(interests?.length ? { interests } : {}) } })
+        // "Onboarded" goes on its own so nothing else in the request can stop it from being saved;
+        // if it still doesn't land, the next load resends it (see sync).
+        api<ApiUser>('/me', { method: 'PATCH', body: { onboarded: true } })
           .then(sync)
           .catch((e) => reportError(e, { where: 'complete onboarding' }))
+        api<ApiUser>('/me', { method: 'PATCH', body: { fundingPreference: walletPath === 'connect' ? 'wallet' : 'local', ...(interests?.length ? { interests } : {}) } }).catch((e) =>
+          reportError(e, { where: 'save onboarding preferences' }),
+        )
       },
       signOut: () => {
         // End the session on the server too, so a copied token stops working. Signing out never waits on it.
