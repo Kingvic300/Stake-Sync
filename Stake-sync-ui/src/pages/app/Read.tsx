@@ -2,7 +2,10 @@ import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Clock, Eye, Load
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
+import { Assistant } from '../../components/Assistant'
+import { Logo } from '../../components/Logo'
 import { Bone } from '../../components/Skeleton'
+import { ThemeToggle } from '../../components/ThemeToggle'
 import { RetryPanel } from '../../components/RetryPanel'
 import { Button } from '../../components/ui'
 import { api, ApiError, apiFile } from '../../lib/api'
@@ -107,6 +110,7 @@ function Frame({
   progress,
   children,
   right,
+  help = true,
 }: {
   id: string
   title?: string
@@ -115,15 +119,19 @@ function Frame({
   progress?: number
   children: React.ReactNode
   right?: React.ReactNode
+  /** The help assistant; off while a quiz is open */
+  help?: boolean
 }) {
   return (
     <div className="flex min-h-dvh flex-col bg-ground">
       <header className="sticky top-0 z-30 border-b border-line/80 bg-ground/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
+        <div className="flex h-16 w-full items-center gap-2 px-4 sm:gap-3 sm:px-6">
+          <Logo to="/overview" compact />
+          <span className="mx-1 hidden h-7 w-px bg-line sm:block" aria-hidden />
           <Link to={`/c/${encodeURIComponent(id)}`} aria-label="Back to the challenge" className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-tile">
             <ArrowLeft size={20} />
           </Link>
-          <span className="hidden size-10 shrink-0 place-items-center rounded-xl bg-cobalt-soft text-cobalt-deep sm:grid" aria-hidden>
+          <span className="hidden size-10 shrink-0 place-items-center rounded-xl bg-cobalt-soft text-cobalt-deep md:grid" aria-hidden>
             <BookOpen size={19} />
           </span>
           <div className="min-w-0 flex-1">
@@ -131,6 +139,7 @@ function Frame({
             {subtitle && <p className="truncate text-sm leading-tight text-slate">{subtitle}</p>}
           </div>
           {right}
+          <ThemeToggle />
         </div>
         {progress !== undefined && (
           <div className="h-[3px] w-full bg-line/60" role="progressbar" aria-label="Reading position" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
@@ -141,6 +150,7 @@ function Frame({
       <main id="main" className="flex-1 pb-16">
         {children}
       </main>
+      {help && <Assistant />}
     </div>
   )
 }
@@ -285,6 +295,7 @@ function Reader({ id, t }: { id: string; t: Today }) {
       title={t.book.title}
       subtitle={preview ? `Host preview · ${t.book.pageCount} pages` : `Day ${t.day} · pages ${first}–${last}`}
       progress={total > 1 ? (page - first) / (total - 1) : 1}
+      help={!quizOpen}
       right={
         preview ? (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-tile px-3 py-1.5 text-sm font-semibold">

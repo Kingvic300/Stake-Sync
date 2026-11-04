@@ -66,6 +66,8 @@ export interface Person {
   name: string
   handle: string
   hue: number
+  /** Their uploaded photo; initials show without one */
+  avatarUrl?: string | null
 }
 
 export interface Org {
@@ -267,6 +269,8 @@ export interface OrgRank {
   slug: string
   person: Person
   active: number
+  /** People in the organization */
+  members?: number
   rate: number
   challenges: number
   sponsored: number

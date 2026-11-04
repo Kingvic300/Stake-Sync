@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Info, Minus } from 'lucide-react'
+import { ArrowDown, ArrowUp, Crown, Info, Minus } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Tabs } from '../../components/Tabs'
@@ -137,6 +137,59 @@ export function Leaderboard() {
   )
 }
 
+// Medal steps, in rank order. Dark text on every step in both themes.
+const STEPS = [
+  { place: '1st', step: 'h-32 sm:h-44', fill: 'bg-gradient-to-b from-[oklch(84%_0.15_86)] to-[oklch(70%_0.15_74)]', ring: 'ring-[oklch(78%_0.16_80)]', avatar: 84 },
+  { place: '2nd', step: 'h-24 sm:h-32', fill: 'bg-gradient-to-b from-[oklch(90%_0.01_265)] to-[oklch(76%_0.016_265)]', ring: 'ring-[oklch(82%_0.012_265)]', avatar: 64 },
+  { place: '3rd', step: 'h-16 sm:h-24', fill: 'bg-gradient-to-b from-[oklch(78%_0.09_58)] to-[oklch(64%_0.11_50)]', ring: 'ring-[oklch(72%_0.1_55)]', avatar: 64 },
+]
+const STEP_TEXT = 'text-[oklch(21.3%_0.028_274.5)]'
+
+/** Top three on a podium: 2nd, 1st, 3rd, with open spots until three people have shown up. */
+function Podium({ rows, me }: { rows: PersonRank[]; me?: string }) {
+  return (
+    <section aria-label="Top three" className="mt-6 overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70">
+      <ol data-podium className="grid grid-cols-3 items-end gap-2 px-3 pt-10 sm:gap-6 sm:px-10">
+        {[1, 0, 2].map((i) => {
+          const r = rows[i]
+          const s = STEPS[i]
+          return (
+            <li key={i} className="flex min-w-0 flex-col items-center text-center">
+              {r ? (
+                <Link to={`/u/${r.person.handle}`} className="group flex w-full min-w-0 flex-col items-center">
+                  <span className="relative">
+                    {i === 0 && <Crown size={28} aria-hidden className="absolute -top-8 left-1/2 -translate-x-1/2 text-gold" />}
+                    <span className={cx('block rounded-full ring-4 ring-offset-2 ring-offset-surface', s.ring)}>
+                      <Avatar person={r.person} size={s.avatar} />
+                    </span>
+                    <span className={cx('absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full px-2 py-0.5 text-xs font-bold shadow-sm', s.fill, STEP_TEXT)}>{s.place}</span>
+                  </span>
+                  <span className="mt-4 max-w-full truncate font-semibold group-hover:text-cobalt sm:text-lg">{r.person.handle === me ? 'You' : r.person.name}</span>
+                  <span className="max-w-full truncate text-sm text-slate">{r.top ?? 'Getting started'}</span>
+                  <span className="mt-3 font-display text-3xl font-bold tabular sm:text-4xl" data-score={r.verified30 ?? 0}>
+                    {r.verified30 ?? 0}
+                  </span>
+                  <span className="text-xs text-slate sm:text-sm">days verified, 30d</span>
+                  <span className="mt-1 hidden text-sm text-slate sm:block">
+                    {r.consistency ?? 0}% consistent · {r.streak}-day streak
+                  </span>
+                </Link>
+              ) : (
+                <div className="flex flex-col items-center opacity-70">
+                  <span className="grid size-16 place-items-center rounded-full border-2 border-dashed border-line font-display text-xl font-bold text-slate">?</span>
+                  <span className="mt-4 font-semibold">Open spot</span>
+                  <span className="text-sm text-slate">Verify a day to claim it</span>
+                </div>
+              )}
+              <div className={cx('mt-5 grid w-full place-items-start justify-center rounded-t-2xl pt-3 font-display text-3xl font-bold sm:text-4xl', s.step, s.fill, STEP_TEXT)}>{i + 1}</div>
+            </li>
+          )
+        })}
+      </ol>
+    </section>
+  )
+}
+
 /** The signed-in person's handle. */
 function useMe() {
   return useAuth().session?.username
@@ -148,7 +201,7 @@ function People({ rows }: { rows: PersonRank[] }) {
     return (
       <div className="mt-6 rounded-3xl bg-surface px-6 py-14 text-center ring-1 ring-line/70">
         <h2 className="text-2xl font-bold">No one ranked here yet</h2>
-        <p className="mt-1 text-slate">Finish a challenge in this category to be the first.</p>
+        <p className="mt-1 text-slate">Verify a day in this category to be the first.</p>
       </div>
     )
   }
@@ -158,44 +211,7 @@ function People({ rows }: { rows: PersonRank[] }) {
 
   return (
     <>
-      <ol data-podium className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-3">
-        {podium.map((r, i) => (
-          <li
-            key={r.person.handle}
-            className={cx(
-              'relative overflow-hidden rounded-3xl p-5 sm:p-6',
-              i === 0 ? 'bg-ink text-white sm:order-2' : 'bg-surface ring-1 ring-line/70',
-              i === 1 && 'sm:order-1 sm:mt-6',
-              i === 2 && 'sm:order-3 sm:mt-6',
-            )}
-          >
-            <div className="flex items-center justify-between">
-              <span className={cx('font-display text-4xl font-bold tabular', i === 0 ? 'text-gold' : 'text-slate/40')}>{i + 1}</span>
-              <Change n={r.change} />
-            </div>
-            <div className="mt-4 flex items-center gap-3">
-              <Avatar person={r.person} size={48} />
-              <div className="min-w-0">
-                <div className="truncate text-lg font-semibold">{r.person.handle === me ? 'You' : r.person.name}</div>
-                <div className={cx('text-sm', i === 0 ? 'text-white/60' : 'text-slate')}>{r.top}</div>
-              </div>
-            </div>
-            <div className="mt-5 flex items-end justify-between">
-              <div>
-                <div className={cx('text-sm', i === 0 ? 'text-white/60' : 'text-slate')}>Days verified, 30d</div>
-                <div className="font-display text-3xl font-bold tabular" data-score={r.verified30 ?? 0}>
-                  {r.verified30 ?? 0}
-                </div>
-              </div>
-              <div className={cx('text-right text-sm', i === 0 ? 'text-white/70' : 'text-slate')}>
-                {r.consistency ?? 0}% consistent
-                <br />
-                {r.streak}-day streak
-              </div>
-            </div>
-          </li>
-        ))}
-      </ol>
+      <Podium rows={podium} me={me} />
 
       <div className="mt-6 overflow-x-auto rounded-3xl bg-surface ring-1 ring-line/70">
         <table className="w-full text-[15px]">
@@ -244,11 +260,10 @@ function PersonRow({ r, rank }: { r: PersonRank; rank: number }) {
           <Avatar person={r.person} size={32} />
           <span>
             <span className="block font-semibold">{you ? 'You' : r.person.name}</span>
-            {r.org && <span className="block text-sm text-slate">{r.org}</span>}
           </span>
         </Link>
       </td>
-      <td className="hidden py-3.5 text-slate lg:table-cell">{r.top}</td>
+      <td className="hidden py-3.5 text-slate lg:table-cell">{r.top ?? 'Getting started'}</td>
       <td className="hidden py-3.5 text-right tabular lg:table-cell">{r.completed}</td>
       <td className="hidden py-3.5 text-right tabular sm:table-cell">{r.consistency ?? 0}%</td>
       <td className="hidden py-3.5 text-right tabular md:table-cell">{r.streak}d</td>
@@ -268,6 +283,7 @@ function Orgs({ rows }: { rows: OrgRank[] }) {
             <th className="w-20 px-5 py-3 font-normal">Rank</th>
             <th className="py-3 font-normal">Organization</th>
             <th className="w-32 py-3 font-normal sm:w-56">Completion</th>
+            <th className="hidden py-3 text-right font-normal sm:table-cell">Members</th>
             <th className="hidden py-3 text-right font-normal sm:table-cell">Active</th>
             <th className="hidden py-3 text-right font-normal md:table-cell">Challenges</th>
             <th className="hidden px-5 py-3 text-right font-normal md:table-cell">Sponsored</th>
@@ -303,6 +319,7 @@ function Orgs({ rows }: { rows: OrgRank[] }) {
                     <span className="w-10 text-right font-semibold tabular">{o.rate}%</span>
                   </span>
                 </td>
+                <td className="hidden py-3.5 text-right tabular sm:table-cell">{(o.members ?? 0).toLocaleString('en-US')}</td>
                 <td className="hidden py-3.5 text-right tabular sm:table-cell">{o.active.toLocaleString('en-US')}</td>
                 <td className="hidden py-3.5 text-right tabular md:table-cell">{o.challenges}</td>
                 <td className="hidden px-5 py-3.5 text-right tabular md:table-cell">{o.sponsored ? usd(o.sponsored) : '–'}</td>

@@ -72,6 +72,9 @@ export function Explore() {
 
   // Open and running challenges; filtering and sorting happen here so they respond instantly.
   const source = useApiData('/challenges?limit=50', (r: { items: Challenge[] }) => r.items)
+  // Finished ones aren't in the main list: settling (results being paid out) and ended, newest first.
+  const settling = useApiData('/challenges?status=settling&sort=new&limit=12', (r: { items: Challenge[] }) => r.items)
+  const ended = useApiData('/challenges?status=ended&sort=new&limit=12', (r: { items: Challenge[] }) => r.items)
   const visible = useMemo(() => (source.data ?? []).filter((c) => c.status !== 'ended'), [source.data])
   const filtering = q !== '' || cat !== null || activeCount(filters) > 0
   const results = useMemo(() => {
@@ -97,6 +100,8 @@ export function Explore() {
   const sponsored = visible.filter((c) => c.sponsorPool >= 2500 && c.privacy === 'public').slice(0, 2)
   const soon = visible.filter((c) => c.status === 'open').sort((a, b) => a.joinBy.localeCompare(b.joinBy))
   const trending = visible.filter(isTrending).sort((a, b) => trendScore(b) - trendScore(a))
+  const live = visible.filter((c) => c.status === 'live').sort((a, b) => b.participants - a.participants)
+  const finished = [...(settling.data ?? []), ...(ended.data ?? [])].slice(0, 12)
 
   return (
     <div ref={list} className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
@@ -228,6 +233,14 @@ export function Explore() {
             </Section>
           )}
 
+          {live.length > 0 && (
+            <Section title="Live now" intro="Running right now. Joining has closed, but you can follow along.">
+              {live.slice(0, 8).map((c) => (
+                <ChallengeRow key={c.id} c={c} />
+              ))}
+            </Section>
+          )}
+
           {trending.length > 0 && (
             <Section title="Trending" intro="Drawing the most people right now.">
               {trending.slice(0, 5).map((c) => (
@@ -236,7 +249,15 @@ export function Explore() {
             </Section>
           )}
 
-          {!sponsored.length && !soon.length && !trending.length && (
+          {finished.length > 0 && (
+            <Section title="Recently ended" intro="Finished challenges. Open one to see who made it.">
+              {finished.map((c) => (
+                <ChallengeRow key={c.id} c={c} />
+              ))}
+            </Section>
+          )}
+
+          {!sponsored.length && !soon.length && !trending.length && !live.length && !finished.length && (
             <p className="mt-12 rounded-3xl bg-surface p-8 text-center text-slate ring-1 ring-line/70">No open challenges yet. Create the first one.</p>
           )}
         </>

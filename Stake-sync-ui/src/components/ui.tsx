@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import type { Person, ProofState, Provider } from '../data/types'
 import { cx } from '../lib/format'
@@ -50,8 +51,23 @@ export function Avatar({ person, size = 36, src }: { person: Person; size?: numb
     .slice(0, 2)
     .map((w) => w[0])
     .join('')
-  if (src) {
-    return <img src={src} alt="" aria-hidden width={size} height={size} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />
+  // Their photo wherever they appear; initials if there isn't one or it won't load.
+  const photo = src ?? person.avatarUrl ?? undefined
+  const [broken, setBroken] = useState<string | null>(null)
+  if (photo && broken !== photo) {
+    return (
+      <img
+        src={photo}
+        alt=""
+        aria-hidden
+        width={size}
+        height={size}
+        loading="lazy"
+        onError={() => setBroken(photo)}
+        className="shrink-0 rounded-full object-cover"
+        style={{ width: size, height: size }}
+      />
+    )
   }
   return (
     <span

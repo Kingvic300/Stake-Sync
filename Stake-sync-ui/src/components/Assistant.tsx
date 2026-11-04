@@ -325,9 +325,54 @@ function Markdown({ text, onNavigate }: { text: string; onNavigate: () => void }
   )
 }
 
+/** Paths the assistant tends to guess, mapped to the real page. */
+const ALIASES: Record<string, string> = {
+  '/challenges': '/explore',
+  '/browse': '/explore',
+  '/my-challenges': '/dashboard',
+  '/mychallenges': '/dashboard',
+  '/home': '/overview',
+  '/settings': '/profile',
+  '/account': '/profile',
+  '/help': '/how-it-works',
+  '/faq': '/how-it-works',
+}
+/** Friendly names for in-app pages, so a path reads as a link, not code. */
+const PAGE_NAMES: Record<string, string> = {
+  '/explore': 'Explore',
+  '/dashboard': 'My challenges',
+  '/overview': 'Home',
+  '/wallet': 'Wallet',
+  '/create': 'Create',
+  '/leaderboard': 'Leaderboard',
+  '/disputes': 'Disputes',
+  '/profile': 'Settings',
+  '/how-it-works': 'How it works',
+  '/verification': 'Verification',
+  '/organizations': 'Organizations',
+  '/join': 'Join with a code',
+  '/terms': 'Terms',
+  '/privacy': 'Privacy Policy',
+  '/signup': 'Sign up',
+  '/login': 'Log in',
+}
+const APP_PATH = /^\/[a-z][\w-]*(?:\/[\w.-]+)*\/?(?:\?[\w=&%-]*)?$/i
+
+function appLink(path: string, label: string | null, key: string, onNavigate: () => void) {
+  const clean = path.replace(/[.,;:!?]+$/, '')
+  const base = clean.split('?')[0].replace(/\/$/, '') || '/'
+  const to = ALIASES[base.toLowerCase()] ?? clean
+  return (
+    <Link key={key} to={to} onClick={onNavigate} className="font-semibold text-cobalt underline-offset-2 hover:underline">
+      {label ?? PAGE_NAMES[ALIASES[base.toLowerCase()] ?? base] ?? clean}
+    </Link>
+  )
+}
+
 function inline(s: string, onNavigate: () => void): ReactNode[] {
   const out: ReactNode[] = []
-  const re = /\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*|`([^`]+)`/g
+  // Markdown links, bold, code, and bare in-app paths or emails, which become links too.
+  const re = /\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*|`([^`]+)`|(?<![\w/.@])(\/[a-z][\w-]*(?:\/[\w.-]+)*\/?(?:\?[\w=&%-]+)?)(?![\w])|\b([\w.+-]+@[\w-]+\.[\w.]+\w)/gi
   let last = 0
   let m: RegExpExecArray | null
   while ((m = re.exec(s))) {
@@ -337,11 +382,7 @@ function inline(s: string, onNavigate: () => void): ReactNode[] {
       const href = m[2]
       const cls = 'font-semibold text-cobalt underline-offset-2 hover:underline'
       if (href.startsWith('/') && !href.startsWith('//')) {
-        out.push(
-          <Link key={key} to={href} onClick={onNavigate} className={cls}>
-            {m[1]}
-          </Link>,
-        )
+        out.push(appLink(href, m[1], key, onNavigate))
       } else if (/^(https?:|mailto:)/.test(href)) {
         out.push(
           <a key={key} href={href} target="_blank" rel="noreferrer" className={cls}>
@@ -353,6 +394,17 @@ function inline(s: string, onNavigate: () => void): ReactNode[] {
       }
     } else if (m[3]) {
       out.push(<strong key={key}>{m[3]}</strong>)
+    } else if (m[4] && APP_PATH.test(m[4].trim())) {
+      // A page written as code: show it as a link instead.
+      out.push(appLink(m[4].trim(), null, key, onNavigate))
+    } else if (m[5]) {
+      out.push(appLink(m[5], null, key, onNavigate))
+    } else if (m[6]) {
+      out.push(
+        <a key={key} href={`mailto:${m[6]}`} className="font-semibold text-cobalt underline-offset-2 hover:underline">
+          {m[6]}
+        </a>,
+      )
     } else if (m[4]) {
       out.push(
         <code key={key} className="rounded bg-tile px-1 py-0.5 text-[13px]">
