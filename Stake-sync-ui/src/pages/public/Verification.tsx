@@ -1,13 +1,14 @@
-import { Check, CloudOff, Eye, KeyRound, RefreshCw, ShieldCheck, X } from 'lucide-react'
+import { Check, CloudOff, X } from 'lucide-react'
 import { useRef } from 'react'
-import { CtaBand, PageIntro, SectionHead } from '../../components/marketing'
+import { CtaBand, SectionHead } from '../../components/marketing'
 import { Button, ProviderMark, ProofChip } from '../../components/ui'
 import type { ProofState, Provider } from '../../data/types'
 import { cx } from '../../lib/format'
+import { buttonClass } from '../../lib/styles'
 import { useReveal } from '../../lib/useReveal'
 import { ComingSoonTag } from '../../components/ComingSoonTag'
 import { useComingSoon } from '../../lib/comingSoon'
-import { CHECKS } from '../../data/checks'
+import { CHECK_GROUPS, checkFor } from '../../data/checks'
 
 const titles: Record<Provider, string> = {
   GitHub: 'GitHub',
@@ -31,6 +32,16 @@ const titles: Record<Provider, string> = {
   Reading: 'Reading',
 }
 
+/** One real-looking day, checked: what got through and why the rest didn't. */
+const sampleDay: { sha: string; message: string; diff: string; counts: boolean; why: string }[] = [
+  { sha: 'a3f9c1e', message: 'Add a rate limiter to the login route', diff: '+142 −8', counts: true, why: 'Counts' },
+  { sha: '7be2101', message: 'Fix spacing', diff: '+3 −3', counts: false, why: 'Formatting only' },
+  { sha: '19d0c44', message: 'Initial commit', diff: 'dated 2 Mar', counts: false, why: 'Backdated' },
+  { sha: 'c51e8a2', message: 'Write tests for the limiter', diff: '+96 −0', counts: true, why: 'Counts' },
+]
+
+const slug = (p: Provider) => `check-${p.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+
 const outage: { time: string; state: ProofState; text: string }[] = [
   { time: '8:55 pm', state: 'pending', text: 'Daily check starts for day 16' },
   { time: '8:55 pm', state: 'unavailable', text: 'GitHub API not responding. Day 16 is not counted against you.' },
@@ -45,61 +56,140 @@ export function Verification() {
 
   return (
     <div ref={root}>
-      <PageIntro
-        title="Proof, not promises"
-        intro="No honour system. Stake-Sync reads your progress from the tools you already use or counts it with your phone, checks it against meaningful criteria, and never penalises you for someone else’s outage. Photos are a last resort, and always reviewed."
-      >
-        <Button to="/signup" size="lg">
-          Get started
-        </Button>
-      </PageIntro>
+      <section className="mx-auto grid max-w-[120rem] grid-cols-[minmax(0,1fr)] gap-12 px-4 pt-14 pb-20 sm:px-6 md:pt-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:px-12 2xl:px-16">
+        <div>
+          <h1 className="text-[clamp(2.6rem,6.4vw,4.75rem)] leading-[0.98] font-extrabold tracking-[-0.035em]">Proof, not promises</h1>
+          <p className="mt-6 max-w-xl text-lg text-slate sm:text-xl">
+            Stake-Sync reads your progress from the tools you already use, or counts it with your phone. Only real work
+            counts, and someone else’s outage never counts against you. Photos are the last resort, and always reviewed.
+          </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Button to="/signup" size="lg">
+              Get started
+            </Button>
+            {/* A same-page anchor, so a plain link: the router doesn't scroll to hashes. */}
+            <a href="#checks" className={buttonClass('secondary', 'lg')}>
+              See every check
+            </a>
+          </div>
+        </div>
 
-      <section className="border-y border-line bg-surface">
+        <figure className="rounded-3xl bg-surface ring-1 ring-line/70">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
+            <div className="flex items-center gap-3">
+              <ProviderMark provider="GitHub" size={22} />
+              <div>
+                <div className="font-semibold">30 Days of Code, day 16</div>
+                <div className="text-sm text-slate">Needs one commit that changes 5 or more lines</div>
+              </div>
+            </div>
+            <ProofChip state="verified" />
+          </div>
+          <ul className="divide-y divide-line">
+            {sampleDay.map((c) => (
+              <li key={c.sha} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-5 py-3.5 sm:px-6">
+                {c.counts ? <Check size={17} strokeWidth={3} className="text-calm" aria-hidden /> : <X size={17} strokeWidth={3} className="text-miss" aria-hidden />}
+                <span className={cx('min-w-0 text-[15px] sm:truncate', !c.counts && 'text-slate line-through decoration-miss/40')}>{c.message}</span>
+                <span className={cx('text-sm font-semibold', c.counts ? 'text-calm' : 'text-miss')}>{c.why}</span>
+                <span />
+                <span className="font-mono text-xs text-slate">
+                  {c.sha} <span className="tabular">{c.diff}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <figcaption className="border-t border-line px-5 py-4 text-sm text-slate sm:px-6">
+            Two commits counted, two skipped. The day is verified, and the skipped ones are listed so you can see why.
+          </figcaption>
+        </figure>
+      </section>
+
+      <section id="checks" className="scroll-mt-20 border-y border-line bg-surface">
         <div className="mx-auto max-w-[120rem] px-4 py-20 sm:px-6 lg:px-12 2xl:px-16">
           <SectionHead
-            title="What each integration checks"
-            intro="Every challenge spells out which of these it uses. Counting raw actions is easy to game, so each one looks for real work."
+            title="What each check counts"
+            intro="Every challenge says which checks it uses. Raw counts are easy to game, so each check looks for real work and lists what it refuses."
           />
-          <div className="mt-12 space-y-4">
-            {CHECKS.map((a) => (
-              <article key={a.provider} className="grid grid-cols-[minmax(0,1fr)] gap-6 rounded-3xl bg-ground p-6 sm:p-8 lg:grid-cols-[13rem_minmax(0,1fr)_minmax(0,1fr)]">
-                <div>
-                  <div className="flex items-center gap-3">
-                    <span className="grid size-12 place-items-center rounded-2xl bg-surface ring-1 ring-line">
-                      <ProviderMark provider={a.provider} size={24} />
-                    </span>
-                    <h3 className="text-2xl font-bold">{titles[a.provider]}</h3>
+          <div className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-12 lg:grid-cols-[14rem_minmax(0,1fr)] xl:gap-20">
+            <nav aria-label="Checks" className="hidden lg:block">
+              <ul className="sticky top-24 space-y-6">
+                {CHECK_GROUPS.map((g) => (
+                  <li key={g.id}>
+                    <a href={`#group-${g.id}`} className="text-sm font-semibold text-slate hover:text-ink">
+                      {g.title}
+                    </a>
+                    <ul className="mt-2 space-y-1">
+                      {g.providers.map((p) => (
+                        <li key={p}>
+                          <a href={`#${slug(p)}`} className="flex items-center gap-2.5 rounded-lg py-1 text-[15px] hover:text-cobalt">
+                            <ProviderMark provider={p} size={15} />
+                            {titles[p]}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+
+            <nav aria-label="Kinds of check" className="-mx-4 -mb-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:hidden">
+              {CHECK_GROUPS.map((g) => (
+                <a key={g.id} href={`#group-${g.id}`} className="inline-flex h-10 shrink-0 items-center rounded-full bg-ground px-4 text-sm font-semibold ring-1 ring-line ring-inset">
+                  {g.title}
+                </a>
+              ))}
+            </nav>
+            <div className="min-w-0 space-y-16">
+              {CHECK_GROUPS.map((g) => (
+                <section key={g.id} id={`group-${g.id}`} aria-labelledby={`group-${g.id}-title`} className="scroll-mt-24">
+                  <h3 id={`group-${g.id}-title`} className="text-2xl font-bold">
+                    {g.title}
+                  </h3>
+                  <p className="mt-1 text-slate">{g.blurb}</p>
+                  <div className="mt-5 divide-y divide-line border-y border-line">
+                    {g.providers.map((p) => {
+                      const a = checkFor(p)
+                      if (!a) return null
+                      return (
+                        <article key={p} id={slug(p)} className="grid scroll-mt-24 grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-5 py-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_minmax(0,1fr)]">
+                          <div className="md:col-span-2 xl:col-span-1">
+                            <div className="flex flex-wrap items-center gap-2.5">
+                              <ProviderMark provider={p} size={22} />
+                              <h4 className="font-sans text-lg font-semibold">{titles[p]}</h4>
+                              {comingSoon(p) && <ComingSoonTag />}
+                            </div>
+                            <p className="mt-2 text-sm text-slate">{a.example}</p>
+                          </div>
+                          <div>
+                            <h5 className="font-sans text-sm font-semibold text-calm">Counts</h5>
+                            <ul className="mt-2.5 space-y-2 text-[15px]">
+                              {a.counts.map((c) => (
+                                <li key={c} className="flex items-start gap-2.5">
+                                  <Check size={16} strokeWidth={3} className="mt-1 shrink-0 text-calm" aria-hidden />
+                                  {c}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                          <div>
+                            <h5 className="font-sans text-sm font-semibold text-miss">Doesn’t count</h5>
+                            <ul className="mt-2.5 space-y-2 text-[15px] text-slate">
+                              {a.ignored.map((c) => (
+                                <li key={c} className="flex items-start gap-2.5">
+                                  <X size={16} strokeWidth={3} className="mt-1 shrink-0 text-miss" aria-hidden />
+                                  <span className="line-through decoration-miss/40 decoration-1">{c}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        </article>
+                      )
+                    })}
                   </div>
-                  {comingSoon(a.provider) && <ComingSoonTag className="mt-3" />}
-                  {a.provider === 'Health' && (
-                    <span className="mt-3 inline-flex rounded-full bg-cobalt-soft px-2.5 py-1 text-xs font-semibold text-cobalt-deep">Mobile app</span>
-                  )}
-                  <p className="mt-4 text-sm text-slate">{a.example}</p>
-                </div>
-                <div>
-                  <h4 className="font-sans text-sm font-semibold">Counts</h4>
-                  <ul data-reveal-group className="mt-3 space-y-2 text-[15px]">
-                    {a.counts.map((c) => (
-                      <li key={c} className="flex items-start gap-2.5">
-                        <Check size={17} strokeWidth={3} className="mt-0.5 shrink-0 text-cobalt" />
-                        {c}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <div>
-                  <h4 className="font-sans text-sm font-semibold">Doesn’t count</h4>
-                  <ul data-reveal-group className="mt-3 space-y-2 text-[15px] text-slate">
-                    {a.ignored.map((c) => (
-                      <li key={c} className="flex items-start gap-2.5">
-                        <X size={17} strokeWidth={3} className="mt-0.5 shrink-0 text-miss" />
-                        {c}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </article>
-            ))}
+                </section>
+              ))}
+            </div>
           </div>
         </div>
       </section>
@@ -165,25 +255,21 @@ export function Verification() {
       <section className="border-y border-line bg-surface">
         <div className="mx-auto max-w-[120rem] px-4 py-20 sm:px-6 lg:px-12 2xl:px-16">
           <SectionHead title="Built for when things break" intro="External services fail now and then. The platform plans for it." />
-          <div data-reveal-group className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-px overflow-hidden rounded-3xl bg-line ring-1 ring-line sm:grid-cols-2 lg:grid-cols-3">
+          <dl className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-16 gap-y-8 border-t border-line pt-10 sm:grid-cols-2 lg:grid-cols-3">
             {[
-              [RefreshCw, 'Automatic retries', 'Failed checks retry with backoff for up to 24 hours.'],
-              [CloudOff, 'Outage detection', 'When many checks fail at once, the provider is flagged and nobody is penalised.'],
-              [Eye, 'Delayed verification', 'Activity that shows up late, like a slow health-data sync, still counts for its day.'],
-              [ShieldCheck, 'Cached results', 'Once a day is verified it stays verified, even if the provider goes down later.'],
-              [KeyRound, 'Manual fallback', 'If automation can’t decide, a moderator reviews it through a dispute.'],
-              [Check, 'No automatic penalties', 'A technical failure can never trigger a financial penalty on its own.'],
-            ].map(([Icon, t, b]) => {
-              const I = Icon as typeof Check
-              return (
-                <div key={t as string} className="bg-surface p-6">
-                  <I size={22} className="text-cobalt" />
-                  <h3 className="mt-4 font-sans text-lg font-semibold">{t as string}</h3>
-                  <p className="mt-1 text-[15px] text-slate">{b as string}</p>
-                </div>
-              )
-            })}
-          </div>
+              ['Automatic retries', 'A check that fails is retried with backoff for up to 24 hours.'],
+              ['Outage detection', 'When many checks fail at once, the provider is flagged and nobody is penalised.'],
+              ['Late data still counts', 'Activity that shows up late, like a slow health-data sync, counts for its own day.'],
+              ['Verified stays verified', 'Once a day is verified, it stays verified, even if the provider goes down later.'],
+              ['A person decides the rest', 'If a check can’t decide, a moderator reviews it through a dispute.'],
+              ['No automatic penalties', 'A technical failure can never take your money on its own.'],
+            ].map(([t, b]) => (
+              <div key={t}>
+                <dt className="font-sans text-lg font-semibold">{t}</dt>
+                <dd className="mt-1 text-[15px] text-slate">{b}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
 
