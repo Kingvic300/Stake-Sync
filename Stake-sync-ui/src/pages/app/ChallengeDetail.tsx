@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarPlus, Check, Lock, Settings2, UserPlus, Users } from 'lucide-react'
+import { ArrowLeft, BookOpen, CalendarPlus, Check, Lock, Settings2, UserPlus, Users } from 'lucide-react'
 import { TodayProblems } from '../../components/TodayProblems'
 import { ChallengeChat } from '../../components/ChallengeChat'
 import { AtStake, RulesMatrix } from '../../components/RulesMatrix'
@@ -100,6 +100,11 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
           {c.canManage && c.status === 'open' && c.participants === 0 && (
             <Button size="sm" variant="ghost" to={`/create?edit=${encodeURIComponent(c.id)}`}>
               <Settings2 size={16} /> Edit settings
+            </Button>
+          )}
+          {c.canManage && c.providers.includes('Reading') && (
+            <Button size="sm" variant="ghost" to={`/read/${c.id}`}>
+              <BookOpen size={16} /> Preview the book
             </Button>
           )}
           {c.status !== 'ended' && (
@@ -484,6 +489,11 @@ function InCard({ c }: { c: Challenge }) {
       ) : (
         <p className="mt-2 text-white/70">Day 1 starts {shortDate(c.startsAt)}. We’ll remind you the day before.</p>
       )}
+      {started && c.providers.includes('Reading') && (
+        <Button to={`/read/${c.id}`} variant="gold" className="mt-6 w-full">
+          <BookOpen size={18} /> Read today’s pages
+        </Button>
+      )}
       {started && c.providers.includes('Camera') && (
         <Button to={`/workout/${c.id}`} variant="gold" className="mt-6 w-full">
           Start today’s set
@@ -514,7 +524,7 @@ function InCard({ c }: { c: Challenge }) {
           Sync steps from my phone
         </Button>
       )}
-      <Button to="/dashboard" variant="secondary" className={cx('w-full ring-0', started && ['Camera', 'Photo', 'Health', 'Post', 'Friends', 'Check-in'].some((x) => c.providers.includes(x as never)) ? 'mt-2' : 'mt-6')}>
+      <Button to="/dashboard" variant="secondary" className={cx('w-full ring-0', started && ['Camera', 'Photo', 'Health', 'Post', 'Friends', 'Check-in', 'Reading'].some((x) => c.providers.includes(x as never)) ? 'mt-2' : 'mt-6')}>
         Open my progress
       </Button>
       <Button variant="ghost" className="mt-2 w-full text-white hover:bg-white/10" onClick={() => setRemind(true)}>

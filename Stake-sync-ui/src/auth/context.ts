@@ -7,6 +7,8 @@ export interface Session {
   username?: string
   email: string
   bio?: string
+  /** Profile colour theme (see lib/themes) */
+  theme?: string
   /** Avatar URL from the API, or a data URL while a new photo uploads */
   avatar?: string
   onboarded: boolean
@@ -36,6 +38,7 @@ export interface ApiUser {
   emailVerified: boolean
   avatarUrl: string | null
   bio: string | null
+  profileTheme?: string
   onboarded: boolean
   fundingPreference: 'wallet' | 'local' | null
   connected: { provider: string; account: string; status: string }[]
@@ -49,7 +52,7 @@ export interface AuthResult {
   user: ApiUser
 }
 
-export type ProfileChanges = Partial<Pick<Session, 'name' | 'username' | 'bio' | 'avatar'>>
+export type ProfileChanges = Partial<Pick<Session, 'name' | 'username' | 'bio' | 'avatar' | 'theme'>>
 
 export interface AuthValue {
   session: Session | null

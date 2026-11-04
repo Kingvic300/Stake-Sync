@@ -116,6 +116,14 @@ function autoRows(p: Provider, m: MatrixInput): MatrixRow[] {
       const h = v.health ?? { metric: 'steps' as const, threshold: 10_000 }
       return [auto('health', daily ? (h.metric === 'steps' ? `${h.threshold.toLocaleString('en-US')} steps` : `${(h.threshold / 1000).toLocaleString('en-US')} km walked`) : m.requirement || `${plural(m.targetCount ?? 0, 'km')} walked`, 'Apple Health or Health Connect, via the app')]
     }
+    case 'Reading': {
+      const r = v.reading
+      const pages = r?.plan.length ? `${Math.round(r.plan.reduce((s, [a, b]) => s + b - a + 1, 0) / r.plan.length)} pages a day` : 'the day’s pages'
+      return [
+        auto('read', `Read ${pages} of ${r?.bookTitle || 'the book'} for ${r?.minMinutes ?? 30}+ minutes`, 'The Stake-Sync reader', 'Time only counts with the reader open. A “still reading?” check pops up every 10 minutes; miss it and the timer pauses.'),
+        auto('quiz', `Pass the day’s quiz with ${r?.passPercent ?? 60}% or more`, r?.quiz === 'host' ? 'Questions set by the host' : 'Questions written by AI from the day’s pages', `${r?.attempts ?? 2} ${(r?.attempts ?? 2) === 1 ? 'try' : 'tries'} a day.`),
+      ]
+    }
     case 'Photo':
       return [{ key: 'photo', rule: `A photo of your progress: ${v.photo?.instructions ?? 'show today’s progress clearly'}`, how: 'Photo, approved by a reviewer', kind: 'review', when, required: true, note: 'A photo waiting for review never counts as a miss.' }]
   }

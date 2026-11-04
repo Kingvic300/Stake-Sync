@@ -86,6 +86,9 @@ const marks: Record<Provider, ReactNode> = {
       <circle cx="8" cy="8" r="2.4" />
     </g>
   ),
+  Reading: (
+    <path fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" d="M8 4.2C6.6 3 4.4 2.6 1.8 2.8v9.6c2.6-.2 4.8.2 6.2 1.4 1.4-1.2 3.6-1.6 6.2-1.4V2.8C11.6 2.6 9.4 3 8 4.2Zm0 0v9.6" />
+  ),
   GitHub: (
     <path
       fill="currentColor"
@@ -187,6 +190,7 @@ const markColor: Record<Provider, string> = {
   Camera: 'text-[oklch(55%_0.17_160)]',
   Health: 'text-[oklch(60%_0.2_15)]',
   Photo: 'text-[oklch(50%_0.12_250)]',
+  Reading: 'text-[oklch(55%_0.15_45)]',
   GitHub: 'text-ink',
   Solana: 'text-[oklch(55%_0.2_300)]',
   LeetCode: 'text-[oklch(65%_0.16_60)]',

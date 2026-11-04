@@ -42,7 +42,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {createPortal(
         <section
           aria-label="Notifications"
-          className="pointer-events-none fixed inset-x-0 bottom-20 z-[70] flex flex-col items-center gap-2 px-4 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:items-end lg:bottom-6"
+          // Top right, under the header: the bottom-right corner belongs to the help assistant.
+          className="pointer-events-none fixed inset-x-0 top-[4.5rem] z-[70] flex flex-col items-center gap-2 px-4 sm:inset-x-auto sm:right-6 sm:items-end"
         >
           {toasts.map((t) => (
             <ToastItem key={t.id} t={t} onDismiss={() => dismiss(t.id)} />
@@ -64,7 +65,7 @@ function ToastItem({ t, onDismiss }: { t: Toast; onDismiss: () => void }) {
   const { contextSafe } = useGSAP(
     () => {
       if (!prefersMotion()) return
-      gsap.from(el.current, { y: 16, scale: 0.96, autoAlpha: 0, duration: 0.35, ease: 'back.out(1.6)' })
+      gsap.from(el.current, { y: -16, scale: 0.96, autoAlpha: 0, duration: 0.35, ease: 'back.out(1.6)' })
       gsap.fromTo('[data-life]', { scaleX: 1 }, { scaleX: 0, duration: life / 1000, ease: 'none', transformOrigin: 'left center' })
     },
     { scope: el },

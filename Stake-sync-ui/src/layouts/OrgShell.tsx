@@ -15,6 +15,7 @@ import { ExportSheet, InviteSheet } from '../pages/org/OrgSheets'
 import { AccountMenu } from './AccountMenu'
 import { NotificationsMenu } from './NotificationsMenu'
 import { useToast } from '../toast/context'
+import { Assistant } from '../components/Assistant'
 
 const nav = [
   { to: '', label: 'Overview', icon: LayoutDashboard },
@@ -116,6 +117,7 @@ export function OrgShell() {
               <Outlet context={{ d, refresh: src.refresh, setOrg, openSheet: setSheet } satisfies OrgWorkspace} />
             )}
           </main>
+          <Assistant />
         </div>
       )}
 

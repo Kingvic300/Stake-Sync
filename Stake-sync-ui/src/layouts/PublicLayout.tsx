@@ -8,6 +8,7 @@ import { SiteFooter } from '../components/SiteFooter'
 import { Button } from '../components/ui'
 import { cx } from '../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../lib/gsap'
+import { Assistant } from '../components/Assistant'
 
 const pages = [
   ['/how-it-works', 'How it works'],
@@ -111,6 +112,7 @@ export function PublicLayout() {
       <main id="main" className="flex-1">
         <Outlet />
       </main>
+      <Assistant />
       <SiteFooter />
       <ScrollToTop />
     </div>

@@ -1,4 +1,4 @@
-import { Camera, CalendarPlus, ClipboardCheck, Check, ChevronDown, Hourglass, ImagePlus, Plus, Scale, Share2, Snowflake, Trophy } from 'lucide-react'
+import { BookOpen, Camera, CalendarPlus, ClipboardCheck, Check, ChevronDown, Hourglass, ImagePlus, Plus, Scale, Share2, Snowflake, Trophy } from 'lucide-react'
 import { ShareSheet } from '../../components/ShareSheet'
 import { lazy, Suspense, useRef, useState } from 'react'
 import { Link } from 'react-router'
@@ -139,6 +139,7 @@ function ChallengeProgress({ p, c, hosting, onChanged }: { p: Participation; c: 
   // Fitness and photo challenges are proved here, not by a connected account.
   const due = !notStarted && todayState !== 'verified'
   const camera = due && c.providers.includes('Camera')
+  const reading = due && c.providers.includes('Reading')
   const photoDue = due && c.providers.includes('Photo') && todayState !== 'pending'
 
   return (
@@ -218,8 +219,13 @@ function ChallengeProgress({ p, c, hosting, onChanged }: { p: Participation; c: 
             </div>
           </div>
 
-          {(camera || photoDue) && (
+          {(camera || photoDue || reading) && (
             <div className="grid gap-2">
+              {reading && (
+                <Button to={`/read/${c.id}`} variant="gold" className="w-full">
+                  <BookOpen size={18} /> Read today’s pages
+                </Button>
+              )}
               {camera && (
                 <Button to={`/workout/${c.id}`} variant="gold" className="w-full">
                   <Camera size={18} /> Record today’s set

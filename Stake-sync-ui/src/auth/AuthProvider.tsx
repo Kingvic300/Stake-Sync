@@ -45,6 +45,7 @@ function fromUser(u: ApiUser, base: Partial<Session> = {}): Session {
     email: u.email ?? '',
     emailVerified: u.emailVerified,
     bio: u.bio ?? undefined,
+    theme: u.profileTheme ?? 'ink',
     avatar: u.avatarUrl ?? undefined,
     onboarded: u.onboarded,
     walletPath: u.fundingPreference === 'wallet' ? 'connect' : u.fundingPreference === 'local' ? 'local' : base.walletPath,
@@ -142,6 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (changes.name !== undefined && changes.name !== before.name) body.name = changes.name
         if (changes.username !== undefined && changes.username !== before.username) body.handle = changes.username
         if (changes.bio !== undefined && changes.bio !== (before.bio ?? '')) body.bio = changes.bio
+        if (changes.theme !== undefined && changes.theme !== (before.theme ?? 'ink')) body.profileTheme = changes.theme
         if (Object.keys(body).length) sync(await api<ApiUser>('/me', { method: 'PATCH', body }))
         if (changes.avatar?.startsWith('data:')) {
           const form = new FormData()
@@ -153,7 +155,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch (e) {
         // Put back what the server has, and let the screen say why.
         const s = load()
-        if (s) update({ ...s, name: before.name, username: before.username, bio: before.bio, avatar: before.avatar })
+        if (s) update({ ...s, name: before.name, username: before.username, bio: before.bio, theme: before.theme, avatar: before.avatar })
         throw e
       }
     }

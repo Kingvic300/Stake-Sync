@@ -8,6 +8,7 @@ import { useLedger } from '../state/ledger-context'
 import { NetworkSwitcher } from '../components/NetworkSwitcher'
 import { AccountMenu } from './AccountMenu'
 import { NotificationsMenu } from './NotificationsMenu'
+import { Assistant } from '../components/Assistant'
 
 const nav = [
   { to: '/overview', label: 'Overview', short: 'Home', icon: House },
@@ -67,6 +68,7 @@ export function AppShell() {
       <main id="main" className="flex-1 pb-24 lg:pb-12">
         <Outlet />
       </main>
+      <Assistant raised />
       <ReconnectPrompt />
 
       <nav

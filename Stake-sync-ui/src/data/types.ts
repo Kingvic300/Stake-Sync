@@ -37,9 +37,10 @@ export type Provider =
   | 'Camera'
   | 'Health'
   | 'Photo'
+  | 'Reading'
 
 /** Every provider, in the order pickers and filters list them. */
-export const PROVIDERS: Provider[] = ['GitHub', 'Solana', 'LeetCode', 'Codeforces', 'WakaTime', 'Duolingo', 'Chess.com', 'Lichess', 'Post', 'Friends', 'Check-in', 'YouTube', 'Twitch', 'Steam', 'Todoist', 'Camera', 'Health', 'Photo']
+export const PROVIDERS: Provider[] = ['GitHub', 'Solana', 'LeetCode', 'Codeforces', 'WakaTime', 'Duolingo', 'Chess.com', 'Lichess', 'Post', 'Friends', 'Check-in', 'YouTube', 'Twitch', 'Steam', 'Todoist', 'Camera', 'Health', 'Photo', 'Reading']
 
 /** The API's key for a provider ("Chess.com" is "chesscom"). */
 export const providerKey = (p: Provider) => p.toLowerCase().replace(/[^a-z]/g, '')
@@ -317,5 +318,28 @@ export interface VerificationSettings {
   camera?: { exercise: Exercise; reps: number }
   health?: { metric: 'steps' | 'distance'; threshold: number }
   photo?: { instructions: string }
+  reading?: ReadingSettings
   criteria?: Criterion[]
+}
+
+export interface QuizQuestion {
+  q: string
+  options: string[]
+  /** Index of the right option. Only hosts ever see it. */
+  answer: number
+}
+
+/** A reading challenge: the host's book, pages per day, minutes a day and the daily quiz. */
+export interface ReadingSettings {
+  bookId: string
+  bookTitle: string
+  pageCount: number
+  /** [first, last] page per day, 1-based */
+  plan: [number, number][]
+  minMinutes: number
+  quiz: 'host' | 'ai'
+  questions?: QuizQuestion[][]
+  questionsPerDay: number
+  passPercent: number
+  attempts: number
 }

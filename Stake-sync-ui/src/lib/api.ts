@@ -84,3 +84,21 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
   }
   return data as T
 }
+
+/** A private file (e.g. a reading challenge's book) as bytes, with the same sign-in and refresh as api(). */
+export async function apiFile(path: string, retried = false): Promise<ArrayBuffer> {
+  if (!BASE) throw new ApiError('The Stake-Sync API isn’t configured.', 'not_configured', 0)
+  const token = binding?.get()?.accessToken
+  let res: Response
+  try {
+    res = await fetch(`${BASE}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+  } catch {
+    throw new ApiError('We can’t reach the server. Check your connection and try again.', 'network', 0)
+  }
+  if (res.status === 401 && !retried && (await refresh())) return apiFile(path, true)
+  if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as { code?: string; message?: string } | null
+    throw new ApiError(data?.message ?? 'We couldn’t open that file. Please try again.', data?.code ?? 'error', res.status)
+  }
+  return res.arrayBuffer()
+}

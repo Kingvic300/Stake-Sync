@@ -88,6 +88,8 @@ const router = createBrowserRouter([
           { path: 'profile', element: <MySettings /> },
         ],
       },
+      // The reader is full screen, outside the app shell, so nothing distracts from the book.
+      { path: 'read/:id', element: lazyPage(() => import('./pages/app/Read'), 'Read', <AppPageSkeleton />) },
       {
         // Organization workspace: its own shell, outside the personal app.
         path: 'org/:slug',

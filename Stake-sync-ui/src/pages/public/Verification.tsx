@@ -25,6 +25,7 @@ const titles: Record<Provider, string> = {
   Camera: 'Phone camera',
   Health: 'Phone health data',
   Photo: 'Photo proof',
+  Reading: 'Reading',
 }
 
 const adapters: { provider: Provider; counts: string[]; ignored: string[]; example: string }[] = [
@@ -135,6 +136,12 @@ const adapters: { provider: Provider; counts: string[]; ignored: string[]; examp
     counts: ['A photo or a short video taken today of your progress', 'Approved by the challenge host', 'If the host doesn’t review in time, checked against the challenge rules'],
     ignored: ['Old, edited or duplicate photos and videos', 'Files whose dates don’t match the day', 'The same photo used twice or by two accounts'],
     example: 'Read 20 Pages a Day: a photo of the page you reached, approved by the host',
+  },
+  {
+    provider: 'Reading',
+    counts: ['The day’s pages of the host’s book (PDF, Word or text), read in the Stake-Sync reader', 'Minutes of reading while the reader is open', 'A “still reading?” check every 10 minutes', 'A quiz on that day’s pages, written by the host or by AI'],
+    ignored: ['Time with the reader closed or in the background', 'Time after a check went unanswered', 'Skipping pages', 'A quiz score below the host’s pass mark'],
+    example: 'Read a textbook in 90 days: 10 pages and 30 minutes a day, 60% on each quiz',
   },
 ]
 

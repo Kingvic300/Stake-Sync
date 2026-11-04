@@ -86,6 +86,7 @@ const providerNames: Record<Provider, string> = {
   Camera: 'your phone camera',
   Health: 'Apple Health or Health Connect',
   Photo: 'photo review',
+  Reading: 'in-app reading and a quiz',
 }
 
 export function verifiedBy(providers: Provider[]) {
@@ -94,6 +95,7 @@ export function verifiedBy(providers: Provider[]) {
 
 /** How a challenge's progress gets checked, in plain words. */
 export function howChecked(providers: Provider[]) {
+  if (providers.includes('Reading')) return 'You read the set pages in the Stake-Sync reader, answer a “still reading?” check every 10 minutes, then pass a short quiz'
   if (providers.includes('Photo')) return 'You upload a photo each day. It’s checked for duplicates and edits, then reviewed by people before it counts'
   if (providers.includes('Camera')) return 'Reps are counted by your phone camera in the Stake-Sync app. Sending a video of the set to the host is up to you'
   if (providers.includes('Health')) return 'Read from Apple Health or Health Connect by the Stake-Sync mobile app. Manually added data doesn’t count'

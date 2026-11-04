@@ -18,6 +18,7 @@ import { cx, usd } from '../../lib/format'
 import { useLedger } from '../../state/ledger-context'
 import { useToast } from '../../toast/context'
 import { gsap, useMotion } from '../../lib/gsap'
+import { themeOf } from '../../lib/themes'
 
 type Tab = 'achievements' | 'active' | 'history' | 'settings'
 
@@ -32,6 +33,8 @@ interface ApiProfile {
   person: { name: string; handle: string; hue: number; avatarUrl?: string | null }
   private: boolean
   bio?: string | null
+  /** Profile colour theme */
+  theme?: string
   score?: number
   joined?: string
   entered?: number
@@ -101,6 +104,8 @@ function ProfileBody({ handle, own, remote }: { handle: string; own: boolean; re
     : []
   const person = v.person
   const rate = v.rate
+  // Your own edits show at once; everyone else sees the saved theme.
+  const theme = themeOf(own ? (session?.theme ?? remote.theme) : remote.theme)
   const [editing, setEditing] = useState(false)
 
   useMotion(() => {
@@ -113,7 +118,8 @@ function ProfileBody({ handle, own, remote }: { handle: string; own: boolean; re
   return (
     <div ref={root} className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
       <section className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <div className="rounded-3xl bg-surface p-6 ring-1 ring-line/70 sm:p-8">
+        <div className="overflow-hidden rounded-3xl bg-surface p-6 ring-1 ring-line/70 sm:p-8">
+          <div aria-hidden className="-mx-6 -mt-6 mb-6 h-16 sm:-mx-8 sm:-mt-8 sm:h-20" style={{ background: theme.bg }} />
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-5 gap-y-4 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
             <div className="order-1">
               <Avatar person={person} size={80} src={own ? session?.avatar : undefined} />
@@ -183,7 +189,7 @@ function ProfileBody({ handle, own, remote }: { handle: string; own: boolean; re
           </div>
         </div>
 
-        <div className="rounded-3xl bg-ink p-6 text-white sm:p-8">
+        <div className="rounded-3xl p-6 text-white sm:p-8" style={{ background: theme.bg }}>
           <div className="flex items-start justify-between gap-4">
             <div>
               <div className="text-sm text-white/60">Commitment score</div>
@@ -201,7 +207,7 @@ function ProfileBody({ handle, own, remote }: { handle: string; own: boolean; re
                   <span className="text-white/60 tabular">{v}</span>
                 </div>
                 <div className="mt-1.5 h-1.5 rounded-full bg-white/10">
-                  <span data-bar className="block h-full rounded-full bg-cobalt" style={{ width: `${v}%` }} />
+                  <span data-bar className="block h-full rounded-full" style={{ width: `${v}%`, background: theme.accent }} />
                 </div>
               </li>
             ))}

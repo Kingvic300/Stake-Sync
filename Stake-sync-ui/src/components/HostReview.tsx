@@ -1,4 +1,4 @@
-import { Camera, Check, ExternalLink, Flag, ImageOff, Play, X } from 'lucide-react'
+import { Camera, Check, ExternalLink, Flag, ImageOff, Play, X, BookOpen } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useAuth } from '../auth/context'
 import type { Person, ProofState } from '../data/types'
@@ -15,7 +15,7 @@ import { Avatar, Button, Field, ProofChip, Tag } from './ui'
 /** GET /verification/challenges/:id/submissions */
 interface Submission {
   id: string
-  kind: 'photo' | 'camera' | 'health'
+  kind: 'photo' | 'camera' | 'health' | 'reading'
   day: number
   submitted: string
   note?: string
@@ -348,6 +348,15 @@ function Clip({ id, part, has, cover }: { id: string; part: 'main' | 'clip'; has
 }
 
 function RepsTile({ s }: { s: Submission }) {
+  if (s.kind === 'reading') {
+    return (
+      <div className="flex aspect-[4/3] flex-col items-center justify-center gap-1 bg-ink text-white">
+        <BookOpen size={22} className="text-white/60" />
+        <span className="font-display text-4xl font-bold tabular">{s.value ?? 0}%</span>
+        <span className="text-sm text-white/60">quiz score</span>
+      </div>
+    )
+  }
   const count = (
     <span className="flex items-center gap-2">
       <Camera size={18} className="text-white/60" />

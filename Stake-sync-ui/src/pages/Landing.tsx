@@ -525,6 +525,7 @@ const providerTitle: Record<Provider, string> = {
   Camera: 'Phone camera',
   Health: 'Phone health data',
   Photo: 'Photo proof',
+  Reading: 'Reading',
 }
 
 const checks: { provider: keyof typeof providerTitle & Provider; what: string[] }[] = [
@@ -543,6 +544,7 @@ const checks: { provider: keyof typeof providerTitle & Provider; what: string[] 
   { provider: 'Camera', what: ['Push-ups, sit-ups and squats', 'Counted on your phone', 'Video only if you choose'] },
   { provider: 'Health', what: ['Daily steps', 'Walking and running distance', 'Apple Health or Health Connect'] },
   { provider: 'Photo', what: ['Anything without an integration', 'Checked for edits and reuse', 'Reviewed before it counts'] },
+  { provider: 'Reading', what: ['The host’s book, read in the app', '“Still reading?” every 10 minutes', 'A quiz on what you read'] },
 ]
 
 function Verification() {

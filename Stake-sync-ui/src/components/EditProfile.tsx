@@ -6,6 +6,7 @@ import { cx } from '../lib/format'
 import { ApiError } from '../lib/api'
 import { reportError } from '../lib/report'
 import { inputClass } from '../lib/styles'
+import { THEMES, type ThemeKey } from '../lib/themes'
 import { Sheet } from './Sheet'
 import { Avatar, Button, Field } from './ui'
 import { useToast } from '../toast/context'
@@ -18,6 +19,7 @@ export function EditProfileSheet({ onClose }: { onClose: () => void }) {
   const [username, setUsername] = useState(session?.username ?? '')
   const [bio, setBio] = useState(session?.bio ?? '')
   const [avatar, setAvatar] = useState(session?.avatar)
+  const [theme, setTheme] = useState<string>(session?.theme ?? 'ink')
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
   const toast = useToast()
@@ -43,7 +45,7 @@ export function EditProfileSheet({ onClose }: { onClose: () => void }) {
     if (!valid || saving) return
     setSaving(true)
     try {
-      await updateProfile({ name: name.trim(), username, bio: bio.trim(), avatar })
+      await updateProfile({ name: name.trim(), username, bio: bio.trim(), avatar, theme })
     } catch (err) {
       setSaving(false)
       return toast({ tone: 'error', title: 'Couldn’t save your profile', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
@@ -143,6 +145,27 @@ export function EditProfileSheet({ onClose }: { onClose: () => void }) {
             className={cx(inputClass, 'mt-2 resize-none')}
           />
         </div>
+
+        <fieldset>
+          <legend className="text-sm font-semibold">Profile theme</legend>
+          <p className="mt-0.5 text-sm text-slate">The colours of your profile, as everyone sees it.</p>
+          <div className="mt-3 grid grid-cols-4 gap-2">
+            {(Object.keys(THEMES) as ThemeKey[]).map((k) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setTheme(k)}
+                aria-pressed={theme === k}
+                className={cx('rounded-2xl p-1.5 text-center ring-1 transition-shadow', theme === k ? 'ring-2 ring-cobalt' : 'ring-line hover:ring-slate/40')}
+              >
+                <span className="relative block h-10 rounded-xl" style={{ background: THEMES[k].bg }}>
+                  <span className="absolute bottom-1.5 left-1.5 h-1 w-6 rounded-full" style={{ background: THEMES[k].accent }} />
+                </span>
+                <span className="mt-1 block text-xs font-semibold">{THEMES[k].label}</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
       </form>
     </Sheet>
   )

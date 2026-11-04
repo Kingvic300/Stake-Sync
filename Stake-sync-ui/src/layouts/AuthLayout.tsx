@@ -7,6 +7,7 @@ import type { DayRecord } from '../data/types'
 import { gsap, motionOK, useGSAP } from '../lib/gsap'
 import { cx } from '../lib/format'
 import { color } from '../lib/tokens'
+import { Assistant } from '../components/Assistant'
 
 const grid: DayRecord[] = Array.from({ length: 42 }, (_, i) => ({
   day: i + 1,
@@ -50,6 +51,7 @@ export function AuthLayout() {
             <Outlet />
           </div>
         </main>
+        <Assistant />
       </div>
       <aside
         ref={art}

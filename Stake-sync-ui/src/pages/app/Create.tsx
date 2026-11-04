@@ -25,6 +25,8 @@ import { signAndSubmit, type SignBytes } from '../../wallet/sendUsdc'
 const SignButton = lazy(() => import('../../wallet/SignButton'))
 import { Select } from '../../components/Select'
 import { DatePicker } from '../../components/DatePicker'
+import { ReadingSetup } from './ReadingSetup'
+import { initialReading, readingConfig, readingDraftFrom, readingProblem, type ReadingDraft } from '../../lib/reading'
 
 const steps = ['Basics', 'Requirement', 'Rules', 'Stake', 'Strikes', 'Rewards', 'Review'] as const
 type Step = (typeof steps)[number]
@@ -47,6 +49,7 @@ const templates: Record<Provider, { days: string; count: string; unit: string; i
   Post: { days: 'a public post', count: 'public posts', unit: 'posts', ideas: '#100DaysOfCode, building in public, posting daily on X, LinkedIn, Bluesky or TikTok' },
   Camera: { days: '100 camera-counted push-ups', count: 'camera-counted push-ups', unit: 'push-ups', ideas: 'Push-ups, sit-ups or squats, counted by the phone camera' },
   Health: { days: '10,000 steps from Apple Health or Health Connect', count: 'kilometres walked', unit: 'km', ideas: 'Steps and walking distance from the phone, via the mobile app' },
+  Reading: { days: 'the day’s reading and quiz', count: 'reading days', unit: 'days', ideas: 'Read a book or textbook: set pages a day, a check every 10 minutes and a quiz' },
   Photo: { days: 'an approved photo of your progress', count: 'approved progress photos', unit: 'photos', ideas: 'Anything without an integration. Photos are reviewed before they count' },
 }
 
@@ -210,7 +213,7 @@ function ideaSummary(i: Partial<Draft>) {
   return `${providerLabel(p)} · ${i.mode === 'count' ? `${i.target} ${unit} in ${i.duration} days` : `${i.required} of ${i.duration} days`}`
 }
 
-const LENGTHS = [7, 14, 21, 30, 56, 75, 100]
+const LENGTHS = [1, 3, 7, 14, 21, 30, 56, 75, 90, 100]
 
 /** "100 days", "21-day", "6 weeks", "a month", "75 hard" → the closest length on offer. */
 function lengthFrom(text: string) {
@@ -351,6 +354,8 @@ interface Draft {
   lcList: string
   camera: { exercise: Exercise; reps: number }
   photoInstructions: string
+  /** Reading challenges: the book, pages per day and the quiz */
+  reading: ReadingDraft
   /** Extra rules beyond what the provider checks */
   criteria: Criterion[]
 }
@@ -395,6 +400,7 @@ const initial: Draft = {
   lcList: '',
   camera: { exercise: 'pushups', reps: 100 },
   photoInstructions: '',
+  reading: initialReading,
   criteria: [],
 }
 
@@ -467,16 +473,20 @@ const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
  * The earliest start date as YYYY-MM-DD in local time. A challenge starts at midnight, and the API
  * wants that at least 2 hours away (3 here, so the form doesn't pass and then fail on publish).
  */
-const earliestStart = () => {
-  const d = new Date(Date.now() + 3 * 3600_000)
+const earliestStart = (provider?: Provider) => {
+  // Reading challenges are created at least a day ahead (the API checks 24 hours; 25 here for margin).
+  const d = new Date(Date.now() + (provider === 'Reading' ? 25 : 3) * 3600_000)
   if (d.getHours() || d.getMinutes() || d.getSeconds() || d.getMilliseconds()) d.setDate(d.getDate() + 1)
   return ymd(d)
 }
 
 /** Why the start date can't be used, or null. Checked on the date's own step and again before publishing. */
-function startProblem(start: string) {
-  const min = earliestStart()
-  if (start < min) return `Pick a start date from ${new Date(`${min}T00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })} on, so people have time to join.`
+function startProblem(start: string, provider?: Provider) {
+  const min = earliestStart(provider)
+  if (start < min)
+    return provider === 'Reading'
+      ? `Reading challenges are created at least a day before they start. Pick ${new Date(`${min}T00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })} or later.`
+      : `Pick a start date from ${new Date(`${min}T00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })} on, so people have time to join.`
   if (start > inSixMonths()) return 'Pick a start date within the next six months.'
   return null
 }
@@ -528,6 +538,7 @@ function draftFrom(c: EditableChallenge): Draft {
     lcList: (v.leetcode?.schedule ?? []).map((day) => day.join(', ')).join('\n'),
     camera: v.camera ?? initial.camera,
     photoInstructions: v.photo?.instructions ?? '',
+    reading: readingDraftFrom(v.reading),
     criteria: v.criteria ?? [],
   }
 }
@@ -592,6 +603,8 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
   const dir = useRef(1)
   const i = steps.indexOf(step)
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }))
+  // Reading is checked day by day, never as a total.
+  if (d.provider === 'Reading' && d.mode !== 'days') setD((x) => ({ ...x, mode: 'days' }))
 
   useGSAP(
     () => {
@@ -616,13 +629,15 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
           ? `Add ${short(d.description.trim().length, 20)} more ${short(d.description.trim().length, 20) === 1 ? 'character' : 'characters'} to the description (20 minimum).`
           : null,
     Requirement:
-      startProblem(d.start) ??
+      startProblem(d.start, d.provider) ??
       (d.mode === 'days' ? (d.required > d.duration ? `Days needed (${d.required}) can’t be more than the challenge length (${d.duration}).` : null) : d.target > 0 ? null : 'Set a target above 0.'),
     Rules:
       badRule >= 0
         ? `Rule ${badRule + 1} needs at least 5 characters, or remove it.`
         : d.provider === 'LeetCode' && d.mode === 'days' && d.lcSource === 'list' && !parseProblemList(d.lcList).ok(d.duration)
           ? 'Fix the problem list: it needs a valid problem for each day.'
+          : d.provider === 'Reading' && readingProblem(d.reading, d.duration)
+            ? readingProblem(d.reading, d.duration)
           : d.provider === 'Steam' && !steamAppId(d.steam.appId)
             ? 'Add the Steam game: paste its store link or app ID.'
             : d.provider === 'Check-in' && d.checkin.mode === 'host' && (!d.checkin.place?.lat || (d.checkin.place.name ?? '').trim().length < 2)
@@ -638,8 +653,8 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
     Rewards: !inCredits(d) && d.pool > ledger.available ? `Your sponsor pool (${usd(d.pool)}) is more than your balance (${usd(ledger.available, { cents: true })}). Lower it or add money.` : null,
     Review: unverifiedHost
       ? `${unverifiedHost.name} isn’t verified yet. Go back to Basics and choose “Just me”.`
-      : startProblem(d.start)
-        ? `${startProblem(d.start)} Go back to Requirement to change it.`
+      : startProblem(d.start, d.provider)
+        ? `${startProblem(d.start, d.provider)} Go back to Requirement to change it.`
       : !inCredits(d) && d.pool > ledger.available ? `Your sponsor pool is more than your balance. Go back to Rewards to lower it.` : !agreed ? 'Tick the box to agree to the challenge rules and terms.' : null,
   }
   const valid = Object.fromEntries(steps.map((s) => [s, why[s] === null])) as Record<Step, boolean>
@@ -1149,7 +1164,8 @@ const SEARCH_WORDS: Partial<Record<Provider, string>> = {
   Post: 'x twitter tweet linkedin bluesky tiktok social media post posting content creator 100 days build in public',
   Camera: 'push-ups pushups squats sit-ups situps workout gym exercise reps',
   Health: 'steps walk walking run running strava fitbit garmin apple watch nike fitness distance',
-  Photo: 'photo screenshot picture instagram reels youtube shorts snapchat reading book anything else',
+  Photo: 'photo screenshot picture instagram reels youtube shorts snapchat anything else',
+  Reading: 'read reading book books textbook pdf study novel pages exam',
 }
 
 const providerLabel = (p: Provider) => ({ Post: 'Social post', Friends: 'Friend check', 'Check-in': 'Location check-in' } as Partial<Record<Provider, string>>)[p] ?? p
@@ -1157,7 +1173,7 @@ const providerLabel = (p: Provider) => ({ Post: 'Social post', Friends: 'Friend 
 /** The picker, grouped by what people want to do. Developer tools go last. */
 const GROUPS: { title: string; providers: Provider[]; categories: Category[] }[] = [
   { title: 'Fitness and showing up', providers: ['Health', 'Camera', 'Check-in'], categories: ['Fitness'] },
-  { title: 'Learning', providers: ['Duolingo'], categories: ['Learning', 'Languages'] },
+  { title: 'Learning', providers: ['Reading', 'Duolingo'], categories: ['Learning', 'Languages'] },
   { title: 'Gaming', providers: ['Chess.com', 'Lichess', 'Steam'], categories: ['Gaming'] },
   { title: 'Creators and social', providers: ['Post', 'YouTube', 'Twitch'], categories: ['Content Creation', 'Social', 'Writing'] },
   { title: 'Productivity', providers: ['Todoist'], categories: ['Productivity'] },
@@ -1351,10 +1367,12 @@ function Requirement({ d, set }: { d: Draft; set: SetFn }) {
             <span className="block font-semibold">Active days</span>
             <span className="text-sm text-slate">{t.days} on enough days</span>
           </Choice>
-          <Choice on={d.mode === 'count'} onClick={() => set('mode', 'count')}>
-            <span className="block font-semibold">A total</span>
-            <span className="text-sm text-slate">A number of {unitOf(d)} by the end</span>
-          </Choice>
+          {d.provider !== 'Reading' && (
+            <Choice on={d.mode === 'count'} onClick={() => set('mode', 'count')}>
+              <span className="block font-semibold">A total</span>
+              <span className="text-sm text-slate">A number of {unitOf(d)} by the end</span>
+            </Choice>
+          )}
         </div>
       </fieldset>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 sm:grid-cols-2">
@@ -1371,7 +1389,7 @@ function Requirement({ d, set }: { d: Draft; set: SetFn }) {
           />
         </Field>
         <Field label="Starts">
-          <DatePicker label="Starts" value={d.start} min={earliestStart()} max={inSixMonths()} onChange={(v) => set('start', v)} />
+          <DatePicker label="Starts" value={d.start} min={earliestStart(d.provider)} max={inSixMonths()} onChange={(v) => set('start', v)} />
         </Field>
       </div>
       {d.mode === 'days' ? (
@@ -1838,6 +1856,7 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
           </div>
         )}
         {d.provider === 'LeetCode' && d.mode === 'days' && <LeetcodeProblems d={d} set={set} />}
+        {d.provider === 'Reading' && <ReadingSetup r={d.reading} duration={d.duration} onChange={(r) => set('reading', r)} />}
         {d.provider === 'LeetCode' && d.lcSource === 'any' && (
           <div className="mt-5 max-w-xs">
             <Field label="Hardest allowed to skip">
@@ -2074,6 +2093,7 @@ function verificationConfig(d: Draft): VerificationSettings {
     if (d.mode === 'days' && d.lcSource === 'list') Object.assign(v.leetcode, { assigned: 'list', schedule: parseProblemList(d.lcList).days })
   }
   if (d.provider === 'Camera') v.camera = d.camera
+  if (d.provider === 'Reading') v.reading = readingConfig(d.reading, d.duration) as VerificationSettings['reading']
   if (d.provider === 'Photo' || criteria.some((r) => r.check === 'photo')) v.photo = { instructions: d.photoInstructions.trim() || 'Show today’s progress clearly' }
   if (criteria.length) v.criteria = criteria
   return v
