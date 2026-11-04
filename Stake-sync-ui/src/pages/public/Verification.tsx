@@ -5,6 +5,8 @@ import { Button, ProviderMark, ProofChip } from '../../components/ui'
 import type { ProofState, Provider } from '../../data/types'
 import { cx } from '../../lib/format'
 import { useReveal } from '../../lib/useReveal'
+import { ComingSoonTag } from '../../components/ComingSoonTag'
+import { useComingSoon } from '../../lib/comingSoon'
 
 const titles: Record<Provider, string> = {
   GitHub: 'GitHub',
@@ -155,6 +157,7 @@ const outage: { time: string; state: ProofState; text: string }[] = [
 export function Verification() {
   const root = useRef<HTMLDivElement>(null)
   useReveal(root)
+  const comingSoon = useComingSoon()
 
   return (
     <div ref={root}>
@@ -183,6 +186,7 @@ export function Verification() {
                     </span>
                     <h3 className="text-2xl font-bold">{titles[a.provider]}</h3>
                   </div>
+                  {comingSoon(a.provider) && <ComingSoonTag className="mt-3" />}
                   {a.provider === 'Health' && (
                     <span className="mt-3 inline-flex rounded-full bg-cobalt-soft px-2.5 py-1 text-xs font-semibold text-cobalt-deep">Mobile app</span>
                   )}

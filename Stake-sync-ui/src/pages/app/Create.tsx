@@ -17,6 +17,8 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { RetryPanel } from '../../components/RetryPanel'
 import { FormPageSkeleton } from '../../components/Skeleton'
 import { useApiData } from '../../lib/useApiData'
+import { ComingSoonTag } from '../../components/ComingSoonTag'
+import { useComingSoon } from '../../lib/comingSoon'
 import { personOf, useAuth } from '../../auth/context'
 import { api, ApiError } from '../../lib/api'
 import { useToast } from '../../toast/context'
@@ -1224,7 +1226,19 @@ const GROUPS: { title: string; providers: Provider[]; categories: Category[] }[]
   { title: 'For developers', providers: ['GitHub', 'LeetCode', 'Codeforces', 'WakaTime', 'Solana'], categories: ['Coding', 'Web3', 'Building'] },
 ]
 
-function ProviderChoice({ p, d, set }: { p: Provider; d: Draft; set: SetFn }) {
+function ProviderChoice({ p, d, set, soon }: { p: Provider; d: Draft; set: SetFn; soon?: boolean }) {
+  if (soon)
+    return (
+      <div aria-disabled="true" className="flex items-start gap-3 rounded-2xl bg-surface p-4 opacity-70 ring-1 ring-line ring-inset">
+        <ProviderMark provider={p} size={22} />
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-2 font-semibold">
+            {providerLabel(p)} <ComingSoonTag />
+          </span>
+          <span className="text-sm text-slate">{templates[p].ideas}</span>
+        </span>
+      </div>
+    )
   return (
     <Choice on={d.provider === p} onClick={() => set('provider', p)} className="flex items-start gap-3">
       <ProviderMark provider={p} size={22} />
@@ -1244,9 +1258,9 @@ function ProviderPicker({ d, set }: { d: Draft; set: SetFn }) {
   const toast = useToast()
   const [q, setQ] = useState('')
   const [requested, setRequested] = useState<Record<string, number | 'sending'>>({})
-  // Steam and Twitch need keys on the server; until they're set, they aren't offered.
-  const off = useApiData<{ steam: boolean; twitch: boolean }>('/verification/providers').data
-  const offered = PROVIDERS.filter((p) => (p !== 'Steam' || off?.steam) && (p !== 'Twitch' || off?.twitch))
+  // Steam and Twitch need keys on the server; until they're set, they show as coming soon.
+  const comingSoon = useComingSoon()
+  const offered = PROVIDERS
   const query = q.trim().toLowerCase()
   const words = query.split(/\s+/).filter(Boolean)
   const shown = words.length
@@ -1261,9 +1275,11 @@ function ProviderPicker({ d, set }: { d: Draft; set: SetFn }) {
     .map((g) => ({ ...g, providers: g.providers.filter((p) => offered.includes(p)) }))
     .filter((g) => g.providers.length)
   // A name that is exactly a supported app needs no request.
-  const exact = offered.some((p) => [p, providerLabel(p)].some((n) => n.toLowerCase().replace(/[^a-z0-9]/g, '') === query.replace(/[^a-z0-9]/g, '')))
+  const exact = offered.filter((p) => !comingSoon(p)).some((p) => [p, providerLabel(p)].some((n) => n.toLowerCase().replace(/[^a-z0-9]/g, '') === query.replace(/[^a-z0-9]/g, '')))
   const name = q.trim().replace(/\s+/g, ' ').slice(0, 40)
   const state = requested[name.toLowerCase()]
+  // Coming-soon matches can't be picked, so they don't stop the screenshot fallback below.
+  const usable = shown.filter((p) => !comingSoon(p)).length
 
   async function request() {
     const key = name.toLowerCase()
@@ -1302,7 +1318,7 @@ function ProviderPicker({ d, set }: { d: Draft; set: SetFn }) {
       {words.length > 0 && shown.length > 0 && (
         <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
           {shown.map((p) => (
-            <ProviderChoice key={p} p={p} d={d} set={set} />
+            <ProviderChoice key={p} p={p} d={d} set={set} soon={comingSoon(p)} />
           ))}
         </div>
       )}
@@ -1312,21 +1328,21 @@ function ProviderPicker({ d, set }: { d: Draft; set: SetFn }) {
             <h3 className="font-sans text-xs font-semibold tracking-wide text-slate uppercase">{g.title}</h3>
             <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
               {g.providers.map((p) => (
-                <ProviderChoice key={p} p={p} d={d} set={set} />
+                <ProviderChoice key={p} p={p} d={d} set={set} soon={comingSoon(p)} />
               ))}
             </div>
           </div>
         ))}
       {name.length >= 2 && !exact && (
         <div className={cx('rounded-2xl bg-surface p-4 ring-1 ring-line', shown.length ? 'mt-3' : 'mt-2.5')}>
-          <p className="text-[15px] font-semibold">{shown.length ? `Looking for ${name} itself?` : `${name} isn’t checked automatically yet`}</p>
+          <p className="text-[15px] font-semibold">{usable ? `Looking for ${name} itself?` : `${name} isn’t checked automatically yet`}</p>
           <p className="mt-1 text-sm text-slate">
-            {shown.length
+            {usable
               ? 'If none of these fit, ask for it. We build the most-requested apps first.'
               : 'You can still run this challenge today with a daily screenshot that’s reviewed, and ask us to add it.'}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            {!shown.length && (
+            {!usable && (
               <Button size="sm" onClick={choosePhoto}>
                 Use screenshot proof
               </Button>
@@ -1350,10 +1366,10 @@ function ProviderPicker({ d, set }: { d: Draft; set: SetFn }) {
 /** "Looks like Languages, checked with Duolingo, 100 days": one tap to use it, never applied on its own. */
 function NameSuggestion({ d, set }: { d: Draft; set: SetFn }) {
   const [dismissed, setDismissed] = useState('')
-  const on = useApiData<{ steam: boolean; twitch: boolean }>('/verification/providers').data
+  const comingSoon = useComingSoon()
   let s = suggestFromName(d.title, d.description)
   // Steam and Twitch may not be switched on yet; suggest a screenshot instead.
-  if (s && ((s.provider === 'Steam' && !on?.steam) || (s.provider === 'Twitch' && !on?.twitch))) {
+  if (s?.provider && comingSoon(s.provider)) {
     s = { ...s, provider: 'Photo', photoInstructions: s.provider === 'Steam' ? 'A screenshot of the achievement you unlocked today, with the date visible' : 'A screenshot of today’s stream with the date and length visible' }
   }
   if (!s || dismissed === d.title) return null

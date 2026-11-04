@@ -4,6 +4,8 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { useAuth, type WalletPath } from '../../auth/context'
 import { AddMoney } from '../../components/AddMoney'
 import { ConnectProviderSheet } from '../../components/ConnectProvider'
+import { ComingSoonTag } from '../../components/ComingSoonTag'
+import { useComingSoon } from '../../lib/comingSoon'
 import { isLinked } from '../../lib/connections'
 import { Button, Field, ProviderMark } from '../../components/ui'
 import { categories } from '../../data/categories'
@@ -140,6 +142,7 @@ export function Onboarding() {
   }
 
   const tools = toolsFor(interests)
+  const comingSoon = useComingSoon()
 
   return (
     <div ref={root} className="flex min-h-[calc(100dvh-5.75rem)] flex-col">
@@ -308,6 +311,8 @@ export function Onboarding() {
                         <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-calm">
                           <Check size={16} strokeWidth={3} /> Connected
                         </span>
+                      ) : comingSoon(p) ? (
+                        <ComingSoonTag />
                       ) : (
                         <Button size="sm" variant="secondary" onClick={() => setConnecting(p)}>
                           Connect
