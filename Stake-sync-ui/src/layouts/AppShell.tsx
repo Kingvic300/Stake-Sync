@@ -8,6 +8,7 @@ import { useLedger } from '../state/ledger-context'
 import { AccountMenu } from './AccountMenu'
 import { NotificationsMenu } from './NotificationsMenu'
 import { Assistant } from '../components/Assistant'
+import { ThemeToggle } from '../components/ThemeToggle'
 
 const nav = [
   { to: '/overview', label: 'Overview', short: 'Home', icon: House },
@@ -59,6 +60,7 @@ export function AppShell() {
               <span className="size-2 rounded-full bg-calm" aria-hidden />
               <span className="tabular">{usdShort(available)}</span>
             </Link>
+            <ThemeToggle />
             <NotificationsMenu />
             <AccountMenu />
           </div>

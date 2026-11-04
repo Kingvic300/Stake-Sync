@@ -11,7 +11,7 @@ import { gsap, prefersMotion, useGSAP } from '../lib/gsap'
 import { canManage, useMyOrgs } from '../lib/useMyOrgs'
 import { useLedger } from '../state/ledger-context'
 import { useToast } from '../toast/context'
-import { getThemePref, setThemePref, type ThemePref } from '../lib/theme'
+import { getThemePref, onThemeChange, setThemePref, type ThemePref } from '../lib/theme'
 
 export function AccountMenu() {
   const [open, setOpen] = useState(false)
@@ -25,6 +25,7 @@ export function AccountMenu() {
   // Credits are the balance until real money opens.
   const available = ledger.realMoney ? ledger.available : ledger.credits
   const [theme, setTheme] = useState<ThemePref>(getThemePref)
+  useEffect(() => onThemeChange(() => setTheme(getThemePref())), [])
   const navigate = useNavigate()
   const toast = useToast()
   const handle = session?.username ?? ''

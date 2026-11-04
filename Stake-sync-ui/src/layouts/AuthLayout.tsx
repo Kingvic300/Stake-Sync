@@ -8,6 +8,7 @@ import { gsap, motionOK, useGSAP } from '../lib/gsap'
 import { cx } from '../lib/format'
 import { color } from '../lib/tokens'
 import { Assistant } from '../components/Assistant'
+import { ThemeToggle } from '../components/ThemeToggle'
 
 const grid: DayRecord[] = Array.from({ length: 42 }, (_, i) => ({
   day: i + 1,
@@ -44,7 +45,10 @@ export function AuthLayout() {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,46%)]">
       <div className={cx('flex flex-col px-4 pt-6 sm:px-10', !flow && 'pb-6')}>
-        <Logo />
+        <div className="flex items-center justify-between gap-4">
+          <Logo />
+          <ThemeToggle />
+        </div>
         {/* Onboarding runs edge to edge so its pinned action sits flush with the screen bottom on every step */}
         <main id="main" className={cx('flex flex-1 justify-center', flow ? 'pt-10' : 'items-center py-10')}>
           <div className="w-full max-w-[26rem]">

@@ -9,6 +9,7 @@ import { Button } from '../components/ui'
 import { cx } from '../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../lib/gsap'
 import { Assistant } from '../components/Assistant'
+import { ThemeToggle } from '../components/ThemeToggle'
 
 const pages = [
   ['/how-it-works', 'How it works'],
@@ -62,6 +63,7 @@ export function PublicLayout() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
+            <ThemeToggle />
             {session ? (
               <Button to="/overview" size="sm">
                 Open Stake-Sync

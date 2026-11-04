@@ -14,6 +14,7 @@ import type { Dashboard, OrgSheet, OrgWorkspace } from '../pages/org/context'
 import { ExportSheet, InviteSheet } from '../pages/org/OrgSheets'
 import { AccountMenu } from './AccountMenu'
 import { NotificationsMenu } from './NotificationsMenu'
+import { ThemeToggle } from '../components/ThemeToggle'
 import { useToast } from '../toast/context'
 import { Assistant } from '../components/Assistant'
 
@@ -65,6 +66,7 @@ export function OrgShell() {
               <span className="hidden sm:inline">Back to personal</span>
               <span className="sm:hidden">Personal</span>
             </Link>
+            <ThemeToggle />
             <NotificationsMenu />
             <AccountMenu />
           </div>
