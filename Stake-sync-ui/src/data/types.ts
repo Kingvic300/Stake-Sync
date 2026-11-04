@@ -91,6 +91,8 @@ export interface Challenge {
   stakeMode: 'none' | 'fixed' | 'range'
   /** 'credits': stakes paid in welcome credits, which can't be withdrawn */
   currency?: 'usd' | 'credits'
+  /** The fees this challenge was created with (each challenge keeps its own) */
+  fees?: { joinPercent: number; platformSharePercent: number; summary?: string }
   stakeRange?: [number, number]
   sponsorPool: number
   durationDays: number

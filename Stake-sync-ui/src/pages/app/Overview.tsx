@@ -231,6 +231,25 @@ function Balance() {
     <div ref={card} className="relative overflow-hidden rounded-3xl bg-ink p-5 text-white sm:p-7">
       <span data-claim-flash aria-hidden className="pointer-events-none absolute top-6 left-6 size-24 rounded-full bg-calm opacity-0 blur-2xl" />
       <div className="relative">
+        {!ledger.realMoney ? (
+          <>
+            <div className="text-sm text-white/60">Credits</div>
+            <div className="mt-1 font-display text-4xl font-bold tabular sm:text-5xl" data-credits>
+              {usd(ledger.credits, { cents: true })}
+            </div>
+            <div className="text-sm text-white/50">{ledger.creditsLocked > 0 ? `${usd(ledger.creditsLocked, { cents: true })} more staked in challenges` : 'Ready to stake'}</div>
+            <div className="mt-6 grid grid-cols-2 gap-2">
+              <Button variant="gold" to="/explore">
+                Find a challenge
+              </Button>
+              <Button variant="ghost" className="text-white ring-1 ring-white/20 hover:bg-white/10" onClick={() => setAdding(true)}>
+                Buy credits
+              </Button>
+            </div>
+            {adding && <AddMoneySheet onClose={() => setAdding(false)} />}
+          </>
+        ) : (
+          <>
         <div className="text-sm text-white/60">Available balance</div>
         <div className="mt-1 font-display text-4xl font-bold tabular sm:text-5xl" data-available>
           {usdShort(ledger.available)}
@@ -270,6 +289,8 @@ function Balance() {
           </Button>
         </div>
         {adding && <AddMoneySheet onClose={() => setAdding(false)} />}
+          </>
+        )}
       </div>
     </div>
   )

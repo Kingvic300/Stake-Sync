@@ -23,6 +23,11 @@ export interface Ledger {
   credits: number
   /** Credits staked in challenges that haven't ended */
   creditsLocked: number
+  /**
+   * False until mainnet: credits are the only balance, no wallet is read, and buying credits,
+   * adding USDC and real-money stakes show as coming soon.
+   */
+  realMoney: boolean
   add: (usdc: number) => void
   fund: (usdc: number) => void
   /** Optimistically takes credits for a stake */

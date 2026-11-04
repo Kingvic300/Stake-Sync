@@ -14,11 +14,12 @@ interface WalletSummary {
   lifetimeRewards: number
   wallets: { address: string; usdc: number | null }[]
   credits: { balance: number; locked: number }
+  realMoney?: boolean
 }
 
 export function LedgerProvider({ children }: { children: ReactNode }) {
   const { live } = useAuth()
-  const [s, set] = useState({ available: 0, locked: 0, claimable: 0, forfeited: 0, lifetimeRewards: 0, credits: 0, creditsLocked: 0 })
+  const [s, set] = useState({ available: 0, locked: 0, claimable: 0, forfeited: 0, lifetimeRewards: 0, credits: 0, creditsLocked: 0, realMoney: false })
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
   const [walletBalances, setWalletBalances] = useState<Record<string, number | null>>({})
@@ -40,9 +41,10 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
           lifetimeRewards: w.lifetimeRewards,
           credits: w.credits.balance,
           creditsLocked: w.credits.locked,
+          realMoney: w.realMoney ?? false,
         }))
         setWalletBalances(Object.fromEntries(w.wallets.map((x) => [x.address, x.usdc])))
-        setFailed(w.available === null)
+        setFailed(Boolean(w.realMoney) && w.available === null)
         setLoaded(true)
       })
       .catch(() => {

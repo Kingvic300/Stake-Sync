@@ -15,6 +15,7 @@ import { ApiError } from '../../lib/api'
 import { embeddedWalletsEnabled } from '../../lib/payments'
 import { inputClass } from '../../lib/styles'
 import { useToast } from '../../toast/context'
+import { useLedger } from '../../state/ledger-context'
 
 // Goals first, so the apps we ask for match them. Money comes last: free challenges don't need it.
 type Step = 'profile' | 'interests' | 'accounts' | 'experience' | 'money'
@@ -81,10 +82,13 @@ export function Onboarding() {
   const root = useRef<HTMLDivElement>(null)
   const dir = useRef(1)
   const index = order.indexOf(step)
+  // Credits only until mainnet: no wallet or money steps, since joining never touches a wallet.
+  const { realMoney } = useLedger()
+  const shown = realMoney ? order : order.slice(0, 3)
 
   useGSAP(
     () => {
-      gsap.to('[data-progress]', { scaleX: (index + 1) / order.length, duration: prefersMotion() ? 0.5 : 0, ease: 'power3.out' })
+      gsap.to('[data-progress]', { scaleX: (index + 1) / shown.length, duration: prefersMotion() ? 0.5 : 0, ease: 'power3.out' })
       if (!prefersMotion()) return
       gsap.from('[data-step] > *', {
         x: 28 * dir.current,
@@ -127,7 +131,10 @@ export function Onboarding() {
 
   function onPrimary() {
     if (step === 'interests') go('accounts')
-    else if (step === 'accounts') go('experience')
+    else if (step === 'accounts') {
+      if (realMoney) go('experience')
+      else finish()
+    }
     else if (step === 'experience') go('money')
     else if (step === 'money') finish()
   }
@@ -147,11 +154,11 @@ export function Onboarding() {
             <ChevronLeft size={20} />
           </button>
         ) : null}
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-tile" role="progressbar" aria-valuemin={1} aria-valuemax={order.length} aria-valuenow={index + 1} aria-label={`Step ${index + 1} of ${order.length}`}>
+        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-tile" role="progressbar" aria-valuemin={1} aria-valuemax={shown.length} aria-valuenow={index + 1} aria-label={`Step ${index + 1} of ${shown.length}`}>
           <span data-progress className="block h-full origin-left scale-x-0 rounded-full bg-cobalt" />
         </div>
         <span className="text-sm text-slate tabular">
-          {index + 1} of {order.length}
+          {index + 1} of {shown.length}
         </span>
       </div>
 

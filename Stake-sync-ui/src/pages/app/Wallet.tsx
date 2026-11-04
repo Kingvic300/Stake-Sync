@@ -11,6 +11,7 @@ import { useMine } from '../../data/useMine'
 import { useApiData } from '../../lib/useApiData'
 import { signAndSubmit, type SignBytes } from '../../wallet/sendUsdc'
 import { cx, usd, usdShort } from '../../lib/format'
+import { FEES } from '../../lib/fees'
 import { prefersMotion } from '../../lib/gsap'
 import { inputBase } from '../../lib/styles'
 import { useLedger } from '../../state/ledger-context'
@@ -41,8 +42,8 @@ export function Wallet() {
   const otherCount = others.length
 
   useEffect(() => {
-    if (failed) toast({ tone: 'error', title: 'Couldn’t read your wallet', body: ready ? 'Your balance may be out of date.' : 'Your balance will show once we can reach the network.', action: { label: 'Try again', onClick: refresh }, inbox: false })
-  }, [failed, ready, refresh, toast])
+    if (failed && ledger.realMoney) toast({ tone: 'error', title: 'Couldn’t read your wallet', body: ready ? 'Your balance may be out of date.' : 'Your balance will show once we can reach the network.', action: { label: 'Try again', onClick: refresh }, inbox: false })
+  }, [failed, ready, refresh, toast, ledger.realMoney])
 
   const { mine } = useMine()
   const stakes = (mine?.active ?? []).map(({ c, p }) => ({ c, p }))
@@ -59,8 +60,47 @@ export function Wallet() {
 
   return (
     <div ref={root} className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
-      <PageHeader title="Wallet" intro="Every dollar, where it is, and when you can take it out." />
+      <PageHeader title="Wallet" intro={ledger.realMoney ? 'Every dollar, where it is, and when you can take it out.' : 'Your credits, what’s staked, and what came back.'} />
 
+      {!ledger.realMoney ? (
+        <section className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+          <div className="rounded-3xl bg-ink p-6 text-white sm:p-8">
+            <div className="text-sm text-white/60">Credits</div>
+            {ledger.ready ? (
+              <div className="mt-1 font-display text-5xl font-bold tabular sm:text-6xl" data-credits>
+                {usd(ledger.credits, { cents: true })}
+              </div>
+            ) : (
+              <Bone dark className="mt-2 h-14 w-56" />
+            )}
+            <div className="text-sm text-white/50">Ready to stake. Only credits you buy can be cashed out; welcome credits and winnings stay credits.</div>
+            <div className="mt-8 flex flex-wrap gap-2">
+              <Button variant="gold" to="/explore">
+                Find a challenge
+              </Button>
+              <Button variant="ghost" className="text-white ring-1 ring-white/20 hover:bg-white/10" onClick={() => setSheet('add')}>
+                <Plus size={18} /> Buy credits
+                <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs">Soon</span>
+              </Button>
+              <Button variant="ghost" className="text-white ring-1 ring-white/20" disabled title="Cash out bought credits to your bank: coming soon">
+                <ArrowUpRight size={18} /> Cash out
+                <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs">Soon</span>
+              </Button>
+            </div>
+          </div>
+          <dl className="grid grid-cols-[minmax(0,1fr)] gap-px overflow-hidden rounded-3xl bg-line ring-1 ring-line">
+            <Tile icon={<Lock size={16} />} label="In challenges" value={ledger.creditsLocked} sub="Staked credits, back when you finish (less any penalties)" />
+            <div className="bg-surface p-5">
+              <dt className="flex items-center gap-2 text-sm text-slate">
+                <Coins size={16} /> How it works
+              </dt>
+              <dd className="mt-2 text-sm text-slate">
+                Joining costs your stake plus a {FEES.joinPct}% joining fee. Of the credits people forfeit, finishers split {100 - FEES.platformSharePct}%, so the more consistent you are, the more you take home.
+              </dd>
+            </div>
+          </dl>
+        </section>
+      ) : (
       <section className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div className="rounded-3xl bg-ink p-6 text-white sm:p-8">
           <div className="text-sm text-white/60">Available balance</div>
@@ -108,10 +148,11 @@ export function Wallet() {
           <Tile icon={<Trophy size={16} />} label="Rewards earned" value={ledger.lifetimeRewards} sub="Lifetime, on top of stakes" />
         </dl>
       </section>
+      )}
 
-      <Credits />
+      {ledger.realMoney && <Credits />}
 
-      <LinkedWallets onAdd={() => setSheet('switch')} />
+      {ledger.realMoney && <LinkedWallets onAdd={() => setSheet('switch')} />}
 
       <section className="mt-10">
         <h2 className="text-2xl font-bold">Stakes by challenge</h2>

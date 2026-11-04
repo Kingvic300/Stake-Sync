@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Coins, CreditCard, Wallet as WalletIcon } from 'lucide-react'
+import { Button } from './ui'
 import { useAuth, type WalletPath } from '../auth/context'
 import { cx } from '../lib/format'
 import { useLedger } from '../state/ledger-context'
@@ -11,6 +13,41 @@ import { useToast } from '../toast/context'
  * so nobody loses their place, and reports the amount added.
  */
 export function AddMoneySheet({ onClose, onAdded, need }: { onClose: () => void; onAdded?: (usdc: number) => void; need?: number }) {
+  const ledger = useLedger()
+  if (!ledger.realMoney) return <BuyCreditsSoon onClose={onClose} />
+  return <AddUsdc onClose={onClose} onAdded={onAdded} need={need} />
+}
+
+/** Until mainnet: credits are the only balance, and buying more is coming soon. */
+function BuyCreditsSoon({ onClose }: { onClose: () => void }) {
+  return (
+    <Sheet title="Buy credits" onClose={onClose}>
+      <span className="inline-flex rounded-full bg-gold-soft px-3 py-1 text-sm font-semibold text-gold-ink">Coming soon</span>
+      <p className="mt-4 text-[15px]">Soon you’ll be able to top up your credits with a card, or by paying from your crypto wallet. Your wallet is only used to buy credits. Joining a challenge never charges it.</p>
+      <ul className="mt-5 space-y-3 text-[15px]">
+        <li className="flex items-center gap-3">
+          <CreditCard size={18} className="shrink-0 text-slate" /> Pay by card
+        </li>
+        <li className="flex items-center gap-3">
+          <WalletIcon size={18} className="shrink-0 text-slate" /> Pay from your crypto wallet
+        </li>
+        <li className="flex items-center gap-3">
+          <Coins size={18} className="shrink-0 text-slate" /> Until then, stake your free welcome credits
+        </li>
+      </ul>
+      <div className="mt-6 grid grid-cols-2 gap-2">
+        <Button variant="secondary" onClick={onClose}>
+          Close
+        </Button>
+        <Button to="/explore" onClick={onClose}>
+          Find a challenge
+        </Button>
+      </div>
+    </Sheet>
+  )
+}
+
+function AddUsdc({ onClose, onAdded, need }: { onClose: () => void; onAdded?: (usdc: number) => void; need?: number }) {
   const ledger = useLedger()
   const toast = useToast()
   const { session } = useAuth()

@@ -587,6 +587,10 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
   const [restored, setRestored] = useState(boot.restored)
   const [d, setD] = useState<Draft>(boot.draft)
   const [topUp, setTopUp] = useState(false)
+  // Credits only until mainnet: every stake is in credits and there are no sponsor pools.
+  useEffect(() => {
+    if (!ledger.realMoney && (!d.credits || d.pool > 0)) setD((v) => ({ ...v, credits: true, pool: 0 }))
+  }, [ledger.realMoney, d.credits, d.pool])
 
   // Autosave, so “you can save and come back” is actually true.
   useEffect(() => {
@@ -786,9 +790,9 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
             )}
             {step === 'Requirement' && <Requirement d={d} set={set} />}
             {step === 'Rules' && <RulesStep d={d} set={set} />}
-            {step === 'Stake' && <StakeStep d={d} set={set} />}
+            {step === 'Stake' && <StakeStep d={d} set={set} realMoney={ledger.realMoney} />}
             {step === 'Strikes' && <StrikesStep d={d} set={set} />}
-            {step === 'Rewards' && <Rewards d={d} set={set} available={ledger.available} onAddMoney={() => setTopUp(true)} />}
+            {step === 'Rewards' && <Rewards d={d} set={set} available={ledger.available} onAddMoney={() => setTopUp(true)} realMoney={ledger.realMoney} />}
             {step === 'Review' && <Review d={d} available={ledger.available} agreed={agreed} onAgree={setAgreed} />}
           </div>
           <div className="sticky bottom-16 z-10 -mx-5 mt-10 flex items-center justify-between gap-3 rounded-b-3xl border-t border-line bg-surface/95 px-5 py-4 backdrop-blur-sm sm:-mx-8 sm:px-8 md:bottom-0">
@@ -1421,7 +1425,7 @@ function Requirement({ d, set }: { d: Draft; set: SetFn }) {
   )
 }
 
-function StakeStep({ d, set }: { d: Draft; set: SetFn }) {
+function StakeStep({ d, set, realMoney }: { d: Draft; set: SetFn; realMoney: boolean }) {
   return (
     <div className="space-y-6">
       <StepHead title="What’s at stake" intro="Stakes are returned to everyone who finishes. They sit in escrow, never with you or us." />
@@ -1443,13 +1447,22 @@ function StakeStep({ d, set }: { d: Draft; set: SetFn }) {
         <fieldset>
           <legend className="text-sm font-semibold">Paid in</legend>
           <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
-            <Choice on={!d.credits} onClick={() => set('credits', false)}>
-              <span className="block font-semibold">Real money</span>
-              <span className="text-sm text-slate">Real money, held in escrow</span>
-            </Choice>
+            {realMoney ? (
+              <Choice on={!d.credits} onClick={() => set('credits', false)}>
+                <span className="block font-semibold">Real money</span>
+                <span className="text-sm text-slate">Real money, held in escrow</span>
+              </Choice>
+            ) : (
+              <div aria-disabled className="rounded-2xl p-4 opacity-60 ring-1 ring-line ring-inset">
+                <span className="block font-semibold">
+                  Real money <span className="ml-1 rounded-full bg-gold-soft px-2 py-0.5 text-xs text-gold-ink">Coming soon</span>
+                </span>
+                <span className="text-sm text-slate">USDC stakes, held in escrow</span>
+              </div>
+            )}
             <Choice on={Boolean(d.credits)} onClick={() => set('credits', true)}>
               <span className="block font-semibold">Credits</span>
-              <span className="text-sm text-slate">Everyone’s welcome credits. Winnings stay credits</span>
+              <span className="text-sm text-slate">{FEES.joinPct}% joining fee; finishers split {100 - FEES.platformSharePct}% of forfeits. Winnings stay credits</span>
             </Choice>
           </div>
         </fieldset>
@@ -1545,13 +1558,13 @@ function StrikesStep({ d, set }: { d: Draft; set: SetFn }) {
   )
 }
 
-function Rewards({ d, set, available, onAddMoney }: { d: Draft; set: SetFn; available: number; onAddMoney: () => void }) {
+function Rewards({ d, set, available, onAddMoney, realMoney }: { d: Draft; set: SetFn; available: number; onAddMoney: () => void; realMoney: boolean }) {
   const over = d.pool > available
   return (
     <div className="space-y-6">
       <StepHead title="Rewards" intro="Finishers always get their stake back. Add a sponsor pool to give them something extra." />
-      {inCredits(d) ? (
-        <p className="rounded-2xl bg-ground p-4 text-[15px]">Sponsor pools are real money, so credit challenges don’t have one.</p>
+      {inCredits(d) || !realMoney ? (
+        <p className="rounded-2xl bg-ground p-4 text-[15px]">{realMoney ? 'Sponsor pools are real money, so credit challenges don’t have one.' : 'Sponsor pools are real money and are coming soon.'}</p>
       ) : (
         <>
           <Field label="Sponsor pool" hint={`Funded from your balance when you publish. You have ${usd(available, { cents: true })}.`}>
@@ -2110,7 +2123,7 @@ function rulesList(d: Draft): [string, string][] {
     ['Sponsor pool', d.pool && !inCredits(d) ? `${usd(d.pool)}, ${d.split === 'equal' ? 'equal shares' : 'by progress'}` : 'None'],
     ['Verification', `${d.provider}, ${verificationLevel(d)} level`],
     ['Who can join', d.format === 'duel' ? '1 on 1: you and one person with your code' : d.privacy === 'public' ? 'Anyone' : d.privacy === 'private' ? 'Private: only people with your link or code' : 'Organization members only'],
-    ['Fees', inCredits(d) ? 'No fees on credit challenges.' : feesText(d.stakeMode !== 'none')],
+    ['Fees', feesText(d.stakeMode !== 'none', inCredits(d))],
   ]
 }
 
