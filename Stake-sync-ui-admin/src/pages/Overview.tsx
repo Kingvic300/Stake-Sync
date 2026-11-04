@@ -2,13 +2,16 @@ import { AlertTriangle, ArrowRight, Camera, Flag, KeyRound, Scale, ShieldAlert }
 import { useRef } from 'react'
 import { Link } from 'react-router'
 import { useAdminAuth } from '../auth/context'
+import { CountUp } from '../components/CountUp'
+import { Bone } from '../components/Skeleton'
 import { ProviderMark } from '../components/ui'
-import { cx, usd } from '../lib/format'
+import { compact, cx, usd } from '../lib/format'
 import { gsap, useMotion } from '../lib/gsap'
 import { useAdmin } from '../state/context'
 import { statusStyle } from '../lib/adminStyles'
 import { timeAgo, untilLabel } from '../lib/time'
 import { useAdminApi } from '../lib/useAdminApi'
+import { useCounts } from '../lib/useCounts'
 
 interface OverviewData {
   activeChallenges: number
@@ -28,27 +31,20 @@ interface OverviewData {
 export function Overview() {
   const { session } = useAdminAuth()
   const { disputes, reviews, risks, reports, approvals, audit, providers } = useAdmin()
-  const { data: kpis } = useAdminApi<OverviewData>('/admin/overview')
+  const { data: kpis, loading: kpisLoading } = useAdminApi<OverviewData>('/admin/overview')
+  const { data: counts, loading: countsLoading } = useCounts()
   const root = useRef<HTMLDivElement>(null)
   const first = session?.name.split(' ')[0]
   const openDisputes = disputes.filter((d) => d.status !== 'Approved' && d.status !== 'Failure confirmed')
   const soonest = [...openDisputes].sort((a, b) => a.due.localeCompare(b.due))[0]
   const troubled = providers.filter((p) => p.status !== 'operational')
 
+  // The bars arrive with the API data, so the animation waits for them.
   useMotion(() => {
-    gsap.utils.toArray<HTMLElement>('[data-count]').forEach((el) => {
-      const target = Number(el.dataset.count)
-      const digits = Number(el.dataset.digits ?? 0)
-      const n = { v: 0 }
-      gsap.to(n, {
-        v: target,
-        duration: 1.1,
-        ease: 'power2.out',
-        onUpdate: () => void (el.textContent = (el.dataset.prefix ?? '') + n.v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }) + (el.dataset.suffix ?? '')),
-      })
-    })
-    gsap.from('[data-bar]', { scaleY: 0, transformOrigin: 'center bottom', duration: 0.7, stagger: 0.06, ease: 'power3.out' })
-  }, root)
+    if (kpis?.weekly.length) gsap.from('[data-bar]', { scaleY: 0, transformOrigin: 'center bottom', duration: 0.7, stagger: 0.06, ease: 'power3.out' })
+  }, root, [kpis?.weekly.length])
+  const hour = new Date().getHours()
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
 
   const queues = [
     { to: '/disputes', label: 'Disputes', icon: Scale, n: openDisputes.length, note: soonest ? `Next due ${untilLabel(soonest.due)}` : 'All decided', urgent: !!soonest && soonest.priority === 'High' },
@@ -58,18 +54,22 @@ export function Overview() {
     { to: '/approvals', label: 'Waiting for a second admin', icon: KeyRound, n: approvals.length, note: 'Four-eyes actions', urgent: approvals.length > 0 },
   ]
 
-  const metrics = [
-    { label: 'Live challenges', value: kpis?.activeChallenges, digits: 0 },
-    { label: 'Participants', value: kpis?.participants, digits: 0 },
-    { label: 'USDC in escrow', value: kpis?.escrow, digits: 0, prefix: '$', sub: 'Read-only, held on-chain' },
-    { label: 'Verified automatically', value: kpis?.verifyRate, digits: 1, suffix: '%', sub: kpis ? `${kpis.falseFailures}% wrongly failed` : undefined },
-    { label: 'Median dispute time', value: kpis?.medianDisputeHours, digits: 0, suffix: 'h', sub: 'Target under 24h' },
+  const metrics: { label: string; value?: number; loading: boolean; digits?: number; prefix?: string; suffix?: string; sub?: string; to?: string }[] = [
+    { label: 'Users', value: counts?.users.total, loading: countsLoading, sub: counts ? `${counts.users.newThisWeek.toLocaleString('en-US')} joined this week` : undefined, to: '/users' },
+    { label: 'Challenges', value: counts?.challenges.total, loading: countsLoading, sub: counts ? `${counts.challenges.live.toLocaleString('en-US')} live, ${counts.challenges.open.toLocaleString('en-US')} open` : undefined, to: '/challenges' },
+    { label: 'Participants', value: kpis?.participants, loading: kpisLoading, sub: kpis ? `In ${kpis.activeChallenges.toLocaleString('en-US')} active challenge${kpis.activeChallenges === 1 ? '' : 's'}` : undefined },
+    { label: 'USDC in escrow', value: kpis?.escrow, loading: kpisLoading, prefix: '$', sub: 'Read-only, held on-chain', to: '/escrow' },
+    { label: 'Verified automatically', value: kpis?.verifyRate, loading: kpisLoading, digits: 1, suffix: '%', sub: kpis ? `${kpis.falseFailures}% wrongly failed` : undefined, to: '/health' },
+    { label: 'Median dispute time', value: kpis?.medianDisputeHours, loading: kpisLoading, suffix: 'h', sub: 'Target under 24h', to: '/disputes' },
   ]
 
   return (
     <div ref={root} className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16">
       <p className="text-slate">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
-      <h1 className="mt-1 text-4xl font-bold">Good evening, {first}</h1>
+      <h1 className="mt-1 text-4xl font-bold">
+        {greeting}
+        {first ? `, ${first}` : ''}
+      </h1>
 
       {troubled.length > 0 && (
         <div role="status" className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl bg-gold-soft px-5 py-4 ring-1 ring-gold/30">
@@ -84,18 +84,33 @@ export function Overview() {
         </div>
       )}
 
-      <dl className="mt-6 grid grid-cols-2 overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70 md:grid-cols-3 xl:grid-cols-5">
-        {metrics.map((m, i) => (
-          <div key={m.label} className={cx('border-line p-5', i > 0 && 'border-l', i >= 2 && 'max-md:border-t', i === 2 && 'max-md:border-l-0', i >= 3 && 'md:max-xl:border-t', i === 3 && 'md:max-xl:border-l-0')}>
-            <dt className="text-sm text-slate">{m.label}</dt>
-            <dd className="mt-1 font-display text-3xl font-bold tabular">
-              <span data-count={m.value} data-digits={m.digits} data-prefix={m.prefix} data-suffix={m.suffix}>
-                {m.value === undefined ? '—' : (m.prefix ?? '') + m.value.toLocaleString('en-US', { minimumFractionDigits: m.digits }) + (m.suffix ?? '')}
-              </span>
-            </dd>
-            {m.sub && <dd className="text-sm text-slate">{m.sub}</dd>}
-          </div>
-        ))}
+      <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-3xl bg-line ring-1 ring-line/70 md:grid-cols-3 xl:grid-cols-6">
+        {metrics.map((m) => {
+          const body = (
+            <>
+              <dt className="text-sm text-slate">{m.label}</dt>
+              <dd className="mt-1 font-display text-3xl font-bold">
+                {m.value !== undefined ? (
+                  <CountUp value={m.value} digits={m.digits} prefix={m.prefix} suffix={m.suffix} />
+                ) : m.loading ? (
+                  <Bone className="mt-1 h-8 w-20" />
+                ) : (
+                  <span className="text-slate">–</span>
+                )}
+              </dd>
+              {m.value !== undefined ? m.sub && <dd className="text-sm text-slate">{m.sub}</dd> : m.loading && <Bone className="mt-2 h-3.5 w-28" />}
+            </>
+          )
+          return m.to ? (
+            <Link key={m.label} to={m.to} className="block bg-surface p-5 transition-colors hover:bg-ground/60">
+              {body}
+            </Link>
+          ) : (
+            <div key={m.label} className="bg-surface p-5">
+              {body}
+            </div>
+          )
+        })}
       </dl>
 
       <h2 className="mt-10 text-2xl font-bold">Work queues</h2>
@@ -154,9 +169,11 @@ export function Overview() {
               <span className="text-sm text-slate">Last 6 weeks</span>
             </div>
             <div className="mt-5 flex h-36 items-end gap-3">
-              {(kpis?.weekly ?? []).map((w, i) => (
+              {kpisLoading && !kpis && Array.from({ length: 6 }, (_, i) => <Bone key={i} className="h-full flex-1 rounded-t-md" />)}
+              {kpis && kpis.weekly.every((w) => w === 0) && <p className="self-center text-sm text-slate">Nobody has taken part in a challenge in the last 6 weeks.</p>}
+              {kpis && kpis.weekly.some((w) => w > 0) && kpis.weekly.map((w, i) => (
                 <div key={i} className="flex h-full flex-1 flex-col items-center gap-1.5">
-                  <span className="text-xs text-slate tabular">{(w / 1000).toFixed(1)}k</span>
+                  <span className="text-xs text-slate tabular">{compact(w)}</span>
                   <span className="relative w-full flex-1">
                     <span data-bar className={cx('absolute inset-x-0 bottom-0 rounded-t-md', i === (kpis?.weekly.length ?? 0) - 1 ? 'bg-cobalt' : 'bg-cobalt/35')} style={{ height: `${(w / Math.max(1, ...(kpis?.weekly ?? [1]))) * 100}%` }} />
                   </span>

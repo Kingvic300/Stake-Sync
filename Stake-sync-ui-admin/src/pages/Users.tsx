@@ -1,5 +1,5 @@
 import { Search } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { ReasonSheet } from '../components/ReasonSheet'
 import { Sheet } from '../components/Sheet'
@@ -9,6 +9,7 @@ import { cx, usd } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import { api } from '../lib/api'
 import { useAdminApi } from '../lib/useAdminApi'
+import { useCounts } from '../lib/useCounts'
 import { PanelSkeleton } from '../components/Skeleton'
 import { useToast } from '../toast/context'
 
@@ -21,19 +22,47 @@ export function Users() {
   const [filter, setFilter] = useState<Filter>('all')
   const [acting, setActing] = useState<Act | null>(null)
   const toast = useToast()
-  const { data: users, loading, refresh } = useAdminApi<AdminUser[]>(`/admin/users${q ? `?q=${encodeURIComponent(q)}` : ''}`)
+  // Search waits for a pause in typing instead of calling the API on every key.
+  const [query, setQuery] = useState('')
+  useEffect(() => {
+    const t = setTimeout(() => setQuery(q.trim()), 300)
+    return () => clearTimeout(t)
+  }, [q])
+  const { data: users, loading, refresh } = useAdminApi<AdminUser[]>(`/admin/users${query ? `?q=${encodeURIComponent(query)}` : ''}`)
+  const { data: counts, refresh: refreshCounts } = useCounts()
   const open = users?.find((u) => u.person.handle === params.get('u'))
 
-  const list = (users ?? []).filter((u) => {
-    if (filter === 'risk') return u.risk >= 50
-    if (filter === 'restricted') return u.status !== 'Active'
-    if (filter === 'basic') return u.level === 'Basic'
+  const matches = (u: AdminUser, f: Filter) => {
+    if (f === 'risk') return u.risk >= 50
+    if (f === 'restricted') return u.status !== 'Active'
+    if (f === 'basic') return u.level === 'Basic'
     return true
-  })
+  }
+  const list = (users ?? []).filter((u) => matches(u, filter))
+  // While searching, chips count the matches; otherwise platform totals where the API has them.
+  const chipCount = (f: Filter) => {
+    if (!users) return undefined
+    if (!query && counts && f === 'all') return counts.users.total
+    if (!query && counts && f === 'restricted') return counts.users.restricted + counts.users.suspended
+    return users.filter((u) => matches(u, f)).length
+  }
 
   return (
     <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16">
-      <PageHeader title="Users" intro="Everyone on Stake-Sync. Open a person to see their accounts, challenges and risk, and take action." />
+      <PageHeader
+        title="Users"
+        intro={
+          <>
+            Everyone on Stake-Sync. Open a person to see their accounts, challenges and risk, and take action.
+            {counts && (
+              <span className="mt-2 block text-base tabular">
+                {counts.users.total.toLocaleString('en-US')} {counts.users.total === 1 ? 'person' : 'people'}, {counts.users.newThisWeek.toLocaleString('en-US')} joined this week
+                {counts.users.restricted + counts.users.suspended ? `, ${(counts.users.restricted + counts.users.suspended).toLocaleString('en-US')} restricted or suspended` : ''}.
+              </span>
+            )}
+          </>
+        }
+      />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <label className="relative flex-1 sm:max-w-sm">
           <span className="sr-only">Search users</span>
@@ -57,6 +86,7 @@ export function Users() {
               className={cx('h-9 rounded-full px-4 text-sm font-semibold ring-1 ring-inset', filter === k ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate/40')}
             >
               {l}
+              {chipCount(k) !== undefined && <span className="ml-1.5 tabular opacity-70">{chipCount(k)!.toLocaleString('en-US')}</span>}
             </button>
           ))}
         </div>
@@ -103,6 +133,11 @@ export function Users() {
         </table>
         {!loading && list.length === 0 && <p className="px-5 py-10 text-center text-slate">No one matches. Try a different search or filter.</p>}
       </div>
+      {!loading && !query && users && counts && counts.users.total > users.length && (
+        <p className="mt-3 text-sm text-slate tabular">
+          Showing the newest {users.length.toLocaleString('en-US')} of {counts.users.total.toLocaleString('en-US')} people. Search to find anyone else.
+        </p>
+      )}
 
       {open && !acting && <UserSheet u={open} onClose={() => setParams({})} onAct={setActing} />}
       {open && acting && (
@@ -120,6 +155,7 @@ export function Users() {
             void api(`/admin/users/${open.person.handle}/${acting}`, { method: 'POST', body: { reason } }).then(() => {
               toast({ tone: 'info', title: 'Sent for a second approval', body: `@${open.person.handle}` })
               refresh()
+              refreshCounts()
             }).catch((e) => toast({ tone: 'error', title: 'Couldn’t submit account action', body: e instanceof Error ? e.message : 'Try again.' }))
           }}
           onClose={() => setActing(null)}

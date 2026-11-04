@@ -9,6 +9,7 @@ import type { AdminChallenge } from '../data/admin'
 import { cx, usd } from '../lib/format'
 import { api } from '../lib/api'
 import { useAdminApi } from '../lib/useAdminApi'
+import { useCounts } from '../lib/useCounts'
 import { useToast } from '../toast/context'
 
 type Filter = 'all' | 'live' | 'flagged' | 'settling'
@@ -19,23 +20,45 @@ export function Challenges() {
   const [filter, setFilter] = useState<Filter>('all')
   const [acting, setActing] = useState<Act | null>(null)
   const { data: challenges, loading, refresh } = useAdminApi<AdminChallenge[]>('/admin/challenges')
+  const { data: counts, refresh: refreshCounts } = useCounts()
   const toast = useToast()
   const allChallenges = challenges ?? []
   const open = allChallenges.find((c) => c.id === params.get('c'))
 
-  const list = allChallenges.filter((c) =>
-    filter === 'live' ? c.status === 'Live' || c.status === 'Open' : filter === 'flagged' ? !!c.flagged : filter === 'settling' ? c.status === 'Settling' : true,
-  )
+  const matches = (c: AdminChallenge, f: Filter) =>
+    f === 'live' ? c.status === 'Live' || c.status === 'Open' : f === 'flagged' ? !!c.flagged : f === 'settling' ? c.status === 'Settling' : true
+  const list = allChallenges.filter((c) => matches(c, filter))
+  const total = counts?.challenges.total
+  // Chip counts come from the platform totals where they exist; the list itself stops at 300 rows.
+  const chipCount: Record<Filter, number | undefined> = {
+    all: total,
+    live: counts ? counts.challenges.open + counts.challenges.live : undefined,
+    flagged: challenges ? allChallenges.filter((c) => c.flagged).length : undefined,
+    settling: counts?.challenges.settling,
+  }
 
   return (
     <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16">
-      <PageHeader title="Challenges" intro="Every challenge on the platform. Rules are locked once people join, so admins can pause joining or unlist, never edit." />
+      <PageHeader
+        title="Challenges"
+        intro={
+          <>
+            Every challenge on the platform. Rules are locked once people join, so admins can pause joining or unlist, never edit.
+            {counts && (
+              <span className="mt-2 block text-base tabular">
+                {counts.challenges.total.toLocaleString('en-US')} in total: {counts.challenges.live.toLocaleString('en-US')} live, {counts.challenges.open.toLocaleString('en-US')} open,{' '}
+                {counts.challenges.ended.toLocaleString('en-US')} ended{counts.challenges.paused ? `, ${counts.challenges.paused.toLocaleString('en-US')} with joining paused` : ''}.
+              </span>
+            )}
+          </>
+        }
+      />
       <div className="flex flex-wrap gap-1">
         {(
           [
             ['all', 'All'],
             ['live', 'Open or live'],
-            ['flagged', `Flagged (${allChallenges.filter((c) => c.flagged).length})`],
+            ['flagged', 'Flagged'],
             ['settling', 'Settling'],
           ] as const
         ).map(([k, l]) => (
@@ -47,6 +70,7 @@ export function Challenges() {
             className={cx('h-9 rounded-full px-4 text-sm font-semibold ring-1 ring-inset', filter === k ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate/40')}
           >
             {l}
+            {chipCount[k] !== undefined && <span className="ml-1.5 tabular opacity-70">{chipCount[k].toLocaleString('en-US')}</span>}
           </button>
         ))}
       </div>
@@ -93,7 +117,15 @@ export function Challenges() {
             ))}
           </tbody>
         </table>
+        {!loading && list.length === 0 && (
+          <p className="px-5 py-10 text-center text-slate">{allChallenges.length === 0 ? 'No challenges yet.' : 'No challenges in this list.'}</p>
+        )}
       </div>
+      {!loading && total !== undefined && total > allChallenges.length && (
+        <p className="mt-3 text-sm text-slate tabular">
+          Showing the newest {allChallenges.length.toLocaleString('en-US')} of {total.toLocaleString('en-US')} challenges.
+        </p>
+      )}
 
       {open && !acting && <ChallengeSheet c={open} paused={open.status === 'Paused'} canCancel={open.status === 'Open' || open.status === 'Paused'} onClose={() => setParams({})} onAct={setActing} />}
       {open && acting && (
@@ -111,6 +143,7 @@ export function Challenges() {
             const method = acting === 'pause' && open.status === 'Paused' ? 'DELETE' : 'POST'
             void api(path, { method, ...(method === 'POST' ? { body: { reason } } : {}) }).then(() => {
               refresh()
+              refreshCounts()
               toast({ title: acting === 'pause' ? (open.status === 'Paused' ? 'Joining resumed' : 'Joining paused') : 'Challenge cancelled', body: open.title })
             }).catch((e) => toast({ tone: 'error', title: 'Couldn’t update challenge', body: e instanceof Error ? e.message : 'Try again.' }))
           }}
