@@ -37,9 +37,6 @@ import { useAdminApi } from '../lib/useAdminApi'
 import { useAdmin } from '../state/context'
 import { useToast } from '../toast/context'
 
-// Production runs on Solana mainnet; set VITE_SOLANA_CLUSTER=devnet only for test environments.
-const cluster = import.meta.env.VITE_SOLANA_CLUSTER || 'mainnet-beta'
-
 interface NavItem {
   to: string
   label: string
@@ -307,16 +304,6 @@ export function AdminShell() {
             <kbd className="hidden rounded-md bg-surface px-1.5 py-0.5 text-[11px] font-semibold ring-1 ring-line sm:inline">Ctrl K</kbd>
           </button>
           <div className="ml-auto flex items-center gap-3">
-          <span
-            className={cx(
-              'hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold sm:inline-flex',
-              cluster === 'mainnet-beta' ? 'bg-calm-soft text-calm' : 'bg-gold-soft text-gold-ink',
-            )}
-            title={`Connected to Solana ${cluster === 'mainnet-beta' ? 'mainnet' : cluster}`}
-          >
-            <span className={cx('size-1.5 rounded-full', cluster === 'mainnet-beta' ? 'bg-calm' : 'bg-gold')} /> {cluster === 'mainnet-beta' ? 'Mainnet' : 'Devnet'}
-          </span>
-          <span aria-hidden className="hidden h-6 w-px bg-line sm:block" />
           <div className="relative">
             <button type="button" aria-haspopup="menu" aria-expanded={menu} aria-label="Admin menu" onClick={() => setMenu((v) => !v)} className="flex items-center gap-2 rounded-full p-1 pr-3 hover:bg-ink/5">
               <Avatar person={me} size={32} />
