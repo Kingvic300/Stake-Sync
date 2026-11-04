@@ -117,7 +117,7 @@ const adapters: { provider: Provider; counts: string[]; ignored: string[]; examp
   },
   {
     provider: 'Post',
-    counts: ['A public post on X, LinkedIn, Bluesky or TikTok, from your connected account', 'Posted during that challenge day', 'The host’s hashtag, and the day number if they ask for it'],
+    counts: ['A public post on X, LinkedIn or Bluesky (TikTok coming soon), from your connected account', 'Posted during that challenge day', 'The host’s hashtag, and the day number if they ask for it'],
     ignored: ['Posts from someone else’s account', 'A post used for another day or by another member', 'Private or deleted posts'],
     example: '#100DaysOfCode: a post saying “Day N” on 90 of 100 days',
   },

@@ -32,7 +32,7 @@ const TOOLS: Partial<Record<Provider, string>> = {
   LeetCode: 'Accepted submissions',
   Codeforces: 'Accepted solutions and problem ratings',
   WakaTime: 'Minutes of coding a day',
-  Post: 'Daily posts on X, LinkedIn, Bluesky or TikTok',
+  Post: 'Daily posts on X, LinkedIn or Bluesky',
   YouTube: 'Uploads and Shorts on your channel',
   Todoist: 'Tasks you finish',
 }
@@ -304,7 +304,7 @@ export function Onboarding() {
                     <li key={p} className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3.5 ring-1 ring-line">
                       <ProviderMark provider={p} size={22} />
                       <div className="flex-1">
-                        <div className="font-semibold">{p === 'Post' ? 'X, LinkedIn, Bluesky or TikTok' : p}</div>
+                        <div className="font-semibold">{p === 'Post' ? 'X, LinkedIn or Bluesky' : p}</div>
                         <div className="text-sm text-slate">{TOOLS[p]}</div>
                       </div>
                       {on ? (

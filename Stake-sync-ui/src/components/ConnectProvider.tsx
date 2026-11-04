@@ -3,6 +3,8 @@ import { useState, type FormEvent } from 'react'
 import { useLocation } from 'react-router'
 import { useAuth } from '../auth/context'
 import { POST_PLATFORMS, providerKey, type PostPlatform, type Provider } from '../data/types'
+import { usePostComingSoon } from '../lib/comingSoon'
+import { ComingSoonTag } from './ComingSoonTag'
 import { api, ApiError } from '../lib/api'
 import { cx } from '../lib/format'
 import { startOAuth, type OAuthProvider } from '../lib/oauth'
@@ -248,6 +250,7 @@ export function ConnectProviderSheet({
   const [postUrl, setPostUrl] = useState('')
   const [error, setError] = useFieldError()
   const { session } = useAuth()
+  const postSoon = usePostComingSoon()
 
   if (provider === 'Health') return <HealthAppSheet onClose={onClose} />
   if (provider === 'Todoist') return <TodoistSheet onClose={onClose} onConnected={onConnected} />
@@ -333,11 +336,12 @@ export function ConnectProviderSheet({
         <ul className="mt-6 space-y-2">
           {POST_PLATFORMS.map((p) => {
             const on = session?.connected?.includes(p.label)
+            const soon = !on && postSoon(p.key)
             return (
               <li key={p.key}>
                 <button
                   type="button"
-                  disabled={on}
+                  disabled={on || soon}
                   onClick={() => {
                     setPlatform(p.key)
                     setStep('username')
@@ -345,7 +349,7 @@ export function ConnectProviderSheet({
                   className="flex w-full items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3.5 text-left ring-1 ring-line transition-shadow hover:ring-slate/40 active:scale-[0.99] disabled:hover:ring-line"
                 >
                   <span className="font-semibold">{p.label}</span>
-                  {on ? <ConnectedBadge /> : <span className="text-sm font-semibold text-cobalt">Connect</span>}
+                  {on ? <ConnectedBadge /> : soon ? <ComingSoonTag /> : <span className="text-sm font-semibold text-cobalt">Connect</span>}
                 </button>
               </li>
             )

@@ -18,7 +18,7 @@ import { RetryPanel } from '../../components/RetryPanel'
 import { FormPageSkeleton } from '../../components/Skeleton'
 import { useApiData } from '../../lib/useApiData'
 import { ComingSoonTag } from '../../components/ComingSoonTag'
-import { useComingSoon } from '../../lib/comingSoon'
+import { useComingSoon, usePostComingSoon } from '../../lib/comingSoon'
 import { personOf, useAuth } from '../../auth/context'
 import { api, ApiError } from '../../lib/api'
 import { useToast } from '../../toast/context'
@@ -48,7 +48,7 @@ const templates: Record<Provider, { days: string; count: string; unit: string; i
   Twitch: { days: 'an hour streamed', count: 'hours streamed', unit: 'hours', ideas: 'Stream on schedule, grow your channel' },
   Steam: { days: 'a new achievement', count: 'achievements', unit: 'achievements', ideas: 'Finish your backlog, 100% a game, achievement hunting' },
   Todoist: { days: 'tasks completed', count: 'tasks completed', unit: 'tasks', ideas: 'Clear your to-do list, deep-work days, side-project tasks' },
-  Post: { days: 'a public post', count: 'public posts', unit: 'posts', ideas: '#100DaysOfCode, building in public, posting daily on X, LinkedIn, Bluesky or TikTok' },
+  Post: { days: 'a public post', count: 'public posts', unit: 'posts', ideas: '#100DaysOfCode, building in public, posting daily on X, LinkedIn or Bluesky' },
   Camera: { days: '100 camera-counted push-ups', count: 'camera-counted push-ups', unit: 'push-ups', ideas: 'Push-ups, sit-ups or squats, counted by the phone camera' },
   Health: { days: '10,000 steps from Apple Health or Health Connect', count: 'kilometres walked', unit: 'km', ideas: 'Steps and walking distance from the phone, via the mobile app' },
   Reading: { days: 'the day’s reading and quiz', count: 'reading days', unit: 'days', ideas: 'Read a book or textbook: set pages a day, a check every 10 minutes and a quiz' },
@@ -900,6 +900,8 @@ function Basics({
   /** Drop the idea and start from a blank form. */
   onClearIdea?: () => void
 }) {
+  // Ideas on checks that can't run yet (Health needs the mobile app) aren't offered.
+  const comingSoon = useComingSoon()
   const hostOrg = hosts.find((h) => h.slug === d.host)
   const toast = useToast()
   const { session } = useAuth()
@@ -932,7 +934,7 @@ function Basics({
             </p>
           )}
           <div className="-mx-4 mt-2.5 grid snap-x auto-cols-[15.5rem] grid-flow-col gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid-flow-row sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3 2xl:grid-cols-4">
-            {IDEAS.map((idea) => {
+            {IDEAS.filter((idea) => !idea.draft.provider || !comingSoon(idea.draft.provider)).map((idea) => {
               const on = picked === idea.draft.title
               return (
                 <button
@@ -1370,7 +1372,12 @@ function NameSuggestion({ d, set }: { d: Draft; set: SetFn }) {
   let s = suggestFromName(d.title, d.description)
   // Steam and Twitch may not be switched on yet; suggest a screenshot instead.
   if (s?.provider && comingSoon(s.provider)) {
-    s = { ...s, provider: 'Photo', photoInstructions: s.provider === 'Steam' ? 'A screenshot of the achievement you unlocked today, with the date visible' : 'A screenshot of today’s stream with the date and length visible' }
+    const instructions: Partial<Record<Provider, string>> = {
+      Steam: 'A screenshot of the achievement you unlocked today, with the date visible',
+      Twitch: 'A screenshot of today’s stream with the date and length visible',
+      Health: 'A screenshot of today’s step count from your phone or watch, with the date visible',
+    }
+    s = { ...s, provider: 'Photo', photoInstructions: instructions[s.provider] ?? 'A screenshot showing today’s progress, with the date visible' }
   }
   if (!s || dismissed === d.title) return null
   // Only show what would actually change.
@@ -1692,6 +1699,7 @@ const RULE_IDEAS: Record<Category, string[]> = {
 
 /** The verification matrix editor: what's checked automatically, extra rules, and a live preview. */
 function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
+  const postSoon = usePostComingSoon()
   const gh = d.gh
   const setGh = (patch: Partial<Draft['gh']>) => set('gh', { ...gh, ...patch })
   const [path, setPath] = useState('')
@@ -1863,6 +1871,12 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
               <div className="mt-2 flex flex-wrap gap-2">
                 {POST_PLATFORMS.map((p) => {
                   const on = d.post.platforms.includes(p.key)
+                  if (postSoon(p.key))
+                    return (
+                      <span key={p.key} aria-disabled="true" className="inline-flex h-10 items-center gap-2 rounded-full bg-surface px-4 text-sm font-semibold opacity-70 ring-1 ring-line ring-inset">
+                        {p.label} <ComingSoonTag />
+                      </span>
+                    )
                   return (
                     <button
                       key={p.key}
@@ -1870,7 +1884,8 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
                       aria-pressed={on}
                       onClick={() => {
                         const next = on ? d.post.platforms.filter((x) => x !== p.key) : [...d.post.platforms, p.key]
-                        if (next.length) set('post', { ...d.post, platforms: next })
+                        // Keep at least one platform that can actually be checked.
+                        if (next.some((x) => !postSoon(x))) set('post', { ...d.post, platforms: next })
                       }}
                       className={cx(
                         'inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold ring-1 ring-inset transition-colors',

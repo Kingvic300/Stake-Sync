@@ -12,6 +12,8 @@ import { cx, usd } from '../lib/format'
 import { buttonClass } from '../lib/styles'
 import { gsap, motionOK, useGSAP } from '../lib/gsap'
 import { color } from '../lib/tokens'
+import { useComingSoon } from '../lib/comingSoon'
+import { ComingSoonTag } from '../components/ComingSoonTag'
 
 export function Landing() {
   const root = useRef<HTMLDivElement>(null)
@@ -297,7 +299,6 @@ const VIBES: { title: string; how: string; provider: Provider }[] = [
   { title: 'Rizz era', how: 'Talk to someone new, friends confirm', provider: 'Friends' },
   { title: 'Gym rat', how: 'Check in at your gym 5 days a week', provider: 'Check-in' },
   { title: '1 on 1: who breaks first?', how: 'You vs one friend, private', provider: 'Friends' },
-  { title: 'Main character walk', how: '10k steps from your phone', provider: 'Health' },
   { title: '#100DaysOfCode on X or LinkedIn', how: 'Your daily post, checked from the link', provider: 'Post' },
   { title: '50 wins on Lichess', how: 'Only wins move the bar', provider: 'Lichess' },
   { title: 'Lock in on LeetCode', how: 'A new problem a day', provider: 'LeetCode' },
@@ -540,7 +541,7 @@ const checks: { provider: keyof typeof providerTitle & Provider; what: string[] 
   { provider: 'Friends', what: ['Anything at all', 'Other members confirm your day', 'Great for 1 on 1s'] },
   { provider: 'Check-in', what: ['Gym, library, church, class', 'Your phone’s location', 'Check in and out'] },
   { provider: 'YouTube', what: ['Daily uploads and Shorts', 'Read from your channel', 'No password needed'] },
-  { provider: 'Post', what: ['A post a day on X, LinkedIn, Bluesky or TikTok', 'Your hashtag and day number', 'Checked from the link, instantly'] },
+  { provider: 'Post', what: ['A post a day on X, LinkedIn or Bluesky', 'Your hashtag and day number', 'Checked from the link, instantly'] },
   { provider: 'Camera', what: ['Push-ups, sit-ups and squats', 'Counted on your phone', 'Video only if you choose'] },
   { provider: 'Health', what: ['Daily steps', 'Walking and running distance', 'Apple Health or Health Connect'] },
   { provider: 'Photo', what: ['Anything without an integration', 'Checked for edits and reuse', 'Reviewed before it counts'] },
@@ -548,6 +549,7 @@ const checks: { provider: keyof typeof providerTitle & Provider; what: string[] 
 ]
 
 function Verification() {
+  const comingSoon = useComingSoon()
   return (
     <section className="border-y border-line bg-surface">
       <div className="mx-auto max-w-[120rem] px-4 py-20 sm:px-6 lg:px-12 2xl:px-16">
@@ -568,6 +570,7 @@ function Verification() {
                 <div className="flex items-center gap-2.5">
                   <ProviderMark provider={c.provider} size={22} />
                   <h3 className="font-sans text-lg font-semibold">{providerTitle[c.provider]}</h3>
+                  {comingSoon(c.provider) && <ComingSoonTag />}
                 </div>
                 <ul className="mt-3 space-y-1 text-[15px] text-slate">
                   {c.what.map((w) => (

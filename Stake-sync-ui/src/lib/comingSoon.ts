@@ -1,19 +1,35 @@
-import type { Provider } from '../data/types'
+import type { PostPlatform, Provider } from '../data/types'
 import { apiEnabled } from './api'
 import { useApiData } from './useApiData'
 
-/** Checks that need an API key on the server. Until the key is set they show as coming soon. */
-const KEYED: Partial<Record<Provider, 'steam' | 'twitch'>> = { Steam: 'steam', Twitch: 'twitch' }
+interface Switches {
+  steam: boolean
+  twitch: boolean
+  health?: boolean
+  tiktok?: boolean
+}
 
 /**
- * Returns a test for "this provider can't be used yet". The server says which keyed checks are
- * switched on; until it answers (or with no API) they count as coming soon, so nobody picks one
- * and then hits an error.
+ * Checks that can't run yet: Steam and Twitch need API keys on the server, Health needs the mobile
+ * app. The server says which are switched on; until it answers (or with no API) they count as
+ * coming soon, so nobody picks one and then hits an error.
  */
+const SWITCHED: Partial<Record<Provider, keyof Switches>> = { Steam: 'steam', Twitch: 'twitch', Health: 'health' }
+
+function useSwitches() {
+  return useApiData<Switches>(apiEnabled ? '/verification/providers' : null).data
+}
+
 export function useComingSoon() {
-  const on = useApiData<{ steam: boolean; twitch: boolean }>(apiEnabled ? '/verification/providers' : null).data
+  const on = useSwitches()
   return (p: Provider) => {
-    const key = KEYED[p]
+    const key = SWITCHED[p]
     return key ? !on?.[key] : false
   }
+}
+
+/** Same for post platforms: TikTok's embed data no longer says who posted, so it's off for now. */
+export function usePostComingSoon() {
+  const on = useSwitches()
+  return (p: PostPlatform) => (p === 'tiktok' ? !on?.tiktok : false)
 }
