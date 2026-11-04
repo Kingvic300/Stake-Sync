@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowRight, Camera, Flag, KeyRound, Scale, ShieldAlert } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Camera, Flag, HandCoins, KeyRound, Scale, ShieldAlert } from 'lucide-react'
 import { useRef } from 'react'
 import { Link } from 'react-router'
 import { useAdminAuth } from '../auth/context'
@@ -33,6 +33,9 @@ export function Overview() {
   const { disputes, reviews, risks, reports, approvals, audit, providers } = useAdmin()
   const { data: kpis, loading: kpisLoading } = useAdminApi<OverviewData>('/admin/overview')
   const { data: counts, loading: countsLoading } = useCounts()
+  const { data: creditRequests } = useAdminApi<{ amount: number; createdAt: string }[]>('/admin/credit-requests?status=pending')
+  const oldestCredit = creditRequests?.length ? creditRequests.reduce((a, b) => (a.createdAt < b.createdAt ? a : b)) : null
+  const creditTotal = (creditRequests ?? []).reduce((sum, r) => sum + r.amount, 0)
   const root = useRef<HTMLDivElement>(null)
   const first = session?.name.split(' ')[0]
   const openDisputes = disputes.filter((d) => d.status !== 'Approved' && d.status !== 'Failure confirmed')
@@ -52,6 +55,15 @@ export function Overview() {
     { to: '/risk', label: 'Risk flags', icon: ShieldAlert, n: risks.filter((r) => r.status === 'Open').length, note: `${risks.filter((r) => r.score >= 80 && r.status === 'Open').length} high risk`, urgent: risks.some((r) => r.score >= 90 && r.status === 'Open') },
     { to: '/reports', label: 'Reports', icon: Flag, n: reports.length, note: 'From challenge chats', urgent: false },
     { to: '/approvals', label: 'Waiting for a second admin', icon: KeyRound, n: approvals.length, note: 'Four-eyes actions', urgent: approvals.length > 0 },
+    {
+      to: '/credit-requests',
+      label: 'Credit requests',
+      icon: HandCoins,
+      n: creditRequests?.length ?? 0,
+      note: oldestCredit ? `${usd(creditTotal)} asked, oldest ${timeAgo(oldestCredit.createdAt)}` : 'Nothing waiting',
+      // Members wait on these; a day without an answer is too long.
+      urgent: Boolean(oldestCredit && Date.now() - new Date(oldestCredit.createdAt).getTime() > 86_400_000),
+    },
   ]
 
   const metrics: { label: string; value?: number; loading: boolean; digits?: number; prefix?: string; suffix?: string; sub?: string; to?: string }[] = [
@@ -114,7 +126,7 @@ export function Overview() {
       </dl>
 
       <h2 className="mt-10 text-2xl font-bold">Work queues</h2>
-      <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
         {queues.map((q) => (
           <li key={q.to}>
             <Link to={q.to} className="group flex h-full flex-col rounded-3xl bg-surface p-5 ring-1 ring-line/70 transition-shadow hover:shadow-(--shadow-lift)">
