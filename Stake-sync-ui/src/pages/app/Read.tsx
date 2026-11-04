@@ -1,4 +1,4 @@
-import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Clock, Eye, Trophy, X } from 'lucide-react'
+import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Clock, Eye, Loader2, Minus, Plus, Trophy, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
@@ -23,7 +23,8 @@ interface Progress {
 }
 
 interface Today {
-  book: { title: string; format: 'pdf' | 'docx' | 'txt' | 'md'; pageCount: number }
+  /** PDFs come in chunks of chunkPages pages; chunk n holds pages n × chunkPages + 1 onwards */
+  book: { title: string; format: 'pdf' | 'docx' | 'txt' | 'md'; pageCount: number; chunkPages?: number }
   minMinutes: number
   checkEverySecs: number
   checkAnswerSecs: number
@@ -99,19 +100,43 @@ export function Read() {
   return <Reader id={id} t={t} />
 }
 
-function Frame({ id, title, children, right }: { id: string; title?: string; children: React.ReactNode; right?: React.ReactNode }) {
+function Frame({
+  id,
+  title,
+  subtitle,
+  progress,
+  children,
+  right,
+}: {
+  id: string
+  title?: string
+  subtitle?: string
+  /** 0–1: how far through today's pages (or the book) the reader is */
+  progress?: number
+  children: React.ReactNode
+  right?: React.ReactNode
+}) {
   return (
     <div className="flex min-h-dvh flex-col bg-ground">
       <header className="sticky top-0 z-30 border-b border-line/80 bg-ground/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-4">
-          <Link to={`/c/${encodeURIComponent(id)}`} aria-label="Back to the challenge" className="grid size-10 place-items-center rounded-full hover:bg-tile">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
+          <Link to={`/c/${encodeURIComponent(id)}`} aria-label="Back to the challenge" className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-tile">
             <ArrowLeft size={20} />
           </Link>
+          <span className="hidden size-10 shrink-0 place-items-center rounded-xl bg-cobalt-soft text-cobalt-deep sm:grid" aria-hidden>
+            <BookOpen size={19} />
+          </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate font-semibold">{title ?? 'Reading'}</p>
+            <p className="truncate leading-tight font-semibold">{title ?? 'Reading'}</p>
+            {subtitle && <p className="truncate text-sm leading-tight text-slate">{subtitle}</p>}
           </div>
           {right}
         </div>
+        {progress !== undefined && (
+          <div className="h-[3px] w-full bg-line/60" role="progressbar" aria-label="Reading position" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
+            <div className="h-full bg-cobalt transition-[width] duration-300 ease-out" style={{ width: `${Math.min(100, Math.max(0, progress * 100))}%` }} />
+          </div>
+        )}
       </header>
       <main id="main" className="flex-1 pb-16">
         {children}
@@ -224,11 +249,31 @@ function Reader({ id, t }: { id: string; t: Today }) {
   }
 
   const go = (n: number) => setPage(Math.min(last, Math.max(first, n)))
+  const [zoom, setZoom] = useState(() => {
+    try {
+      const z = Number(localStorage.getItem('stakesync.readerZoom'))
+      return z >= 0 && z < ZOOMS.length ? z : 1
+    } catch {
+      return 1
+    }
+  })
+  const setZoomSaved = (z: number) => {
+    const next = Math.min(ZOOMS.length - 1, Math.max(0, z))
+    setZoom(next)
+    try {
+      localStorage.setItem('stakesync.readerZoom', String(next))
+    } catch {
+      // per-browser convenience only
+    }
+  }
+  const [jump, setJump] = useState('')
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (quizOpen || check || (e.target as HTMLElement).closest('input, textarea')) return
       if (e.key === 'ArrowRight') setPage((p) => Math.min(last, p + 1))
       if (e.key === 'ArrowLeft') setPage((p) => Math.max(first, p - 1))
+      if (e.key === '+' || e.key === '=') setZoom((z) => Math.min(ZOOMS.length - 1, z + 1))
+      if (e.key === '-') setZoom((z) => Math.max(0, z - 1))
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
@@ -238,6 +283,8 @@ function Reader({ id, t }: { id: string; t: Today }) {
     <Frame
       id={id}
       title={t.book.title}
+      subtitle={preview ? `Host preview · ${t.book.pageCount} pages` : `Day ${t.day} · pages ${first}–${last}`}
+      progress={total > 1 ? (page - first) / (total - 1) : 1}
       right={
         preview ? (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-tile px-3 py-1.5 text-sm font-semibold">
@@ -275,21 +322,59 @@ function Reader({ id, t }: { id: string; t: Today }) {
         </section>
       )}
 
-      <section className="mx-auto mt-4 max-w-3xl px-4">
-        {t.book.format === 'pdf' ? <PdfView id={id} page={page} /> : <TextView id={id} page={page} first={first} last={last} />}
-        <nav aria-label="Pages" className="sticky bottom-4 mx-auto mt-4 flex w-fit items-center gap-2 rounded-full bg-ink/95 p-1.5 text-white shadow-(--shadow-sheet) backdrop-blur">
-          <button type="button" onClick={() => go(page - 1)} disabled={page <= first} aria-label="Previous page" className="grid size-10 place-items-center rounded-full hover:bg-white/10 disabled:opacity-30">
-            <ChevronLeft size={20} />
-          </button>
-          <span className="min-w-28 text-center text-sm font-semibold tabular">
-            Page {page} <span className="text-white/60">of {last}</span>
-            {!preview && progress?.pagesSeen.includes(page) && <Check size={14} className="ml-1 inline text-calm" />}
-          </span>
-          <button type="button" onClick={() => go(page + 1)} disabled={page >= last} aria-label="Next page" className="grid size-10 place-items-center rounded-full hover:bg-white/10 disabled:opacity-30">
-            <ChevronRight size={20} />
-          </button>
-        </nav>
+      <section className="mx-auto mt-4 w-full px-4" style={{ maxWidth: ZOOMS[zoom].width }}>
+        {t.book.format === 'pdf' ? (
+          <PdfView id={id} page={page} chunkPages={t.book.chunkPages} pageCount={t.book.pageCount} />
+        ) : (
+          <TextView id={id} page={page} first={first} last={last} />
+        )}
       </section>
+
+      <nav
+        aria-label="Reader controls"
+        className="sticky bottom-4 z-20 mx-auto mt-4 flex w-fit max-w-[calc(100%-2rem)] items-center gap-1 rounded-full bg-ink/95 p-1.5 text-white shadow-(--shadow-sheet) backdrop-blur"
+      >
+        <button type="button" onClick={() => go(page - 1)} disabled={page <= first} aria-label="Previous page" className="grid size-10 place-items-center rounded-full hover:bg-white/10 disabled:opacity-30">
+          <ChevronLeft size={20} />
+        </button>
+        <form
+          className="flex items-center gap-1.5 px-1 text-sm font-semibold tabular"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const n = Number(jump)
+            if (Number.isFinite(n) && n > 0) go(n)
+            setJump('')
+          }}
+        >
+          <label htmlFor="page-jump" className="sr-only">
+            Go to page
+          </label>
+          <input
+            id="page-jump"
+            inputMode="numeric"
+            value={jump}
+            onChange={(e) => setJump(e.target.value.replace(/\D/g, '').slice(0, 5))}
+            onBlur={() => setJump('')}
+            placeholder={String(page)}
+            className="h-9 w-14 rounded-lg bg-white/10 text-center text-white placeholder:text-white focus:bg-white/15 focus:outline-none focus:placeholder:text-white/40"
+          />
+          <span className="text-white/60">of {last}</span>
+          {!preview && progress?.pagesSeen.includes(page) && <Check size={15} aria-label="Opened" className="text-calm" />}
+        </form>
+        <button type="button" onClick={() => go(page + 1)} disabled={page >= last} aria-label="Next page" className="grid size-10 place-items-center rounded-full hover:bg-white/10 disabled:opacity-30">
+          <ChevronRight size={20} />
+        </button>
+        <span className="mx-1 h-6 w-px bg-white/15" aria-hidden />
+        <button type="button" onClick={() => setZoomSaved(zoom - 1)} disabled={zoom === 0} aria-label="Smaller" className="grid size-10 place-items-center rounded-full hover:bg-white/10 disabled:opacity-30">
+          <Minus size={18} />
+        </button>
+        <span className="w-12 text-center text-sm font-semibold tabular" aria-live="polite">
+          {ZOOMS[zoom].label}
+        </span>
+        <button type="button" onClick={() => setZoomSaved(zoom + 1)} disabled={zoom === ZOOMS.length - 1} aria-label="Bigger" className="grid size-10 place-items-center rounded-full hover:bg-white/10 disabled:opacity-30">
+          <Plus size={18} />
+        </button>
+      </nav>
 
       {check && <CheckModal overdue={overdue} left={checkLeft ?? 0} onAnswer={answer} />}
       {quizOpen && progress && (
@@ -341,64 +426,132 @@ function QuizButton({ progress, onOpen }: { progress: Progress; onOpen: () => vo
 
 // ---------- pages ----------
 
-let pdfCache: { id: string; doc: Promise<PDFDocumentProxy> } | null = null
+/** Reader widths, smallest to largest. The page is drawn to fit the width. */
+const ZOOMS = [
+  { width: 640, label: '80%' },
+  { width: 800, label: '100%' },
+  { width: 1000, label: '125%' },
+  { width: 1240, label: '150%' },
+]
 
-function loadPdf(id: string) {
-  if (pdfCache?.id === id) return pdfCache.doc
-  const doc = (async () => {
-    const [pdfjs, worker, data] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url'), apiFile(`/reading/${encodeURIComponent(id)}/file`)])
-    pdfjs.GlobalWorkerOptions.workerSrc = worker.default
-    return pdfjs.getDocument({ data: new Uint8Array(data) }).promise
-  })()
-  pdfCache = { id, doc }
-  doc.catch(() => {
-    if (pdfCache?.doc === doc) pdfCache = null
+let pdfjsReady: Promise<typeof import('pdfjs-dist')> | null = null
+function pdfjs() {
+  pdfjsReady ??= Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]).then(([m, worker]) => {
+    m.GlobalWorkerOptions.workerSrc = worker.default
+    return m
   })
+  return pdfjsReady
+}
+
+/** Open documents by key: a book's chunk ("id#3") or, for books that can't be chunked, the whole file. */
+const docs = new Map<string, Promise<PDFDocumentProxy>>()
+const KEEP = 8
+
+function openPdf(key: string, path: string) {
+  const hit = docs.get(key)
+  if (hit) {
+    // Most recently used goes last, so the oldest is dropped first.
+    docs.delete(key)
+    docs.set(key, hit)
+    return hit
+  }
+  const doc = Promise.all([pdfjs(), apiFile(path)]).then(
+    ([m, data]) =>
+      m.getDocument({
+        data: new Uint8Array(data),
+        // Fonts, character maps, colour profiles and image decoders for scanned books (see vite.config.ts).
+        cMapUrl: '/pdfjs/cmaps/',
+        cMapPacked: true,
+        standardFontDataUrl: '/pdfjs/standard_fonts/',
+        wasmUrl: '/pdfjs/wasm/',
+        iccUrl: '/pdfjs/iccs/',
+      }).promise,
+  )
+  docs.set(key, doc)
+  doc.catch(() => {
+    if (docs.get(key) === doc) docs.delete(key)
+  })
+  while (docs.size > KEEP) docs.delete(docs.keys().next().value!)
   return doc
 }
 
-function PdfView({ id, page }: { id: string; page: number }) {
+const loadChunk = (id: string, index: number) => openPdf(`${id}#${index}`, `/reading/${encodeURIComponent(id)}/chunks/${index}`)
+const loadWhole = (id: string) => openPdf(`${id}#all`, `/reading/${encodeURIComponent(id)}/file`)
+
+/**
+ * Draws one page. With chunkPages it downloads only the chunk holding the page (a few pages), draws
+ * it, then fetches the next chunk in the background so turning on is instant.
+ */
+function PdfView({ id, page, chunkPages, pageCount }: { id: string; page: number; chunkPages?: number; pageCount: number }) {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
-  const [doc, setDoc] = useState<PDFDocumentProxy | null>(null)
+  const [whole, setWhole] = useState(!chunkPages)
+  const size = whole ? pageCount : chunkPages!
+  const chunk = whole ? 0 : Math.floor((page - 1) / size)
+  const key = whole ? 'all' : `c${chunk}`
+  const [loaded, setLoaded] = useState<{ key: string; doc: PDFDocumentProxy } | null>(null)
   const [failed, setFailed] = useState('')
   const [drawn, setDrawn] = useState(0)
   const [attempt, setAttempt] = useState(0)
+  const [width, setWidth] = useState(0)
+
+  // Redraw when the reader gets wider or narrower (zoom, window size).
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const ro = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
 
   useEffect(() => {
     let live = true
-    loadPdf(id)
-      .then((d) => live && setDoc(d))
-      .catch((e) => live && setFailed(e instanceof ApiError ? e.message : 'We couldn’t open the book.'))
+    ;(whole ? loadWhole(id) : loadChunk(id, chunk))
+      .then((doc) => live && setLoaded({ key, doc }))
+      .catch((e) => {
+        if (!live) return
+        // An old book that can't be split: fall back to the whole file.
+        if (e instanceof ApiError && e.code === 'no_chunks') setWhole(true)
+        else setFailed(e instanceof ApiError ? e.message : 'We couldn’t open the book.')
+      })
     return () => {
       live = false
     }
-  }, [id, attempt])
+  }, [id, chunk, whole, key, attempt])
 
+  const ready = loaded?.key === key ? loaded.doc : null
   useEffect(() => {
-    if (!doc || !canvas.current || !box.current) return
+    if (!ready || !canvas.current || !width) return
     let task: { cancel: () => void; promise: Promise<void> } | null = null
     let live = true
-    void doc.getPage(page).then((p) => {
-      if (!live || !canvas.current || !box.current) return
-      const width = box.current.clientWidth
+    const local = whole ? page : page - chunk * size
+    const broke = () => live && setFailed('We couldn’t draw this page.')
+    void ready.getPage(local).then((p) => {
+      if (!live || !canvas.current) return
       const base = p.getViewport({ scale: 1 })
-      const scale = width / base.width
       const dpr = Math.min(window.devicePixelRatio || 1, 2.5)
-      const viewport = p.getViewport({ scale: scale * dpr })
+      const viewport = p.getViewport({ scale: (width / base.width) * dpr })
       const c = canvas.current
       c.width = Math.floor(viewport.width)
       c.height = Math.floor(viewport.height)
       c.style.width = `${Math.floor(viewport.width / dpr)}px`
       c.style.height = `${Math.floor(viewport.height / dpr)}px`
       task = p.render({ canvas: c, viewport })
-      task.promise.then(() => live && setDrawn(page)).catch(() => {})
-    })
+      task.promise
+        .then(() => {
+          if (!live) return
+          setDrawn(page)
+          // Fetch the next chunk while this page is being read.
+          if (!whole && (chunk + 1) * size < pageCount) void loadChunk(id, chunk + 1).catch(() => {})
+        })
+        // A cancelled render (page turned mid-draw) isn't a failure.
+        .catch((e: unknown) => (e as { name?: string })?.name !== 'RenderingCancelledException' && broke())
+    }, broke)
     return () => {
       live = false
       task?.cancel()
     }
-  }, [doc, page])
+  }, [ready, page, width, whole, chunk, size, id, pageCount])
 
   if (failed) {
     return (
@@ -410,10 +563,21 @@ function PdfView({ id, page }: { id: string; page: number }) {
       />
     )
   }
+  const waiting = drawn !== page
+  const from = whole ? 1 : chunk * size + 1
+  const to = whole ? pageCount : Math.min(pageCount, from + size - 1)
   return (
-    <div ref={box} className="relative overflow-hidden rounded-2xl bg-surface shadow-sm ring-1 ring-line/70">
-      {drawn !== page && <Bone className="absolute inset-0 rounded-none" />}
-      <canvas ref={canvas} aria-label={`Page ${page}`} role="img" className={cx('block w-full', !doc && 'min-h-[70vh]')} />
+    <div ref={box} className="relative overflow-hidden rounded-xl bg-white shadow-(--shadow-lift) ring-1 ring-line/70">
+      {waiting && drawn === 0 && <Bone className="absolute inset-0 rounded-none" />}
+      {waiting && (
+        <div role="status" className="absolute inset-0 z-10 grid place-items-center bg-surface/40 backdrop-blur-[1px]">
+          <span className="inline-flex items-center gap-2 rounded-full bg-ink/90 px-4 py-2 text-sm font-semibold text-white shadow-(--shadow-lift)">
+            <Loader2 size={16} className="animate-spin" />
+            {ready ? `Drawing page ${page}` : whole ? 'Loading the book' : `Loading pages ${from}–${to}`}
+          </span>
+        </div>
+      )}
+      <canvas ref={canvas} aria-label={`Page ${page}`} role="img" className={cx('mx-auto block', drawn === 0 && 'min-h-[70vh] w-full')} />
     </div>
   )
 }
