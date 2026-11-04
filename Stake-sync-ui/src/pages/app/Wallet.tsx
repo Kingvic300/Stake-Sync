@@ -1,9 +1,11 @@
-import { ArrowDownLeft, ArrowUpRight, Coins, Landmark, Lock, Plus, Trophy, Wallet as WalletIcon } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, Coins, HandCoins, Landmark, Lock, Plus, Trophy, Wallet as WalletIcon } from 'lucide-react'
 import { LinkedWallets } from '../../wallet/LinkedWallets'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../../auth/context'
 import { AddMoneySheet } from '../../components/AddMoneySheet'
+import { CreditRequestSheet, CreditRequestStatus } from '../../components/CreditRequest'
+import { useCreditRequests } from '../../lib/creditRequests'
 import { Sheet } from '../../components/Sheet'
 import { Bone, WalletSkeleton } from '../../components/Skeleton'
 import { Button, Field, PageHeader } from '../../components/ui'
@@ -32,7 +34,8 @@ export function Wallet() {
   const ledger = useLedger()
   const { session } = useAuth()
   const toast = useToast()
-  const [sheet, setSheet] = useState<'add' | 'withdraw' | 'switch' | null>(null)
+  const [sheet, setSheet] = useState<'add' | 'withdraw' | 'switch' | 'request' | null>(null)
+  const creditRequests = useCreditRequests()
   const [filter, setFilter] = useState<Filter>('all')
   const root = useRef<HTMLDivElement>(null)
   const { refresh, failed, ready } = ledger
@@ -82,11 +85,15 @@ export function Wallet() {
                 <Plus size={18} /> Buy credits
                 <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs">Soon</span>
               </Button>
+              <Button variant="ghost" className="text-white ring-1 ring-white/20 hover:bg-white/10" onClick={() => setSheet('request')}>
+                <HandCoins size={18} /> Ask for credits
+              </Button>
               <Button variant="ghost" className="text-white ring-1 ring-white/20" disabled title="Cash out bought credits to your bank: coming soon">
                 <ArrowUpRight size={18} /> Cash out
                 <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs">Soon</span>
               </Button>
             </div>
+            <CreditRequestStatus mine={creditRequests.data} dark />
           </div>
           <dl className="grid grid-cols-[minmax(0,1fr)] gap-px overflow-hidden rounded-3xl bg-line ring-1 ring-line">
             <Tile icon={<Lock size={16} />} label="In challenges" value={ledger.creditsLocked} sub="Staked credits, back when you finish (less any penalties)" />
@@ -150,7 +157,7 @@ export function Wallet() {
       </section>
       )}
 
-      {ledger.realMoney && <Credits />}
+      {ledger.realMoney && <Credits onAsk={() => setSheet('request')} status={<CreditRequestStatus mine={creditRequests.data} />} />}
 
       {ledger.realMoney && <LinkedWallets onAdd={() => setSheet('switch')} />}
 
@@ -289,6 +296,7 @@ export function Wallet() {
       </section>
 
       {sheet === 'add' && <AddMoneySheet onClose={() => setSheet(null)} />}
+      {sheet === 'request' && <CreditRequestSheet mine={creditRequests.data} onClose={() => setSheet(null)} onSent={creditRequests.refresh} />}
       {sheet === 'withdraw' && <WithdrawSheet onClose={() => setSheet(null)} />}
       {sheet === 'switch' && (
         <Sheet title="Switch wallet" onClose={() => setSheet(null)} width={480}>
@@ -303,7 +311,7 @@ export function Wallet() {
 }
 
 /** Welcome credits: play money for credit challenges, kept apart from USDC. */
-function Credits() {
+function Credits({ onAsk, status }: { onAsk: () => void; status: ReactNode }) {
   const ledger = useLedger()
   return (
     <section className="mt-5 flex flex-col gap-4 rounded-3xl bg-gold-soft p-6 sm:flex-row sm:items-center sm:p-8">
@@ -323,10 +331,16 @@ function Credits() {
           {ledger.creditsLocked > 0 && `${usd(ledger.creditsLocked, { cents: true })} more is staked in challenges. `}
           Stake them on credit challenges; anything you win comes back as credits. Credits can’t be withdrawn or sent.
         </p>
+        {status}
       </div>
-      <Button to="/explore" variant="secondary" className="shrink-0">
-        Find a challenge
-      </Button>
+      <div className="flex shrink-0 flex-wrap gap-2">
+        <Button variant="secondary" onClick={onAsk}>
+          <HandCoins size={18} /> Ask for credits
+        </Button>
+        <Button to="/explore" variant="secondary">
+          Find a challenge
+        </Button>
+      </div>
     </section>
   )
 }
