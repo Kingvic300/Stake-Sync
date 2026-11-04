@@ -1,4 +1,4 @@
-import { BookOpen, FileUp, Plus, Sparkles, Trash2, X } from 'lucide-react'
+import { BookOpen, FileUp, PenLine, Plus, Trash2, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Select } from '../../components/Select'
 import { Button, Field } from '../../components/ui'
@@ -212,7 +212,7 @@ function QuestionEditor({ r, plan, duration, onChange }: { r: ReadingDraft; plan
           </Field>
         </div>
         <Button variant="secondary" busy={drafting} disabled={!pages} onClick={draft}>
-          <Sparkles size={16} /> Draft with AI
+          <PenLine size={16} /> Draft with AI
         </Button>
       </div>
       <ol className="mt-4 space-y-3">

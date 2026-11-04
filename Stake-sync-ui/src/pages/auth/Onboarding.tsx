@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, Sparkles, Wallet } from 'lucide-react'
+import { Check, ChevronLeft, Sprout, Wallet } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useAuth, type WalletPath } from '../../auth/context'
@@ -223,7 +223,7 @@ export function Onboarding() {
                 onClick={() => setPath('connect')}
               />
               <Choice
-                icon={<Sparkles size={22} />}
+                icon={<Sprout size={22} />}
                 title="No, I’m new to this"
                 body={
                   live && !embeddedWalletsEnabled

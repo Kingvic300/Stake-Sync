@@ -1,13 +1,19 @@
-import { ArrowUp, RotateCcw, Sparkles, X } from 'lucide-react'
+import { RotateCcw, Send, X } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'react-router'
+import { personOf, useAuth } from '../auth/context'
 import { api, ApiError, apiEnabled } from '../lib/api'
 import { cx } from '../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../lib/gsap'
+import { Bone } from './Skeleton'
+import { Avatar, Button } from './ui'
 
 interface Msg {
   role: 'user' | 'assistant'
   content: string
+  /** When it was sent, ms */
+  at?: number
 }
 
 const STORE = 'stakesync.assistant'
@@ -28,6 +34,19 @@ function load(): Msg[] {
   } catch {
     return []
   }
+}
+
+/** The assistant's picture: the Stake-Sync mark. */
+function BotMark({ size = 36, invert }: { size?: number; invert?: boolean }) {
+  return (
+    <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden className="shrink-0">
+      <rect width="32" height="32" rx={invert ? 8 : 16} className={invert ? 'fill-white/10' : 'fill-ink'} />
+      <rect x="8" y="8" width="7" height="7" rx="2" className="fill-cobalt" />
+      <rect x="17" y="8" width="7" height="7" rx="2" className="fill-cobalt" />
+      <rect x="8" y="17" width="7" height="7" rx="2" className="fill-cobalt" />
+      <rect x="17" y="17" width="7" height="7" rx="2" className="fill-gold" />
+    </svg>
+  )
 }
 
 /**
@@ -53,12 +72,12 @@ export function Assistant({ raised = false }: { raised?: boolean }) {
           onClick={() => setOpen(true)}
           aria-label="Ask the Stake-Sync assistant"
           className={cx(
-            'fixed right-4 z-[60] inline-flex h-14 items-center gap-2 rounded-full bg-ink pr-5 pl-4 font-semibold text-white shadow-(--shadow-sheet) transition-transform hover:-translate-y-0.5 focus-visible:-translate-y-0.5 sm:right-6',
+            'fixed right-4 z-[60] inline-flex h-12 items-center gap-2.5 rounded-xl bg-ink pr-4 pl-2 text-[15px] font-semibold text-white shadow-(--shadow-sheet) transition-[background-color,transform] duration-150 hover:bg-ink/90 active:translate-y-px sm:right-6',
             barred ? 'bottom-[calc(9.5rem+env(safe-area-inset-bottom))] lg:bottom-6' : raised ? 'bottom-[calc(5rem+env(safe-area-inset-bottom))] lg:bottom-6' : 'bottom-4 sm:bottom-6',
           )}
         >
-          <Sparkles size={20} className="text-gold" />
-          <span className="hidden sm:inline">Ask Stake-Sync</span>
+          <BotMark size={32} invert />
+          Help
         </button>
       )}
       {open && <Panel onClose={() => setOpen(false)} />}
@@ -67,29 +86,53 @@ export function Assistant({ raised = false }: { raised?: boolean }) {
 }
 
 function Panel({ onClose }: { onClose: () => void }) {
+  const { session } = useAuth()
   const [msgs, setMsgs] = useState<Msg[]>(load)
   const [text, setText] = useState('')
   const [thinking, setThinking] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
   const root = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
+  const closing = useRef(false)
   const { pathname } = useLocation()
+  const phone = () => window.matchMedia('(max-width: 639px)').matches
 
-  useGSAP(
+  // Same entrance as the app's sheets: up from the bottom on phones, a soft rise elsewhere.
+  const { contextSafe } = useGSAP(
     () => {
       if (!prefersMotion()) return
-      gsap.from(root.current, { y: 24, scale: 0.96, autoAlpha: 0, duration: 0.3, ease: 'power3.out', transformOrigin: 'bottom right' })
+      gsap
+        .timeline({ defaults: { ease: 'power3.out' } })
+        .from('.sheet-scrim', { autoAlpha: 0, duration: 0.25 })
+        .from(panel.current, phone() ? { yPercent: 100, duration: 0.45 } : { y: 24, scale: 0.97, autoAlpha: 0, duration: 0.35, transformOrigin: 'bottom right' }, 0)
     },
     { scope: root },
   )
 
+  function close() {
+    if (closing.current) return
+    closing.current = true
+    if (!prefersMotion()) return onClose()
+    contextSafe(() => {
+      gsap
+        .timeline({ defaults: { ease: 'power2.in' }, onComplete: onClose })
+        .to(panel.current, phone() ? { yPercent: 100, duration: 0.3 } : { y: 16, autoAlpha: 0, duration: 0.2 })
+        .to('.sheet-scrim', { autoAlpha: 0, duration: 0.2 }, '<')
+    })()
+  }
+  const closeRef = useRef(close)
   useEffect(() => {
-    input.current?.focus()
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    closeRef.current = close
+  })
+
+  useEffect(() => {
+    if (!phone()) input.current?.focus()
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && closeRef.current()
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
-  }, [onClose])
+  }, [])
 
   useEffect(() => {
     try {
@@ -104,8 +147,8 @@ function Panel({ onClose }: { onClose: () => void }) {
     setThinking(true)
     setFailed(null)
     try {
-      const r = await api<{ answer: string }>('/assistant/chat', { method: 'POST', body: { messages: history.slice(-20), page: pathname } })
-      setMsgs([...history, { role: 'assistant', content: r.answer || 'Sorry, I don’t have an answer for that. Email stakesync2@gmail.com and the team will help.' }])
+      const r = await api<{ answer: string }>('/assistant/chat', { method: 'POST', body: { messages: history.slice(-20).map(({ role, content }) => ({ role, content })), page: pathname } })
+      setMsgs([...history, { role: 'assistant', content: r.answer || 'Sorry, I don’t have an answer for that. Email stakesync2@gmail.com and the team will help.', at: Date.now() }])
     } catch (e) {
       setFailed(e instanceof ApiError ? e.message : 'The assistant couldn’t answer just now. Please try again.')
     } finally {
@@ -116,127 +159,134 @@ function Panel({ onClose }: { onClose: () => void }) {
   function send(q: string) {
     const content = q.trim().slice(0, 2000)
     if (!content || thinking) return
-    const next = [...msgs, { role: 'user' as const, content }]
+    const next = [...msgs, { role: 'user' as const, content, at: Date.now() }]
     setMsgs(next)
     setText('')
     void ask(next)
   }
 
-  return (
-    <div
-      ref={root}
-      role="dialog"
-      aria-label="Stake-Sync assistant"
-      className="fixed inset-0 z-[80] flex flex-col bg-surface sm:inset-auto sm:right-6 sm:bottom-6 sm:h-[min(40rem,calc(100dvh-6rem))] sm:w-[26rem] sm:overflow-hidden sm:rounded-3xl sm:shadow-(--shadow-sheet) sm:ring-1 sm:ring-line"
-    >
-      <header className="flex items-center gap-3 bg-ink px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-4 text-white">
-        <span className="grid size-9 place-items-center rounded-full bg-white/10">
-          <Sparkles size={18} className="text-gold" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold">Stake-Sync assistant</p>
-          <p className="text-sm text-white/60">Ask anything about how Stake-Sync works</p>
-        </div>
-        {msgs.length > 0 && (
-          <button
-            type="button"
-            onClick={() => {
-              setMsgs([])
-              setFailed(null)
-            }}
-            aria-label="Start a new chat"
-            title="New chat"
-            className="grid size-9 place-items-center rounded-full text-white/70 hover:bg-white/10 hover:text-white"
-          >
-            <RotateCcw size={17} />
-          </button>
-        )}
-        <button type="button" onClick={onClose} aria-label="Close" className="grid size-9 place-items-center rounded-full text-white/70 hover:bg-white/10 hover:text-white">
-          <X size={19} />
-        </button>
-      </header>
-
-      <div ref={list} className="flex-1 space-y-4 overflow-y-auto px-4 py-5" aria-live="polite">
-        <Bubble role="assistant">
-          Hi! I know Stake-Sync inside out: challenges, stakes, verification, connecting accounts, adding money and more. What can I help with?
-        </Bubble>
-        {msgs.length === 0 && (
-          <div className="flex flex-wrap gap-2 pl-1">
-            {SUGGESTIONS.map((s) => (
-              <button key={s} type="button" onClick={() => send(s)} className="rounded-full bg-cobalt-soft px-3.5 py-2 text-left text-sm font-semibold text-cobalt-deep hover:bg-cobalt hover:text-white">
-                {s}
-              </button>
-            ))}
-          </div>
-        )}
-        {msgs.map((m, i) => (
-          <Bubble key={i} role={m.role}>
-            {m.role === 'assistant' ? <Markdown text={m.content} onNavigate={() => window.matchMedia('(max-width: 639px)').matches && onClose()} /> : m.content}
-          </Bubble>
-        ))}
-        {thinking && (
-          <div className="flex items-center gap-1.5 pl-2" aria-label="The assistant is writing">
-            {[0, 1, 2].map((i) => (
-              <span key={i} className="size-2 animate-bounce rounded-full bg-slate/50" style={{ animationDelay: `${i * 0.15}s` }} />
-            ))}
-          </div>
-        )}
-        {failed && (
-          <div className="rounded-2xl bg-miss-soft p-4 text-[15px]">
-            <p>{failed}</p>
-            <button type="button" onClick={() => void ask(msgs)} className="mt-2 font-semibold text-miss hover:underline">
-              Try again
-            </button>
-          </div>
-        )}
-      </div>
-
-      <form
-        className="flex items-end gap-2 border-t border-line p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-        onSubmit={(e) => {
-          e.preventDefault()
-          send(text)
-        }}
+  const me = personOf(session)
+  return createPortal(
+    <div ref={root} className="fixed inset-0 z-[80] flex items-end justify-center sm:pointer-events-none sm:inset-auto sm:right-6 sm:bottom-6 sm:block">
+      <div className="sheet-scrim absolute inset-0 bg-ink/45 backdrop-blur-[2px] sm:hidden" onClick={close} />
+      <div
+        ref={panel}
+        role="dialog"
+        aria-label="Stake-Sync assistant"
+        className="pointer-events-auto relative flex h-[85dvh] w-full flex-col rounded-t-3xl bg-surface shadow-(--shadow-sheet) sm:h-[min(40rem,calc(100dvh-3rem))] sm:w-[26rem] sm:rounded-3xl sm:ring-1 sm:ring-line/70"
       >
-        <textarea
-          ref={input}
-          rows={1}
-          value={text}
-          maxLength={2000}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault()
-              send(text)
-            }
+        <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-line sm:hidden" />
+        <header className="flex items-center gap-3 border-b border-line px-5 pt-3 pb-4 sm:pt-5">
+          <BotMark size={36} />
+          <div className="min-w-0 flex-1">
+            <h2 className="text-xl leading-tight font-bold">Stake-Sync help</h2>
+            <p className="text-sm text-slate">Answers about how everything works</p>
+          </div>
+          {msgs.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setMsgs([])
+                setFailed(null)
+              }}
+              aria-label="Start a new chat"
+              title="New chat"
+              className="grid size-9 place-items-center rounded-full text-slate transition-colors hover:bg-ink/5 hover:text-ink"
+            >
+              <RotateCcw size={17} />
+            </button>
+          )}
+          <button type="button" onClick={close} aria-label="Close" className="grid size-9 place-items-center rounded-full text-slate transition-colors hover:bg-ink/5 hover:text-ink">
+            <X size={18} />
+          </button>
+        </header>
+
+        <div ref={list} className="flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4" aria-live="polite">
+          <Row who="bot">
+            <p>Hi{session?.name ? ` ${session.name.split(' ')[0]}` : ''}! Ask me anything about Stake-Sync: challenges, stakes, verification, connecting accounts, adding money and more.</p>
+          </Row>
+          {msgs.length === 0 && (
+            <div className="mt-3 flex flex-wrap gap-2 pl-14">
+              {SUGGESTIONS.map((q) => (
+                <Button key={q} size="sm" variant="secondary" className="h-auto min-h-9 py-1.5 text-left whitespace-normal" onClick={() => send(q)}>
+                  {q}
+                </Button>
+              ))}
+            </div>
+          )}
+          {msgs.map((m, i) => (
+            <Row key={i} who={m.role === 'user' ? 'me' : 'bot'} me={me} avatar={session?.avatar} at={m.at}>
+              {m.role === 'assistant' ? <Markdown text={m.content} onNavigate={() => phone() && close()} /> : <p className="whitespace-pre-wrap">{m.content}</p>}
+            </Row>
+          ))}
+          {thinking && (
+            <Row who="bot">
+              <div role="status" aria-busy="true" className="space-y-2 pt-1">
+                <span className="sr-only">Writing an answer</span>
+                <Bone className="h-3.5 w-full" />
+                <Bone className="h-3.5 w-4/5" />
+                <Bone className="h-3.5 w-3/5" />
+              </div>
+            </Row>
+          )}
+          {failed && (
+            <div className="mt-3 ml-14 rounded-2xl bg-miss-soft p-4 text-[15px]">
+              <p>{failed}</p>
+              <Button size="sm" variant="secondary" className="mt-3" onClick={() => void ask(msgs)}>
+                Try again
+              </Button>
+            </div>
+          )}
+        </div>
+
+        <form
+          className="border-t border-line p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+          onSubmit={(e) => {
+            e.preventDefault()
+            send(text)
           }}
-          placeholder="Ask a question…"
-          aria-label="Your question"
-          className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl bg-ground px-4 py-2.5 text-[15px] focus:ring-2 focus:ring-cobalt focus:outline-none"
-        />
-        <button
-          type="submit"
-          disabled={!text.trim() || thinking}
-          aria-label="Send"
-          className="grid size-11 shrink-0 place-items-center rounded-full bg-cobalt text-white transition-opacity disabled:opacity-40"
         >
-          <ArrowUp size={20} />
-        </button>
-      </form>
-    </div>
+          <div className="flex items-end gap-2">
+            <label className="flex-1">
+              <span className="sr-only">Your question</span>
+              <textarea
+                ref={input}
+                rows={Math.min(5, Math.max(1, text.split('\n').length))}
+                value={text}
+                maxLength={2000}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault()
+                    send(text)
+                  }
+                }}
+                placeholder="Ask about Stake-Sync"
+                className="max-h-40 min-h-11 w-full resize-none bg-transparent px-3 py-2.5 text-[15px] outline-none"
+              />
+            </label>
+            <Button type="submit" size="sm" className="mb-1" disabled={!text.trim() || thinking} aria-label="Send">
+              <Send size={16} />
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>,
+    document.body,
   )
 }
 
-function Bubble({ role, children }: { role: Msg['role']; children: ReactNode }) {
+/** One message, laid out like the challenge chat: picture, name and time, then the text. */
+function Row({ who, me, avatar, at, children }: { who: 'me' | 'bot'; me?: { name: string; handle: string; hue: number }; avatar?: string; at?: number; children: ReactNode }) {
   return (
-    <div className={cx('flex', role === 'user' && 'justify-end')}>
-      <div
-        className={cx(
-          'max-w-[88%] rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed break-words',
-          role === 'user' ? 'rounded-br-md bg-cobalt text-white whitespace-pre-wrap' : 'rounded-bl-md bg-ground',
-        )}
-      >
-        {children}
+    <div className="mt-3 flex gap-3 rounded-2xl px-2 py-1 first:mt-0">
+      <div className="w-9 shrink-0">{who === 'bot' ? <BotMark size={36} /> : <Avatar person={me ?? { name: 'You', handle: '', hue: 230 }} src={avatar} size={36} />}</div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline gap-2">
+          <span className="font-semibold">{who === 'bot' ? 'Stake-Sync' : 'You'}</span>
+          {at && <span className="text-xs text-slate">{new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span>}
+        </div>
+        <div className="mt-0.5 text-[15px] leading-relaxed break-words">{children}</div>
       </div>
     </div>
   )
