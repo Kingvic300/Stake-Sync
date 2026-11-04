@@ -40,7 +40,7 @@ export function Leaderboard() {
   const [cat, setCat] = useState<Category | 'all'>('all')
   const root = useRef<HTMLDivElement>(null)
 
-  // "All time" ranks by challenges completed; this month uses the score.
+  // Ranked live, every day, by verified days in the last 30 days. "All time" ranks by challenges completed.
   const people = useApiData<PersonRank[]>('/leaderboards/people')
   const orgs = useApiData<OrgRank[]>('/leaderboards/orgs')
   const board = people.data ?? []
@@ -80,7 +80,7 @@ export function Leaderboard() {
         <div className="flex gap-1 rounded-xl bg-surface p-1 ring-1 ring-line" role="group" aria-label="Time period">
           {(
             [
-              ['month', 'This month'],
+              ['month', 'Last 30 days'],
               ['all', 'All time'],
             ] as const
           ).map(([k, l]) => (
@@ -117,7 +117,7 @@ export function Leaderboard() {
           <PanelSkeleton className="mt-6" rows={6} />
         )
       ) : tab === 'people' ? (
-        ranked.length ? <People rows={ranked} /> : <p className="mt-6 rounded-3xl bg-surface px-6 py-12 text-center text-slate ring-1 ring-line/70">People appear here once they finish challenges.</p>
+        ranked.length ? <People rows={ranked} /> : <p className="mt-6 rounded-3xl bg-surface px-6 py-12 text-center text-slate ring-1 ring-line/70">People appear here as soon as they verify their first day.</p>
       ) : (
         <Orgs rows={orgs.data ?? []} />
       )}
@@ -127,8 +127,8 @@ export function Leaderboard() {
         <div className="text-[15px]">
           <h2 className="font-sans font-semibold">How rankings work</h2>
           <p className="mt-1 text-slate">
-            People are ranked by commitment score, which weighs completion, consistency, challenge difficulty and how
-            strongly the work was verified. Organizations are ranked by the share of members who complete what they start.
+            People are ranked every day by how many days they verified in the last 30, then by consistency and streak, so
+            you climb as you show up, not only when a challenge ends. Commitment score breaks ties. Organizations are ranked by the share of members who complete what they start.
             Stake size, rewards and sponsorship don’t affect either.
           </p>
         </div>
@@ -182,13 +182,13 @@ function People({ rows }: { rows: PersonRank[] }) {
             </div>
             <div className="mt-5 flex items-end justify-between">
               <div>
-                <div className={cx('text-sm', i === 0 ? 'text-white/60' : 'text-slate')}>Score</div>
-                <div className="font-display text-3xl font-bold tabular" data-score={r.score}>
-                  {r.score}
+                <div className={cx('text-sm', i === 0 ? 'text-white/60' : 'text-slate')}>Days verified, 30d</div>
+                <div className="font-display text-3xl font-bold tabular" data-score={r.verified30 ?? 0}>
+                  {r.verified30 ?? 0}
                 </div>
               </div>
               <div className={cx('text-right text-sm', i === 0 ? 'text-white/70' : 'text-slate')}>
-                {r.completed} finished
+                {r.consistency ?? 0}% consistent
                 <br />
                 {r.streak}-day streak
               </div>
@@ -204,10 +204,11 @@ function People({ rows }: { rows: PersonRank[] }) {
               <th className="w-16 px-4 py-3 font-normal sm:w-20 sm:px-5">Rank</th>
               <th className="py-3 font-normal">Person</th>
               <th className="hidden py-3 font-normal lg:table-cell">Best at</th>
-              <th className="hidden py-3 text-right font-normal md:table-cell">Finished</th>
-              <th className="hidden py-3 text-right font-normal sm:table-cell">Completion</th>
+              <th className="hidden py-3 text-right font-normal lg:table-cell">Finished</th>
+              <th className="hidden py-3 text-right font-normal sm:table-cell">Consistency</th>
               <th className="hidden py-3 text-right font-normal md:table-cell">Streak</th>
-              <th className="px-5 py-3 text-right font-normal">Score</th>
+              <th className="hidden py-3 text-right font-normal md:table-cell">Score</th>
+              <th className="px-5 py-3 text-right font-normal">Days, 30d</th>
             </tr>
           </thead>
           <tbody data-rows className="divide-y divide-line">
@@ -248,10 +249,11 @@ function PersonRow({ r, rank }: { r: PersonRank; rank: number }) {
         </Link>
       </td>
       <td className="hidden py-3.5 text-slate lg:table-cell">{r.top}</td>
-      <td className="hidden py-3.5 text-right tabular md:table-cell">{r.completed}</td>
-      <td className="hidden py-3.5 text-right tabular sm:table-cell">{r.rate}%</td>
+      <td className="hidden py-3.5 text-right tabular lg:table-cell">{r.completed}</td>
+      <td className="hidden py-3.5 text-right tabular sm:table-cell">{r.consistency ?? 0}%</td>
       <td className="hidden py-3.5 text-right tabular md:table-cell">{r.streak}d</td>
-      <td className="px-5 py-3.5 text-right font-display text-lg font-semibold tabular">{r.score}</td>
+      <td className="hidden py-3.5 text-right tabular md:table-cell">{r.score}</td>
+      <td className="px-5 py-3.5 text-right font-display text-lg font-semibold tabular">{r.verified30 ?? 0}</td>
     </tr>
   )
 }

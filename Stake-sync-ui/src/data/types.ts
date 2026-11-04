@@ -253,6 +253,10 @@ export interface PersonRank {
   completed: number
   rate: number
   streak: number
+  /** Days with a verified check in the last 30 days: what the live ranking is built on */
+  verified30?: number
+  /** Verified share of decided days in the last 30 days, in percent */
+  consistency?: number
   top: Challenge['category']
   org?: string
   change: number

@@ -127,10 +127,13 @@ function AuthFrame({
   footer,
   onSocial,
   socialPending,
+  socialNote,
   busy,
 }: {
   onSocial?: (provider: 'google' | 'github') => void
   socialPending?: 'google' | 'github' | null
+  /** Shown right under the Google/GitHub buttons, e.g. what continuing with them agrees to. */
+  socialNote?: ReactNode
   busy?: boolean
   title: string
   intro: string
@@ -148,6 +151,7 @@ function AuthFrame({
       <p className="mt-2 text-slate">{intro}</p>
       <div className="mt-8">
         <SocialRow verb={verb} onPick={onSocial} pending={socialPending} />
+        {socialNote && <p className="mt-3 text-center text-sm text-slate">{socialNote}</p>}
       </div>
       <Divider />
       <form onSubmit={onSubmit} noValidate className="space-y-4">
@@ -298,11 +302,7 @@ export function Signup() {
   }
 
   async function pick(provider: 'google' | 'github') {
-    // Signing up with Google or GitHub needs the same agreement as email.
-    if (!agreed) {
-      setErrors((e) => ({ ...e, agreed: true }))
-      return fail(TERMS_NEEDED)
-    }
+    // Continuing with Google or GitHub is the agreement: the note under the buttons says so.
     setSocial(provider)
     try {
       await startOAuth(provider, 'login', { acceptTerms: true })
@@ -320,6 +320,19 @@ export function Signup() {
       onSubmit={submit}
       onSocial={pick}
       socialPending={social}
+      socialNote={
+        <>
+          By continuing with Google or GitHub, you agree to the{' '}
+          <a href="/terms" target="_blank" rel="noreferrer" className="font-semibold text-cobalt hover:underline">
+            Terms
+          </a>{' '}
+          and{' '}
+          <a href="/privacy" target="_blank" rel="noreferrer" className="font-semibold text-cobalt hover:underline">
+            Privacy Policy
+          </a>
+          .
+        </>
+      }
       busy={busy}
       email={
         <Field label="Email">

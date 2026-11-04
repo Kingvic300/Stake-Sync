@@ -196,7 +196,7 @@ const IDEAS: { draft: Partial<Draft> }[] = [
     draft: { title: 'Reels or Shorts every day for 30 days', description: 'Instagram Reels or YouTube Shorts, every day. Consistency beats going viral once.', category: 'Content Creation', provider: 'Photo', mode: 'days', duration: 30, required: 25, photoInstructions: 'A screenshot of today’s post with the date and your username visible' },
   },
   {
-    draft: { title: 'Read 10 pages a day', description: 'Ten pages a day is a book or two a month. Any book counts.', category: 'Learning', provider: 'Photo', mode: 'days', duration: 30, required: 25, photoInstructions: 'A photo of the page you finished on today, with the page number visible' },
+    draft: { title: 'Read 10 pages a day', description: 'Upload the book, read your pages in the app each day, and pass a short quiz on them.', category: 'Learning', provider: 'Reading', mode: 'days', duration: 30, required: 25 },
   },
   {
     draft: { title: '100 push-ups a day', description: 'One hundred a day, any sets you like. The camera counts, so they have to be real.', category: 'Fitness', provider: 'Camera', mode: 'days', duration: 21, required: 18, camera: { exercise: 'pushups', reps: 100 } },
@@ -268,7 +268,7 @@ const NAME_RULES: { test: RegExp; patch: (text: string) => Partial<Draft> }[] = 
     test: /fifa|ea\s*fc|fortnite|valorant|call of duty|\bcod\b|apex|league of legends|\blol\b|ranked|gaming|\bgames?\b/,
     patch: (t) => ({ category: 'Gaming', provider: 'Photo', photoInstructions: `A screenshot of today’s ${/fifa|ea\s*fc/.test(t) ? 'FIFA' : ''} match result with your username visible`.replace('  ', ' ') }),
   },
-  { test: /read|book|pages|booktok|novel/, patch: () => ({ category: 'Learning', provider: 'Photo', photoInstructions: 'A photo of the page you finished on today, with the page number visible' }) },
+  { test: /\bread(ing|s)?\b|\bbooks?\b|textbook|\bpages?\b|booktok|novel/, patch: () => ({ category: 'Learning', provider: 'Reading' }) },
   { test: /social|network/, patch: () => ({ category: 'Social', provider: 'Friends' }) },
   { test: /reels|shorts|youtube|instagram|vlog|stream|content|creator|upload/, patch: () => ({ category: 'Content Creation', provider: 'Photo', photoInstructions: 'A screenshot of today’s post with the date and your username visible' }) },
   { test: /writ|blog|words|essay|journal|newsletter/, patch: () => ({ category: 'Writing', provider: 'Photo', photoInstructions: 'A screenshot of today’s writing with the word count visible' }) },
@@ -587,6 +587,8 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
   const [restored, setRestored] = useState(boot.restored)
   const [d, setD] = useState<Draft>(boot.draft)
   const [topUp, setTopUp] = useState(false)
+  // The idea picked in this session; nothing is selected until someone picks one.
+  const [picked, setPicked] = useState<string | null>(null)
   // Credits only until mainnet: every stake is in credits and there are no sponsor pools.
   useEffect(() => {
     if (!ledger.realMoney && (!d.credits || d.pool > 0)) setD((v) => ({ ...v, credits: true, pool: 0 }))
@@ -786,7 +788,26 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
         <div className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-8">
           <div data-create-step key={step}>
             {step === 'Basics' && (
-              <Basics d={d} set={set} hosts={hosts} banner={banner} onBanner={setBanner} onIdea={editing ? undefined : (patch) => setD((x) => ({ ...x, ...patch, criteria: patch.criteria ?? [] }))} />
+              <Basics
+                d={d}
+                set={set}
+                hosts={hosts}
+                banner={banner}
+                onBanner={setBanner}
+                picked={picked}
+                onIdea={
+                  editing
+                    ? undefined
+                    : (patch) => {
+                        setD((x) => ({ ...x, ...patch, criteria: patch.criteria ?? [] }))
+                        setPicked(patch.title ?? null)
+                      }
+                }
+                onClearIdea={() => {
+                  setD((x) => ({ ...initial, host: x.host, privacy: x.host === 'me' ? initial.privacy : x.privacy }))
+                  setPicked(null)
+                }}
+              />
             )}
             {step === 'Requirement' && <Requirement d={d} set={set} />}
             {step === 'Rules' && <RulesStep d={d} set={set} />}
@@ -862,6 +883,8 @@ function Basics({
   banner,
   onBanner,
   onIdea,
+  picked,
+  onClearIdea,
 }: {
   d: Draft
   set: SetFn
@@ -870,6 +893,10 @@ function Basics({
   onBanner: (b: { file: File; url: string } | null) => void
   /** Fill the form from a ready-made idea; left out when editing a published challenge. */
   onIdea?: (patch: Partial<Draft>) => void
+  /** The idea picked in this session, if any. A restored draft never counts as one. */
+  picked?: string | null
+  /** Drop the idea and start from a blank form. */
+  onClearIdea?: () => void
 }) {
   const hostOrg = hosts.find((h) => h.slug === d.host)
   const toast = useToast()
@@ -888,11 +915,23 @@ function Basics({
       {onIdea && (
         // min-w-0: a fieldset defaults to min-width: min-content, so the scrolling row would widen the whole page on phones.
         <fieldset className="min-w-0">
-          <legend className="text-sm font-semibold">Start from an idea</legend>
-          <span className="mt-0.5 block text-sm text-slate">Fills in the form for you. You can change anything after.</span>
+          <legend className="text-sm font-semibold">
+            Start from an idea <span className="font-normal text-slate">(optional)</span>
+          </legend>
+          <span className="mt-0.5 block text-sm text-slate">A template fills in the form for you. Or skip it, name your challenge anything and pick how it’s checked.</span>
+          {picked && (
+            <p role="status" className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-cobalt-soft px-3 py-2 text-sm">
+              <span>
+                Using “{picked}”, checked by <span className="font-semibold">{providerLabel(d.provider)}</span>. Change the check under “What counts”.
+              </span>
+              <button type="button" onClick={onClearIdea} className="font-semibold text-cobalt-deep underline">
+                Clear
+              </button>
+            </p>
+          )}
           <div className="-mx-4 mt-2.5 grid snap-x auto-cols-[15.5rem] grid-flow-col gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid-flow-row sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3 2xl:grid-cols-4">
             {IDEAS.map((idea) => {
-              const on = d.title === idea.draft.title
+              const on = picked === idea.draft.title
               return (
                 <button
                   key={idea.draft.title}
