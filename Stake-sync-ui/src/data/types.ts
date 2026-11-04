@@ -142,6 +142,8 @@ export interface Participation {
   /** Null before the challenge starts and after it ends */
   nextDeadline: string | null
   history: VerificationEvent[]
+  /** Set when the person left early and forfeited their stake. */
+  leftAt?: string | null
 }
 
 export interface VerificationEvent {

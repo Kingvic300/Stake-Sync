@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { Challenge, ProofState, Provider } from '../data/types'
 import { cx, usd } from './format'
 
-export type Variant = 'primary' | 'secondary' | 'ghost' | 'gold' | 'ink'
+export type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'gold' | 'ink'
 export type Size = 'sm' | 'md' | 'lg'
 
 const variants: Record<Variant, string> = {
@@ -12,6 +12,8 @@ const variants: Record<Variant, string> = {
   gold: 'bg-gold text-ink hover:brightness-95',
   secondary: 'bg-surface text-ink ring-1 ring-inset ring-line hover:ring-slate/40',
   ghost: 'text-ink hover:bg-ink/5',
+  /** Irreversible actions that cost the person something, like leaving and forfeiting a stake. */
+  danger: 'bg-miss text-white hover:brightness-95',
 }
 
 const sizes: Record<Size, string> = {

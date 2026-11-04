@@ -15,6 +15,7 @@ import { Tabs } from '../../components/Tabs'
 import { network } from '../../lib/network'
 import { Bone } from '../../components/Skeleton'
 import { HostReview } from '../../components/HostReview'
+import { LeaveChallengeSheet } from '../../components/LeaveChallenge'
 import { useAuth } from '../../auth/context'
 import { ConnectProviderSheet } from '../../components/ConnectProvider'
 import { CONNECTABLE, isLinked, postPlatformLabels } from '../../lib/connections'
@@ -458,8 +459,28 @@ function InCard({ c }: { c: Challenge }) {
   const [proof, setProof] = useState<'photo' | 'health' | 'post' | 'friends' | 'checkin' | null>(null)
   const toast = useToast()
   const [submitted, setSubmitted] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  const ledger = useLedger()
   // Proof can only be captured once day 1 has begun.
   const started = Boolean(p && p.today >= 1 && p.nextDeadline)
+  // USDC stakes sit in escrow, and the program has no way to leave yet. Once it's over there's nothing to leave.
+  const running = Boolean(p && (p.today === 0 || p.nextDeadline))
+  const canLeave = running && (c.currency === 'credits' || c.stakeMode === 'none')
+  if (p?.leftAt) {
+    return (
+      <div className="rounded-3xl bg-ink p-6 text-white">
+        <div className="flex items-center gap-2 text-sm font-semibold text-white/70">
+          <span className="size-2 rounded-full bg-white/40" /> You left on {shortDate(p.leftAt)}
+        </div>
+        <p className="mt-3 text-white/80">
+          {p.stake > 0 ? `Your ${usd(p.stake)} stake${c.currency === 'credits' ? ' in credits' : ''} was forfeited.` : 'Your checks have stopped.'} You’re listed as not finished.
+        </p>
+        <Button to="/explore" variant="gold" className="mt-6 w-full">
+          Find another challenge
+        </Button>
+      </div>
+    )
+  }
   return (
     <div className="rounded-3xl bg-ink p-6 text-white">
       <div className="flex items-center gap-2 text-sm font-semibold text-calm">
@@ -530,6 +551,22 @@ function InCard({ c }: { c: Challenge }) {
       <Button variant="ghost" className="mt-2 w-full text-white hover:bg-white/10" onClick={() => setRemind(true)}>
         <CalendarPlus size={17} /> Daily calendar reminder
       </Button>
+      {canLeave && (
+        <button type="button" onClick={() => setLeaving(true)} className="mt-4 w-full rounded-lg py-2 text-sm font-semibold text-white/55 hover:text-white focus-visible:outline-2 focus-visible:outline-white">
+          Leave challenge
+        </button>
+      )}
+      {leaving && p && (
+        <LeaveChallengeSheet
+          c={c}
+          stake={p.stake}
+          onClose={() => setLeaving(false)}
+          onLeft={() => {
+            src.refresh()
+            ledger.refresh()
+          }}
+        />
+      )}
       {remind && <CalendarReminderSheet challenges={[c]} onClose={() => setRemind(false)} />}
       {proof === 'photo' && <PhotoProofSheet c={c} onClose={() => setProof(null)} onSubmitted={() => {
             setSubmitted(true)
