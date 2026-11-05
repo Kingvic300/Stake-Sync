@@ -1,10 +1,11 @@
-import { ArrowLeft, BookOpen, CalendarPlus, Check, ClipboardCheck, Lock, MessageCircle, ScrollText, Settings2, Sparkles, TrendingUp, Trophy, UserPlus, Users } from 'lucide-react'
+import { ArrowLeft, BookOpen, CalendarPlus, Check, ClipboardCheck, Lock, MessageCircle, MessageCircleOff, ScrollText, Settings2, Sparkles, TrendingUp, Trophy, UserPlus, Users } from 'lucide-react'
 import { TodayProblems } from '../../components/TodayProblems'
 import { ChallengeChat } from '../../components/ChallengeChat'
+import { AskSheet, RequestsPanel } from '../../components/JoinRequests'
 import { AtStake, RulesMatrix } from '../../components/RulesMatrix'
 import { matrixFor, matrixRows, outcomes } from '../../lib/matrix'
 import { Fragment, lazy, Suspense, useRef, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Strikes } from '../../components/DayGrid'
 import { CalendarReminderSheet } from '../../components/CalendarReminder'
 import { CheckinSheet, FriendsSheet, HealthAppSheet, PhotoProofSheet, PostProofSheet } from '../../components/ProofSheets'
@@ -22,7 +23,7 @@ import { CONNECTABLE, isLinked, postPlatformLabels } from '../../lib/connections
 import { RetryPanel } from '../../components/RetryPanel'
 import { DetailPageSkeleton, PanelSkeleton } from '../../components/Skeleton'
 import { Avatar, Button, Providers, ProviderMark } from '../../components/ui'
-import type { Challenge, FeedItem, LeaderRow, Participation, Provider } from '../../data/types'
+import type { Challenge, FeedItem, LeaderRow, Participation, Person, Provider } from '../../data/types'
 import { api, ApiError } from '../../lib/api'
 import { cx, daysUntil, shortDate, usd } from '../../lib/format'
 import { FEES, feesText, joinFee } from '../../lib/fees'
@@ -37,7 +38,7 @@ import { signAndSubmit, type SignBytes } from '../../wallet/sendUsdc'
 const SignButton = lazy(() => import('../../wallet/SignButton'))
 const PayWithSol = lazy(() => import('../../wallet/PayWithSol'))
 
-type Tab = 'overview' | 'leaderboard' | 'chat' | 'progress' | 'submissions'
+type Tab = 'overview' | 'leaderboard' | 'chat' | 'progress' | 'submissions' | 'requests'
 
 function endDate(c: Challenge) {
   const d = new Date(c.startsAt)
@@ -46,13 +47,15 @@ function endDate(c: Challenge) {
 }
 
 /** What the API adds to a challenge for the person viewing it. */
-type ViewedChallenge = Challenge & { joined?: boolean; inviteCode?: string; canManage?: boolean }
+type ViewedChallenge = Challenge & { joined?: boolean; inviteCode?: string; canManage?: boolean; locked?: undefined }
+/** A private challenge you haven't been let into: enough to ask the host. */
+type LockedChallenge = { locked: true; id: string; title: string; category: string; durationDays: number; startsAt: string; creator: Person; request: 'pending' | 'approved' | 'declined' | null }
 
 export function ChallengeDetail() {
   const { id = '' } = useParams()
   const [params] = useSearchParams()
   const code = params.get('code')
-  const src = useApiData<ViewedChallenge | null>(`/challenges/${encodeURIComponent(id)}${code ? `?code=${encodeURIComponent(code)}` : ''}`)
+  const src = useApiData<ViewedChallenge | LockedChallenge | null>(`/challenges/${encodeURIComponent(id)}${code ? `?code=${encodeURIComponent(code)}` : ''}`)
   if (!src.data && !src.error) return <DetailPageSkeleton />
   if (src.error && src.status !== 404) {
     return (
@@ -62,7 +65,92 @@ export function ChallengeDetail() {
     )
   }
   if (!src.data) return <NotAvailable />
+  if (src.data.locked) return <Locked c={src.data} onChanged={src.refresh} />
   return <ChallengeBody c={src.data} accessCode={code} onChanged={src.refresh} />
+}
+
+/** A private challenge: ask the host to let you in, or use their invite code. */
+function Locked({ c, onChanged }: { c: LockedChallenge; onChanged: () => void }) {
+  const toast = useToast()
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [code, setCode] = useState('')
+  const navigate = useNavigate()
+  return (
+    <div className="mx-auto max-w-xl px-4 py-16 sm:py-24">
+      <div className="rounded-3xl bg-surface p-6 ring-1 ring-line/70 sm:p-8">
+        <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-surface px-3 text-sm font-semibold text-slate ring-1 ring-line ring-inset">
+          <Lock size={13} /> Private challenge
+        </span>
+        <h1 className="mt-4 text-3xl font-bold sm:text-4xl">{c.title}</h1>
+        <div className="mt-3 flex items-center gap-2.5 text-[15px]">
+          <Avatar person={c.creator} size={28} />
+          <span>
+            by <span className="font-semibold">{c.creator.name}</span> · {c.durationDays} days · starts {new Date(c.startsAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+          </span>
+        </div>
+        <p className="mt-5 text-[15px] text-slate">
+          {c.request === 'pending'
+            ? 'You asked to join. The host will accept or decline, and you’ll get a notification either way.'
+            : c.request === 'declined'
+              ? 'The host didn’t accept your last request. You can ask again.'
+              : 'Only people the host lets in can see and join it. Ask to join, or enter their invite code.'}
+        </p>
+        <div className="mt-6 flex flex-col gap-2 sm:flex-row">
+          {c.request === 'pending' ? (
+            <Button
+              variant="secondary"
+              busy={busy}
+              onClick={async () => {
+                setBusy(true)
+                try {
+                  await api(`/challenges/${encodeURIComponent(c.id)}/requests/mine`, { method: 'DELETE' })
+                  onChanged()
+                } catch (err) {
+                  toast({ tone: 'error', title: 'Couldn’t withdraw it', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+                } finally {
+                  setBusy(false)
+                }
+              }}
+            >
+              Withdraw request
+            </Button>
+          ) : (
+            <Button onClick={() => setAsking(true)}>{c.request === 'declined' ? 'Ask again' : 'Ask to join'}</Button>
+          )}
+        </div>
+        <form
+          className="mt-6 border-t border-line pt-5"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (code.trim()) navigate(`/c/${c.id}?code=${encodeURIComponent(code.trim().toUpperCase())}`)
+          }}
+        >
+          <label htmlFor="locked-code" className="text-sm font-semibold">
+            Have an invite code?
+          </label>
+          <div className="mt-2 flex gap-2">
+            <input id="locked-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="ABC123" autoCapitalize="characters" className="h-11 min-w-0 flex-1 rounded-xl bg-ground px-4 text-base uppercase outline-none focus:ring-2 focus:ring-cobalt/40 sm:text-[15px]" />
+            <Button type="submit" variant="secondary" disabled={!code.trim()}>
+              Open
+            </Button>
+          </div>
+        </form>
+      </div>
+      {asking && (
+        <AskSheet
+          title={`Ask to join ${c.title}`}
+          intro={`${c.creator.name} decides who joins. Once they accept, you can open the challenge, read the rules and join.`}
+          path={`/challenges/${encodeURIComponent(c.id)}/requests`}
+          onClose={() => setAsking(false)}
+          onSent={() => {
+            setAsking(false)
+            onChanged()
+          }}
+        />
+      )}
+    </div>
+  )
 }
 
 function NotAvailable() {
@@ -77,13 +165,33 @@ function NotAvailable() {
   )
 }
 
+/** The chat tab with chat switched off: the host can turn it back on; members just see that it's off. */
+function ChatOff({ host, busy, onTurnOn }: { host: boolean; busy: boolean; onTurnOn: () => void }) {
+  return (
+    <div className="flex flex-col items-center rounded-3xl bg-surface px-6 py-12 text-center ring-1 ring-line/70">
+      <span className="grid size-12 place-items-center rounded-full bg-ground text-slate">
+        <MessageCircleOff size={22} />
+      </span>
+      <p className="mt-3 font-semibold">Chat is off</p>
+      <p className="mt-1 max-w-sm text-[15px] text-slate">
+        {host ? 'Members can’t see or post in the chat. Earlier messages are kept and come back if you turn it on.' : 'The host turned off chat for this challenge.'}
+      </p>
+      {host && (
+        <Button className="mt-5" busy={busy} onClick={onTurnOn}>
+          Turn chat on
+        </Button>
+      )}
+    </div>
+  )
+}
+
 function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; accessCode: string | null; onChanged: () => void }) {
   // Hosts can look through every participant's submissions and checks.
   const reviewable = Boolean(c.canManage)
   const [params, setParams] = useSearchParams()
   // Host notifications ("Check a photo…") link here with ?tab=submissions; mentions and replies with ?tab=chat.
   const linkedTab = params.get('tab')
-  const [tab, setTab] = useState<Tab>(() => (linkedTab === 'submissions' && reviewable ? 'submissions' : linkedTab === 'chat' ? 'chat' : 'overview'))
+  const [tab, setTab] = useState<Tab>(() => ((linkedTab === 'submissions' || linkedTab === 'requests') && reviewable ? linkedTab : linkedTab === 'chat' ? 'chat' : 'overview'))
   // A notification opened while already on this page changes only the query, so follow it.
   const [seenLink, setSeenLink] = useState(linkedTab)
   if (linkedTab !== seenLink) {
@@ -96,6 +204,21 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
 
   // The API only returns challenges this person may see, so nothing is gated here.
   const joined = Boolean(c.joined)
+  const toast = useToast()
+  const chatOn = c.chatEnabled !== false
+  const [savingChat, setSavingChat] = useState(false)
+  async function setChat(on: boolean) {
+    setSavingChat(true)
+    try {
+      await api(`/challenges/${encodeURIComponent(c.id)}`, { method: 'PATCH', body: { chat: on } })
+      toast({ title: on ? 'Chat is on' : 'Chat is off', body: on ? 'Members can message each other again.' : 'Members no longer see the chat. Messages are kept if you turn it back on.', inbox: false })
+      onChanged()
+    } catch (err) {
+      toast({ tone: 'error', title: 'Couldn’t change the chat setting', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+    } finally {
+      setSavingChat(false)
+    }
+  }
   const status = { open: 'Open for joining', live: 'In progress', settling: 'Settling', ended: 'Ended' }[c.status]
   // Open and live challenges get a pulsing dot; ended ones sit quiet.
   const statusTone = {
@@ -188,7 +311,10 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
               tabs={[
                 { id: 'overview', label: 'Rules', icon: <ScrollText size={16} /> },
                 { id: 'leaderboard', label: 'Leaderboard', icon: <Trophy size={16} /> },
-                { id: 'chat', label: 'Chat', icon: <MessageCircle size={16} /> },
+                // With chat switched off, only the host still sees the tab, to turn it back on.
+                ...(chatOn || c.canManage ? [{ id: 'chat' as const, label: 'Chat', icon: <MessageCircle size={16} /> }] : []),
+                // Private challenges: people asking to join, for the host to accept or decline.
+                ...(c.canManage && c.privacy !== 'public' ? [{ id: 'requests' as const, label: 'Requests', icon: <UserPlus size={16} /> }] : []),
                 { id: 'progress', label: 'Progress', icon: <TrendingUp size={16} /> },
                 // Hosts review photos and flagged camera sets for their own challenge.
                 ...(reviewable ? [{ id: 'submissions' as const, label: 'Submissions', icon: <ClipboardCheck size={16} /> }] : []),
@@ -199,8 +325,14 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
             <div className="pt-6">
               {tab === 'overview' && <Rules c={c} />}
               {tab === 'leaderboard' && <Leaderboard id={c.id} />}
-              {tab === 'chat' && <ChallengeChat id={c.id} joined={joined} canModerate={c.canManage} />}
+              {tab === 'chat' &&
+                (chatOn ? (
+                  <ChallengeChat id={c.id} joined={joined} canModerate={c.canManage} onTurnOff={c.canManage ? () => void setChat(false) : undefined} onSettingsChanged={onChanged} />
+                ) : (
+                  <ChatOff host={Boolean(c.canManage)} busy={savingChat} onTurnOn={() => void setChat(true)} />
+                ))}
               {tab === 'progress' && <Progress id={c.id} />}
+              {tab === 'requests' && c.canManage && <RequestsPanel path={`/challenges/${encodeURIComponent(c.id)}/requests`} kind="challenge" onDecided={onChanged} />}
               {tab === 'submissions' && reviewable && <HostReview challengeId={c.id} />}
             </div>
           </div>
@@ -326,7 +458,7 @@ function Rules({ c }: { c: RulesChallenge }) {
           <RulesMatrix rows={matrixRows(matrixFor(c))} />
         </div>
         <div className="mt-4">
-          <AtStake o={outcomes({ ...matrixFor(c), freeStrikes: c.freeStrikes, penalties: c.penalties, staked: c.stakeMode !== 'none' })} />
+          <AtStake o={outcomes({ ...matrixFor(c), freeStrikes: c.freeStrikes, penalties: c.penalties, staked: c.stakeMode !== 'none', duel: c.format === 'duel' })} />
         </div>
       </section>
 
@@ -627,6 +759,11 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
   const [remind, setRemind] = useState(false)
   const [topUp, setTopUp] = useState(false)
   const [connecting, setConnecting] = useState<Provider | null>(null)
+  // GitHub challenges where each member pushes to their own repository: which one is theirs.
+  const ownRepo = Boolean(c.verification?.github?.ownRepo)
+  const [repo, setRepo] = useState('')
+  const repoName = repo.trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//i, '').replace(/\.git$|\/+$/g, '')
+  const repoOk = !ownRepo || /^[\w.-]+\/[\w.-]+$/.test(repoName)
   const body = useRef<HTMLDivElement>(null)
   const idx = steps.indexOf(step)
   const allLinked = c.providers.every((p) => isLinked(p, linked, c.verification))
@@ -664,7 +801,7 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
       const rules = await api<{ hash: string }>(`${path}/rules${q}`)
       const r = await api<{ status: 'active' | 'needs_signature'; transaction?: string }>(`${path}/join`, {
         method: 'POST',
-        body: { acceptedRulesHash: rules.hash, ...(c.stakeMode !== 'none' ? { stake: amount } : {}), ...(accessCode ? { code: accessCode } : {}) },
+        body: { acceptedRulesHash: rules.hash, ...(c.stakeMode !== 'none' ? { stake: amount } : {}), ...(accessCode ? { code: accessCode } : {}), ...(ownRepo ? { repo: repoName } : {}) },
       })
       if (r.status === 'needs_signature') {
         if (!sign || !r.transaction) throw new ApiError('Connect your wallet to join this challenge.', 'needs_wallet', 0)
@@ -692,6 +829,7 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
       const code = err instanceof ApiError ? err.code : ''
       const declined = /reject|declin|cancel/i.test(String(err))
       if (code === 'insufficient_balance') setTopUp(true)
+      if (['repo_required', 'repo_not_found', 'repo_not_yours'].includes(code)) setStep('accounts')
       if (credits) ledger.refresh() // undo the optimistic spend
       toast({
         tone: 'error',
@@ -718,7 +856,7 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
         Continue
       </Button>
     ) : step === 'accounts' ? (
-      <Button className="w-full" disabled={!allLinked} busy={paying} onClick={() => (c.stakeMode === 'none' ? void joinUnsigned() : setStep('stake'))}>
+      <Button className="w-full" disabled={!allLinked || !repoOk} busy={paying} onClick={() => (c.stakeMode === 'none' ? void joinUnsigned() : setStep('stake'))}>
         {c.stakeMode === 'none' ? 'Join challenge' : 'Continue'}
       </Button>
     ) : step === 'stake' && credits ? (
@@ -781,7 +919,7 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
             </div>
             <h3 className="mt-5 font-sans text-sm font-semibold">What’s at stake</h3>
             <div className="mt-2">
-              <AtStake o={outcomes({ ...matrixFor(c), freeStrikes: c.freeStrikes, penalties: c.penalties, staked: c.stakeMode !== 'none' })} stacked />
+              <AtStake o={outcomes({ ...matrixFor(c), freeStrikes: c.freeStrikes, penalties: c.penalties, staked: c.stakeMode !== 'none', duel: c.format === 'duel' })} stacked />
             </div>
             <ul className="mt-4 divide-y divide-line rounded-2xl bg-ground px-4 text-[15px]">
               {[c.distribution, `Fees: ${c.fees?.summary ?? feesText(c.stakeMode !== 'none', credits)}`].map((r) => (
@@ -825,6 +963,28 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
                 )
               })}
             </ul>
+            {ownRepo && (
+              <label className="mt-4 block rounded-2xl bg-surface p-4 ring-1 ring-line">
+                <span className="block font-semibold">Your repository</span>
+                <span className="block text-sm text-slate">
+                  Each member pushes to their own. Only commits to this one count, and it must be on your connected GitHub account.
+                </span>
+                <span className="mt-3 flex items-center rounded-xl bg-ground ring-1 ring-transparent focus-within:ring-cobalt/50">
+                  <span className="pl-3 text-[15px] text-slate">github.com/</span>
+                  <input
+                    id="join-repo"
+                    value={repo}
+                    onChange={(e) => setRepo(e.target.value)}
+                    placeholder="your-name/leetcode"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    className="h-11 min-w-0 flex-1 bg-transparent pr-3 text-base outline-none sm:text-[15px]"
+                  />
+                </span>
+                {repo && !repoOk && <span className="mt-1.5 block text-sm text-miss">Use owner/name, like your-name/leetcode.</span>}
+              </label>
+            )}
             {connecting && (
               <ConnectProviderSheet provider={connecting} onClose={() => setConnecting(null)} onConnected={(x) => setLinked((v) => [...v, x])} />
             )}

@@ -111,6 +111,8 @@ export interface Challenge {
   joinBy: string
   difficulty: Difficulty
   privacy: Privacy
+  /** False when the host switched the group chat off */
+  chatEnabled?: boolean
   verificationLevel: VerificationLevel
   distribution: string
   freeze: { allowed: boolean; days: number }
@@ -173,6 +175,8 @@ export interface ChatMessage {
   replyTo?: string
   /** A photo posted with the message; the file comes from GET /messages/:id/image */
   image?: { w: number; h: number }
+  /** 'joined': a "Tolu joined" line rather than a message */
+  kind?: 'joined'
   reactions?: { emoji: string; count: number; mine?: boolean }[]
 }
 
@@ -314,7 +318,26 @@ export interface ChessSettings {
 
 /** A challenge's verification settings, as the API stores them (locked with the rules). */
 export interface VerificationSettings {
-  github?: { minChangedLines?: number; countPullRequests?: boolean; mergedOnly?: boolean; repo?: string; minCommits?: number; languages?: string[]; paths?: string[] }
+  github?: {
+    minChangedLines?: number
+    countPullRequests?: boolean
+    mergedOnly?: boolean
+    /** One shared repository everyone pushes to */
+    repo?: string
+    minCommits?: number
+    languages?: string[]
+    paths?: string[]
+    /** Only real code counts: no docs, notes, config, or whitespace and comment-only edits */
+    codeOnly?: boolean
+    /** Each member names their own repository when joining */
+    ownRepo?: boolean
+    /** Only commits pushed during the day count, so backdated ones don't */
+    pushedInWindow?: boolean
+    /** Each day's commit must add a new code file */
+    newFile?: boolean
+    /** A file gaining more counted lines than this in one commit goes to the host */
+    reviewOver?: number
+  }
   solana?: { cluster: 'mainnet-beta' | 'devnet'; activity: 'deploy' | 'transaction' | 'program'; programId?: string }
   leetcode?: { newOnly: boolean; minDifficulty?: 'Easy' | 'Medium' | 'Hard'; minMediumHard?: number; assigned?: 'daily' | 'list'; schedule?: string[][] }
   codeforces?: { minRating?: number }

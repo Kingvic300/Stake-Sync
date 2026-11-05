@@ -2,7 +2,7 @@ import { ArrowUpRight, Check, Clock, Coins, Hourglass, KeyRound, Plus, Scale, Tr
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../../auth/context'
-import { Strikes } from '../../components/DayGrid'
+import { DayDot, Strikes } from '../../components/DayGrid'
 import { AddMoneySheet } from '../../components/AddMoneySheet'
 import { JoinCodeSheet } from '../../components/JoinCode'
 import { Button, Panel, ProviderMark } from '../../components/ui'
@@ -14,7 +14,7 @@ import { useApiData } from '../../lib/useApiData'
 import { useInbox } from '../../notifications/context'
 import { cx, daysUntil, shortDate, usd, usdShort } from '../../lib/format'
 import { gsap, useMotion } from '../../lib/gsap'
-import { stakeLabel, tileClass } from '../../lib/styles'
+import { stakeLabel } from '../../lib/styles'
 import { useCountdown } from '../../lib/useCountdown'
 import { useLedger } from '../../state/ledger-context'
 
@@ -376,9 +376,11 @@ function ThisWeek({ items }: { items: MineItem[] }) {
                 </th>
                 {week.map((d, i) => (
                   <td key={i} className="px-0.5 sm:px-1">
-                    <span
-                      className={cx('day-tile mx-auto block size-6 rounded-[5px] sm:size-9 sm:rounded-md', tileClass[d.state], i === 6 && 'outline-2 outline-offset-2 outline-ink/80')}
-                      title={d.day > 0 ? `Day ${d.day}` : 'Before the challenge'}
+                    <DayDot
+                      state={d.state}
+                      today={i === 6}
+                      label={d.day > 0 ? `Day ${d.day}` : 'Before the challenge'}
+                      className="day-tile mx-auto size-7 sm:size-10"
                     />
                   </td>
                 ))}

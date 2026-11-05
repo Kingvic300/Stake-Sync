@@ -1,22 +1,18 @@
-import { ChevronRight, HelpCircle, KeyRound, LogOut, Monitor, Moon, Plus, Scale, Settings, Sun, Trophy, User, Wallet } from 'lucide-react'
+import { Building2, ChevronRight, HelpCircle, LogOut, Monitor, Moon, Scale, Settings, Sun, Trophy, User, Wallet } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { personOf, useAuth } from '../auth/context'
-import { CreateOrgSheet } from '../components/CreateOrg'
-import { JoinCodeSheet } from '../components/JoinCode'
 import { Avatar } from '../components/ui'
 import { useApiData } from '../lib/useApiData'
 import { cx, usd } from '../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../lib/gsap'
-import { canManage, useMyOrgs } from '../lib/useMyOrgs'
+import { useMyOrgs } from '../lib/useMyOrgs'
 import { useLedger } from '../state/ledger-context'
 import { useToast } from '../toast/context'
 import { getThemePref, onThemeChange, setThemePref, type ThemePref } from '../lib/theme'
 
 export function AccountMenu() {
   const [open, setOpen] = useState(false)
-  const [code, setCode] = useState(false)
-  const [creating, setCreating] = useState(false)
   const orgs = useMyOrgs()
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -146,50 +142,10 @@ export function AccountMenu() {
           </div>
 
           <div className="border-t border-line p-1.5">
-            <div data-row className="px-3 pt-2 pb-1 text-xs font-semibold text-slate">
+            {/* Organizations have their own page now: browse them, ask to join, or join with a code. */}
+            <Item to="/orgs" icon={<Building2 size={18} />} onClick={close} trail={orgs.length > 0 && <span className="text-xs text-slate tabular">{orgs.length}</span>}>
               Organizations
-            </div>
-            {orgs.map((o) => (
-              <Item
-                key={o.slug}
-                to={canManage(o.role) ? `/org/${o.slug}` : `/orgs/${o.slug}`}
-                onClick={close}
-                icon={<Avatar person={o.person} size={22} />}
-                trail={<span className="text-xs text-slate">{o.role}</span>}
-              >
-                {o.name}
-              </Item>
-            ))}
-            <button
-              type="button"
-              role="menuitem"
-              data-row
-              onClick={() => {
-                close()
-                setCode(true)
-              }}
-              className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[15px] text-slate transition-colors hover:bg-ground hover:text-ink focus-visible:bg-ground"
-            >
-              <span className="grid size-6 shrink-0 place-items-center text-slate group-hover:text-ink">
-                <KeyRound size={18} />
-              </span>
-              Join with a code
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              data-row
-              onClick={() => {
-                close()
-                setCreating(true)
-              }}
-              className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[15px] text-slate transition-colors hover:bg-ground hover:text-ink focus-visible:bg-ground"
-            >
-              <span className="grid size-6 shrink-0 place-items-center text-slate group-hover:text-ink">
-                <Plus size={18} />
-              </span>
-              Create an organization
-            </button>
+            </Item>
           </div>
 
           <div className="border-t border-line px-3 py-3" data-row>
@@ -246,8 +202,6 @@ export function AccountMenu() {
           </div>
         </div>
       )}
-      {code && <JoinCodeSheet onClose={() => setCode(false)} />}
-      {creating && <CreateOrgSheet onClose={() => setCreating(false)} />}
     </div>
   )
 }

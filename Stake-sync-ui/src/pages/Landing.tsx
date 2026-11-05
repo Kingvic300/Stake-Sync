@@ -129,15 +129,15 @@ function Hero() {
           .addLabel('days', 0.75)
           .fromTo(
             '.day-tile',
-            { backgroundColor: color.tile, scale: 0.7 },
+            // Dots pop in one by one; their colors come from the stylesheet.
+            { scale: 0.4, autoAlpha: 0 },
             {
-              // GSAP can't blend oklch(), so tween between hex and hand back to the stylesheet after
-              backgroundColor: (_: number, el: HTMLElement) => (el.dataset.state === 'failed' ? color.miss : color.cobalt),
               scale: 1,
+              autoAlpha: 1,
               duration: 0.32,
               ease: 'back.out(2.2)',
               stagger: step,
-              clearProps: 'backgroundColor,transform',
+              clearProps: 'opacity,visibility,transform',
             },
             'days',
           )

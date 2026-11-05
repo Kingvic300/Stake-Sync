@@ -1,9 +1,10 @@
-import { BadgeCheck, Copy, ExternalLink, KeyRound, LayoutDashboard, LogOut, Pin, Users } from 'lucide-react'
+import { BadgeCheck, Clock, Copy, ExternalLink, KeyRound, LayoutDashboard, LogOut, Pin, Users } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useAuth } from '../../auth/context'
 import { ChallengeRow, ListHeader } from '../../components/ChallengeItem'
 import { JoinCodeSheet } from '../../components/JoinCode'
+import { AskSheet } from '../../components/JoinRequests'
 import { RetryPanel } from '../../components/RetryPanel'
 import { Sheet } from '../../components/Sheet'
 import { Bone, ChallengeRowsSkeleton, PanelSkeleton } from '../../components/Skeleton'
@@ -202,6 +203,9 @@ function Actions({ o, onLeft }: { o: ApiOrg; onLeft: () => void }) {
   const navigate = useNavigate()
   const toast = useToast()
   const [code, setCode] = useState(false)
+  const [asking, setAsking] = useState(false)
+  // Where your request to join stands; updated here after you send or withdraw one.
+  const [request, setRequest] = useState((o as ApiOrg & { request?: string | null }).request ?? null)
   const [leaving, setLeaving] = useState(false)
   const [busy, setBusy] = useState(false)
   const role = o.role
@@ -241,11 +245,49 @@ function Actions({ o, onLeft }: { o: ApiOrg; onLeft: () => void }) {
   if (!role) {
     return (
       <div className="shrink-0">
-        <Button size="lg" onClick={() => setCode(true)}>
-          <KeyRound size={18} /> Join with an invite code
-        </Button>
-        <p className="mt-2 text-sm text-slate">Ask an admin of {o.name} for their code.</p>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          {request === 'pending' ? (
+            <Button
+              size="lg"
+              variant="secondary"
+              busy={busy}
+              onClick={async () => {
+                setBusy(true)
+                try {
+                  await api(`/orgs/${encodeURIComponent(o.slug)}/requests/mine`, { method: 'DELETE' })
+                  setRequest(null)
+                } catch (err) {
+                  toast({ tone: 'error', title: 'Couldn’t withdraw it', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+                } finally {
+                  setBusy(false)
+                }
+              }}
+            >
+              <Clock size={18} /> Requested · withdraw
+            </Button>
+          ) : (
+            <Button size="lg" onClick={() => setAsking(true)}>
+              {request === 'declined' ? 'Ask again' : 'Ask to join'}
+            </Button>
+          )}
+          <Button size="lg" variant="secondary" onClick={() => setCode(true)}>
+            <KeyRound size={18} /> I have a code
+          </Button>
+        </div>
+        <p className="mt-2 text-sm text-slate">{request === 'pending' ? 'An owner or admin will look at your request.' : `Ask to join, or use the invite code from an admin of ${o.name}.`}</p>
         {code && <JoinCodeSheet onClose={() => setCode(false)} />}
+        {asking && (
+          <AskSheet
+            title={`Ask to join ${o.name}`}
+            intro="An owner or admin looks at your request. You’ll get a notification when they decide."
+            path={`/orgs/${encodeURIComponent(o.slug)}/requests`}
+            onClose={() => setAsking(false)}
+            onSent={() => {
+              setAsking(false)
+              setRequest('pending')
+            }}
+          />
+        )}
       </div>
     )
   }

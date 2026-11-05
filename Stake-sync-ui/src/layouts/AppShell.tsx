@@ -1,4 +1,4 @@
-import { Compass, House, LayoutGrid, Plus, Trophy, Wallet } from 'lucide-react'
+import { Building2, Compass, House, LayoutGrid, Plus, Trophy, Wallet } from 'lucide-react'
 import { Link, NavLink, Outlet } from 'react-router'
 import { Logo } from '../components/Logo'
 import { ReconnectPrompt } from '../components/ReconnectPrompt'
@@ -16,6 +16,7 @@ const nav = [
   { to: '/create', label: 'Create', icon: Plus },
   { to: '/explore', label: 'Explore', icon: Compass },
   { to: '/leaderboard', label: 'Leaderboard', icon: Trophy, desktopOnly: true },
+  { to: '/orgs', label: 'Organizations', icon: Building2, desktopOnly: true },
   { to: '/wallet', label: 'Wallet', icon: Wallet },
 ]
 

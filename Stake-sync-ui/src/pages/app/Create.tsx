@@ -342,8 +342,10 @@ interface Draft {
   pool: number
   split: 'equal' | 'weighted'
   forfeits: boolean
+  /** Group chat for members; the host can switch it later from the chat tab too. */
+  chat: boolean
   /** GitHub settings for the verification matrix */
-  gh: { minCommits: number; minChangedLines: number; languages: string[]; paths: string[]; repo: string; countPRs: boolean }
+  gh: { minCommits: number; minChangedLines: number; languages: string[]; paths: string[]; repo: string; countPRs: boolean; repoMode: 'any' | 'shared' | 'own'; codeOnly: boolean; pushedInWindow: boolean; newFile: boolean; reviewOver: number; alsoLeetcode: boolean }
   wakaMinutes: number
   /** Duolingo XP needed on a day */
   duoXp: number
@@ -398,7 +400,8 @@ const initial: Draft = {
   pool: 0,
   split: 'equal',
   forfeits: true,
-  gh: { minCommits: 1, minChangedLines: 5, languages: [], paths: [], repo: '', countPRs: true },
+  chat: true,
+  gh: { minCommits: 1, minChangedLines: 5, languages: [], paths: [], repo: '', countPRs: true, repoMode: 'any', codeOnly: true, pushedInWindow: true, newFile: false, reviewOver: 300, alsoLeetcode: false },
   wakaMinutes: 60,
   duoXp: 10,
   chess: { minGames: 1 },
@@ -536,7 +539,8 @@ function draftFrom(c: EditableChallenge): Draft {
     freezeDays: c.freeze.days || initial.freezeDays,
     pool: 0,
     forfeits: c.forfeitsToFinishers ?? true,
-    gh: { minCommits: g.minCommits ?? 1, minChangedLines: g.minChangedLines ?? 5, languages: g.languages ?? [], paths: g.paths ?? [], repo: g.repo ?? '', countPRs: g.countPullRequests !== false },
+    chat: c.chatEnabled ?? true,
+    gh: { minCommits: g.minCommits ?? 1, minChangedLines: g.minChangedLines ?? 5, languages: g.languages ?? [], paths: g.paths ?? [], repo: g.repo ?? '', countPRs: g.countPullRequests !== false, repoMode: g.ownRepo ? 'own' : g.repo ? 'shared' : 'any', codeOnly: g.codeOnly ?? false, pushedInWindow: g.pushedInWindow ?? false, newFile: g.newFile ?? false, reviewOver: g.reviewOver ?? 0, alsoLeetcode: c.providers.includes('LeetCode') },
     wakaMinutes: v.wakatime?.minMinutes ?? initial.wakaMinutes,
     duoXp: v.duolingo?.minXp ?? initial.duoXp,
     chess: v.chesscom ?? v.lichess ?? initial.chess,
@@ -725,6 +729,7 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
         ...(d.freeze ? { freezeDays: d.freezeDays } : {}),
         ...(d.pool > 0 && !inCredits(d) ? { pool: d.pool } : {}),
         forfeits: d.forfeits,
+        chat: d.chat,
       }
       if (editing) {
         await api(`/challenges/${encodeURIComponent(editing.id)}/settings`, { method: 'PATCH', body })
@@ -1102,7 +1107,7 @@ function Basics({
             <Swords size={22} className="mt-0.5 shrink-0 text-cobalt" />
             <span>
               <span className="block font-semibold">1 on 1</span>
-              <span className="text-sm text-slate">You against one friend. Private: they join with your code</span>
+              <span className="text-sm text-slate">You against one friend, joined with your code. More verified days takes the other stake, less Stake-Sync’s 20% of the winnings. A draw returns both</span>
             </span>
           </Choice>
         </div>
@@ -1142,6 +1147,15 @@ function Basics({
           />
         </Field>
       )}
+      <div className="flex items-start justify-between gap-6 rounded-2xl bg-ground p-4">
+        <div>
+          <div className="font-semibold">Group chat</div>
+          <p className="mt-1 text-sm text-slate">
+            {d.chat ? 'Members can message each other, share photos and cheer each other on.' : 'No chat. Members still see the leaderboard and their own progress.'} You can change this later.
+          </p>
+        </div>
+        <Toggle checked={d.chat} onChange={(v) => set('chat', v)} label="Group chat" />
+      </div>
     </div>
   )
 }
@@ -1772,7 +1786,7 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
             <Field label="Changed lines per commit" hint="Lockfiles and formatting don’t count">
               <Select label="Changed lines per commit" value={String(gh.minChangedLines)} onChange={(v) => setGh({ minChangedLines: Number(v) })} options={[1, 5, 20, 50, 100].map((n) => ({ value: String(n), label: `${n}+ lines` }))} />
             </Field>
-            <Field label="Languages" hint="Only changes to these files count. Leave empty for any language.">
+            <Field label="Languages" hint="Only changes in these languages count; pushing another language won’t. Leave empty for any language.">
               <div className="flex flex-wrap gap-1.5">
                 {LANGUAGES.map((l) => {
                   const on = gh.languages.includes(l)
@@ -1828,13 +1842,75 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
                 )}
               </div>
             </Field>
-            <Field label="Repository" hint="owner/name. Leave empty to count any repository.">
-              <input value={gh.repo} onChange={(e) => setGh({ repo: e.target.value.trim() })} placeholder="any repository" className={inputClass} />
+            <fieldset className="sm:col-span-2">
+              <legend className="text-sm font-semibold">Which repository counts</legend>
+              <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-3">
+                {(
+                  [
+                    ['own', 'Each member’s own', 'Everyone names their repo when they join, like your-name/leetcode'],
+                    ['shared', 'One shared repo', 'Everyone pushes to the same repository'],
+                    ['any', 'Any repository', 'Commits to any repo on their account count'],
+                  ] as const
+                ).map(([v, t, s]) => (
+                  <Choice key={v} on={gh.repoMode === v} onClick={() => setGh({ repoMode: v })}>
+                    <span className="block font-semibold">{t}</span>
+                    <span className="text-sm text-slate">{s}</span>
+                  </Choice>
+                ))}
+              </div>
+              {gh.repoMode === 'shared' && (
+                <div className="mt-3 max-w-md">
+                  <Field label="Shared repository" hint="owner/name. Members need push access, or can send pull requests.">
+                    <input value={gh.repo} onChange={(e) => setGh({ repo: e.target.value.trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//i, '') })} placeholder="your-team/leetcode-daily" className={inputClass} />
+                  </Field>
+                </div>
+              )}
+            </fieldset>
+            <div className="flex items-start justify-between gap-4 rounded-2xl bg-ground p-4 sm:col-span-2">
+              <span>
+                <span className="block text-sm font-semibold">Code files only</span>
+                <span className="text-sm text-slate">
+                  Edits to README and other .md or .txt notes, config, data and images don’t count, and neither do blank lines, comments or reformatting. Only real lines of code do.
+                </span>
+              </span>
+              <Toggle checked={gh.codeOnly} onChange={(v) => setGh({ codeOnly: v })} label="Code files only" />
+            </div>
+            <div className="flex items-start justify-between gap-4 rounded-2xl bg-ground p-4 sm:col-span-2">
+              <span>
+                <span className="block text-sm font-semibold">Pushed that day</span>
+                <span className="text-sm text-slate">Only code GitHub receives during the day counts. Commits with a faked or old date don’t, so nobody can make a month of commits in one night.</span>
+              </span>
+              <Toggle checked={gh.pushedInWindow} onChange={(v) => setGh({ pushedInWindow: v })} label="Pushed that day" />
+            </div>
+            <div className="flex items-start justify-between gap-4 rounded-2xl bg-ground p-4 sm:col-span-2">
+              <span>
+                <span className="block text-sm font-semibold">A new file every day</span>
+                <span className="text-sm text-slate">Each day’s commit must add a new code file, like one new LeetCode solution a day. Tweaking yesterday’s file doesn’t count.</span>
+              </span>
+              <Toggle checked={gh.newFile} onChange={(v) => setGh({ newFile: v })} label="A new file every day" />
+            </div>
+            <div className="flex items-start justify-between gap-4 rounded-2xl bg-ground p-4 sm:col-span-2">
+              <span>
+                <span className="block text-sm font-semibold">Also needs a LeetCode solve</span>
+                <span className="text-sm text-slate">Each day needs an accepted LeetCode submission as well as the push, so pushing an unsolved file isn’t enough. Members connect LeetCode when they join.</span>
+              </span>
+              <Toggle checked={gh.alsoLeetcode} onChange={(v) => setGh({ alsoLeetcode: v })} label="Also needs a LeetCode solve" />
+            </div>
+            <Field label="Send big pastes to me" hint="A day where one file gains this many lines of code in one commit waits for you to confirm it. Unreviewed, it counts after 24 hours. Same code as another member is held too.">
+              <Select
+                label="Send big pastes to me"
+                value={String(gh.reviewOver)}
+                onChange={(v) => setGh({ reviewOver: Number(v) })}
+                options={[
+                  { value: '0', label: 'Off' },
+                  ...[150, 300, 500, 1000].map((n) => ({ value: String(n), label: `Over ${n} lines` })),
+                ]}
+              />
             </Field>
             <div className="flex items-start justify-between gap-4 self-end rounded-2xl bg-ground p-4">
               <span>
                 <span className="block text-sm font-semibold">A pull request can count for the day</span>
-                <span className="text-sm text-slate">Only with the simple one-commit rule</span>
+                <span className="text-sm text-slate">Only with the one-commit rule, and its files must pass the same checks</span>
               </span>
               <Toggle checked={gh.countPRs} onChange={(v) => setGh({ countPRs: v })} label="A pull request can count for the day" />
             </div>
@@ -2090,7 +2166,7 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
         </h3>
         <div className="mt-3 space-y-3">
           <RulesMatrix rows={matrixRows(preview)} />
-          <AtStake o={outcomes({ ...preview, freeStrikes: presets[d.preset].free, penalties: [...presets[d.preset].penalties], staked: d.stakeMode !== 'none' })} />
+          <AtStake o={outcomes({ ...preview, freeStrikes: presets[d.preset].free, penalties: [...presets[d.preset].penalties], staked: d.stakeMode !== 'none', duel: d.format === 'duel' })} />
         </div>
       </section>
     </div>
@@ -2167,7 +2243,7 @@ function LeetcodeProblems({ d, set }: { d: Draft; set: SetFn }) {
 function draftMatrix(d: Draft): MatrixInput {
   const photoRules = d.criteria.some((r) => r.check === 'photo') && d.provider !== 'Photo'
   return {
-    providers: photoRules ? [d.provider, 'Photo'] : [d.provider],
+    providers: d.provider === 'GitHub' && d.gh.alsoLeetcode ? ['GitHub', 'LeetCode'] : photoRules ? [d.provider, 'Photo'] : [d.provider],
     mode: d.mode,
     durationDays: d.duration,
     requiredDays: neededDays(d),
@@ -2190,8 +2266,15 @@ function verificationConfig(d: Draft): VerificationSettings {
       countPullRequests: d.gh.countPRs,
       ...(d.gh.languages.length ? { languages: d.gh.languages } : {}),
       ...(d.gh.paths.length ? { paths: d.gh.paths } : {}),
-      ...(/^[\w.-]+\/[\w.-]+$/.test(d.gh.repo) ? { repo: d.gh.repo } : {}),
+      ...(d.gh.repoMode === 'shared' && /^[\w.-]+\/[\w.-]+$/.test(d.gh.repo) ? { repo: d.gh.repo } : {}),
+      ...(d.gh.repoMode === 'own' ? { ownRepo: true } : {}),
+      codeOnly: d.gh.codeOnly,
+      pushedInWindow: d.gh.pushedInWindow,
+      newFile: d.gh.newFile,
+      ...(d.gh.reviewOver ? { reviewOver: d.gh.reviewOver } : {}),
     }
+    // "Also needs a LeetCode solve": the day needs both.
+    if (d.gh.alsoLeetcode) v.leetcode = { newOnly: true }
   }
   if (d.provider === 'WakaTime') v.wakatime = { minMinutes: d.wakaMinutes }
   if (d.provider === 'Duolingo') v.duolingo = { minXp: d.duoXp }
@@ -2382,12 +2465,23 @@ function Published({ d, root, created }: { d: Draft; root: RefObject<HTMLDivElem
             </div>
           )}
         </div>
-        <div className="mt-8 flex justify-center gap-2">
+        {created && (
+          <div className="mt-6 rounded-2xl bg-cobalt-soft p-4 text-left">
+            <p className="font-semibold text-cobalt-deep">Taking part yourself?</p>
+            <p className="mt-1 text-[15px] text-cobalt-deep/80">
+              Hosting doesn’t add you as a member. Join now to accept the rules{d.stakeMode !== 'none' ? ' and stake' : ''}, or later. It stays in My challenges under Hosting either way.
+            </p>
+            <Button to={`/c/${created.id}?join=1`} className="mt-3">
+              <Users size={17} /> Join it myself
+            </Button>
+          </div>
+        )}
+        <div className="mt-6 flex flex-wrap justify-center gap-2">
           <Button to="/overview" variant="secondary">
             Back to overview
           </Button>
-          <Button to={created ? `/c/${created.id}` : '/explore'}>
-            <Users size={17} /> {created ? 'Open the challenge' : 'See it in Explore'}
+          <Button to={created ? `/c/${created.id}` : '/explore'} variant="secondary">
+            {created ? 'Open the challenge' : 'See it in Explore'}
           </Button>
         </div>
       </div>

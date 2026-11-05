@@ -1,7 +1,8 @@
 import { Download, Megaphone, Pin, Plus, Search, UserPlus } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../../auth/context'
+import { RequestsPanel } from '../../components/JoinRequests'
 import { RetryPanel } from '../../components/RetryPanel'
 import { Strikes } from '../../components/DayGrid'
 import { PanelSkeleton } from '../../components/Skeleton'
@@ -228,16 +229,17 @@ function OrgOverview({ d }: { d: Dashboard }) {
 /* ------------------------------------------------------------ Challenges */
 
 function Challenges({ list }: { list: Challenge[] }) {
+  const navigate = useNavigate()
   const rows = list.map((c) => ({ c, live: c.status === 'live' || c.status === 'open', label: STATUS[c.status] }))
   return (
     <>
       {/* Phones: one card per challenge so nothing is cut off */}
       <ul className="space-y-3 md:hidden">
         {rows.map(({ c, live, label }) => (
-          <li key={c.id} className="rounded-3xl bg-surface p-5 ring-1 ring-line/70">
+          <li key={c.id} className="card-link-host rounded-3xl bg-surface p-5 ring-1 ring-line/70 transition-shadow hover:ring-slate/30">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <Link to={`/c/${c.id}`} className="font-semibold hover:text-cobalt">
+                <Link to={`/c/${c.id}`} className="card-link font-semibold hover:text-cobalt">
                   {c.title}
                 </Link>
                 <div className="text-sm text-slate">
@@ -278,7 +280,8 @@ function Challenges({ list }: { list: Challenge[] }) {
           </thead>
           <tbody className="divide-y divide-line">
             {rows.map(({ c, live, label }) => (
-              <tr key={c.id}>
+              // The whole row opens the challenge; its title link and button stay for keyboards.
+              <tr key={c.id} onClick={(e) => !(e.target as HTMLElement).closest('a, button') && navigate(`/c/${c.id}`)} className="cursor-pointer transition-colors hover:bg-ground/60">
                 <td className="px-6 py-4">
                   <Link to={`/c/${c.id}`} className="font-semibold hover:text-cobalt">
                     {c.title}
@@ -348,7 +351,15 @@ function Members({ o, onInvite }: { o: ApiOrg; onInvite: () => void }) {
           <UserPlus size={17} /> Invite members
         </Button>
       </div>
-      <div className="mt-4 overflow-x-auto rounded-3xl bg-surface ring-1 ring-line/70">
+      {(o.role === 'Owner' || o.role === 'Admin') && (
+        <section className="mt-6">
+          <h2 className="text-lg font-bold">Asking to join</h2>
+          <div className="mt-3">
+            <RequestsPanel path={`/orgs/${encodeURIComponent(o.slug)}/requests`} kind="org" onDecided={src.refresh} />
+          </div>
+        </section>
+      )}
+      <div className="mt-6 overflow-x-auto rounded-3xl bg-surface ring-1 ring-line/70">
         <table className="w-full text-[15px]">
           <thead>
             <tr className="border-b border-line text-left text-sm text-slate">

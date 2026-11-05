@@ -44,16 +44,22 @@ function autoRows(p: Provider, m: MatrixInput): MatrixRow[] {
       const rows = [
         auto(
           'gh-commits',
-          `${plural(g.minCommits ?? 1, 'commit')} with ${g.minChangedLines ?? 5}+ changed lines`,
+          `${plural(g.minCommits ?? 1, 'commit')} with ${g.minChangedLines ?? 5}+ changed ${g.codeOnly ? 'lines of code' : 'lines'}`,
           'GitHub, checked automatically',
           'Empty, formatting-only and lockfile-only commits don’t count.',
         ),
       ]
+      if (g.codeOnly)
+        rows.push(auto('gh-code', 'Only code counts', 'GitHub, by file and line', 'README and other notes (.md, .txt), config, data, images, blank lines, comments and reformatting are ignored.'))
+      if (g.pushedInWindow) rows.push(auto('gh-push', 'Pushed to GitHub that day', 'GitHub, by push time', 'Commits with an old or faked date don’t count. Push before the day ends.'))
+      if (g.newFile) rows.push(auto('gh-new', 'Each day’s commit adds a new code file', 'GitHub, by file', 'Editing an existing file doesn’t count on its own.'))
+      if (g.reviewOver) rows.push({ ...auto('gh-review', `Days with over ${g.reviewOver} pasted lines in one file go to the host`, 'Host review'), required: false, note: 'Code matching another member’s is held too. Unreviewed days count after 24 hours.' })
+      if (g.ownRepo) rows.push(auto('gh-repo', 'Commits go to your own repository, named when you join', 'GitHub, checked automatically', 'It must be on your connected GitHub account. Commits anywhere else don’t count.'))
       if (g.repo) rows.push(auto('gh-repo', `Commits go to ${g.repo}`, 'GitHub, checked automatically'))
-      if (g.languages?.length) rows.push(auto('gh-lang', `Changes are in ${list(g.languages)} files`, 'GitHub, by file type', 'Other files are ignored when counting changed lines.'))
+      if (g.languages?.length) rows.push(auto('gh-lang', `Changes are in ${list(g.languages)} files`, 'GitHub, by file type', 'Code in any other language doesn’t count.'))
       if (g.paths?.length) rows.push(auto('gh-paths', `Changes touch ${list(g.paths)}`, 'GitHub, by file path'))
-      const simple = (g.minCommits ?? 1) === 1 && !g.languages?.length && !g.paths?.length
-      if (g.countPullRequests !== false && simple) rows.push({ ...auto('gh-pr', `Or open ${g.mergedOnly ? 'and merge ' : ''}a pull request`, 'GitHub, checked automatically'), required: false, note: 'Counts instead of a commit on that day.' })
+      if (g.countPullRequests !== false && (g.minCommits ?? 1) === 1)
+        rows.push({ ...auto('gh-pr', `Or open ${g.mergedOnly ? 'and merge ' : ''}a pull request`, 'GitHub, checked automatically'), required: false, note: 'Counts instead of a commit on that day, if its changes pass the same checks.' })
       return rows
     }
     case 'LeetCode': {
@@ -146,7 +152,15 @@ export function matrixRows(m: MatrixInput): MatrixRow[] {
 }
 
 /** What counts as success and failure, in one sentence each. */
-export function outcomes(m: MatrixInput & { freeStrikes: number; penalties: number[]; staked: boolean }) {
+export function outcomes(m: MatrixInput & { freeStrikes: number; penalties: number[]; staked: boolean; duel?: boolean }) {
+  // A 1-on-1 is head to head: no pass mark, strikes or penalties, just who was more consistent.
+  if (m.duel)
+    return {
+      success: m.mode === 'days' ? 'Have more verified days than the other person by the end.' : `Get further than the other person by the end.`,
+      failure: 'Fewer verified days than them, or leaving early. The same number is a draw.',
+      strikes: 'No strikes in a 1-on-1. Every verified day counts toward your score.',
+      penalties: m.staked ? 'The winner takes the other stake, less Stake-Sync’s 20% of the winnings. A draw returns both stakes.' : 'No stake, so it’s for bragging rights.',
+    }
   const misses = m.mode === 'days' ? m.durationDays - (m.requiredDays ?? m.durationDays) : 0
   return {
     success: m.mode === 'days' ? `Meet every required rule on at least ${m.requiredDays ?? m.durationDays} of ${m.durationDays} days.` : `Reach ${plural(m.targetCount ?? 0, m.countUnit ?? 'unit')} by the end.`,

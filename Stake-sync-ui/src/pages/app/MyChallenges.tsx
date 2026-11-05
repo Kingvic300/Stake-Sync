@@ -15,7 +15,6 @@ import { PanelSkeleton } from '../../components/Skeleton'
 import type { Challenge, Participation } from '../../data/types'
 import { cx, shortDate, usd } from '../../lib/format'
 import { gsap, useMotion } from '../../lib/gsap'
-import { color } from '../../lib/tokens'
 import { useCountdown } from '../../lib/useCountdown'
 import { useAuth } from '../../auth/context'
 import { api, ApiError } from '../../lib/api'
@@ -40,14 +39,14 @@ export function MyChallenges() {
       if (tab !== 'active') return
       gsap.fromTo(
         '.day-tile[data-state="verified"], .day-tile[data-state="failed"], .day-tile[data-state="disputed"]',
-        { backgroundColor: color.tile },
+        { scale: 0.5, autoAlpha: 0 },
         {
-          backgroundColor: (_: number, el: HTMLElement) =>
-            el.dataset.state === 'failed' ? color.miss : el.dataset.state === 'disputed' ? color.gold : color.cobalt,
+          scale: 1,
+          autoAlpha: 1,
           duration: 0.3,
           stagger: 0.012,
           ease: 'power1.out',
-          clearProps: 'backgroundColor',
+          clearProps: 'opacity,visibility,transform',
         },
       )
     },
@@ -143,7 +142,7 @@ function ChallengeProgress({ p, c, hosting, onChanged }: { p: Participation; c: 
   const photoDue = due && c.providers.includes('Photo') && todayState !== 'pending'
 
   return (
-    <article className="overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70">
+    <article className="card-link-host overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70 transition-shadow hover:ring-slate/30">
       <header className="flex flex-wrap items-start justify-between gap-4 p-5 sm:p-7">
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-sm text-slate">
@@ -157,7 +156,7 @@ function ChallengeProgress({ p, c, hosting, onChanged }: { p: Participation; c: 
               </span>
             )}
           </div>
-          <Link to={`/c/${c.id}`} className="mt-1 block text-2xl font-bold hover:text-cobalt sm:text-3xl">
+          <Link to={`/c/${c.id}`} className="card-link mt-1 block text-2xl font-bold hover:text-cobalt sm:text-3xl">
             {c.title}
           </Link>
         </div>
@@ -523,13 +522,13 @@ function HostedCard({ h }: { h: Hosted }) {
   const c = h.challenge
   const live = c.status === 'live' || c.status === 'open'
   return (
-    <li className={cx('flex flex-col rounded-3xl bg-surface p-5 ring-1 sm:p-6', h.waiting ? 'ring-gold/60' : 'ring-line/70')}>
+    <li className={cx('card-link-host flex flex-col rounded-3xl bg-surface p-5 ring-1 transition-shadow hover:ring-slate/30 sm:p-6', h.waiting ? 'ring-gold/60' : 'ring-line/70')}>
       <div className="flex flex-wrap items-center gap-2 text-sm text-slate">
         <Tag tone={live ? 'cobalt' : 'plain'}>{HOST_STATUS[c.status]}</Tag>
         <span>{c.org ? `For ${c.org.name}` : 'Hosted by you'}</span>
         {h.joined && <span>· You’re taking part</span>}
       </div>
-      <Link to={`/c/${c.id}`} className="mt-2 text-xl font-bold hover:text-cobalt sm:text-2xl">
+      <Link to={`/c/${c.id}`} className="card-link mt-2 text-xl font-bold hover:text-cobalt sm:text-2xl">
         {c.title}
       </Link>
       <dl className="mt-4 grid grid-cols-3 gap-3 text-sm">
@@ -553,6 +552,11 @@ function HostedCard({ h }: { h: Hosted }) {
         <Button to={`/c/${c.id}?tab=submissions`} size="sm" variant={h.waiting ? 'gold' : 'secondary'}>
           <ClipboardCheck size={15} /> {h.waiting ? `Review ${h.waiting} ${h.waiting === 1 ? 'proof' : 'proofs'}` : 'Submissions'}
         </Button>
+        {!h.joined && c.status === 'open' && (
+          <Button to={`/c/${c.id}?join=1`} size="sm" variant="secondary">
+            Join it myself
+          </Button>
+        )}
         <Button to={`/c/${c.id}`} size="sm" variant="ghost">
           Open challenge
         </Button>

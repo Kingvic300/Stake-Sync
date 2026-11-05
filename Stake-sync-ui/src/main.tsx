@@ -82,6 +82,7 @@ const router = createBrowserRouter([
           { path: 'c/:id', element: lazyPage(() => import('./pages/app/ChallengeDetail'), 'ChallengeDetail', <DetailPageSkeleton />) },
           { path: 'create', element: lazyPage(() => import('./pages/app/Create'), 'Create', <FormPageSkeleton />) },
           { path: 'leaderboard', element: lazyPage(() => import('./pages/app/Leaderboard'), 'Leaderboard', <ListPageSkeleton />) },
+          { path: 'orgs', element: lazyPage(() => import('./pages/app/Orgs'), 'Orgs', <ListPageSkeleton />) },
           { path: 'workout/:id', element: lazyPage(() => import('./pages/app/Workout'), 'Workout', <AppPageSkeleton />) },
           { path: 'wallet', element: lazyPage(() => import('./pages/app/Wallet'), 'Wallet', <AppPageSkeleton />) },
           { path: 'u/:handle', element: lazyPage(() => import('./pages/app/Profile'), 'Profile', <ProfilePageSkeleton />) },

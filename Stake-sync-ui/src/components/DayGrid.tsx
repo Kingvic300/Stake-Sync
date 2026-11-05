@@ -1,12 +1,35 @@
-import { Heart } from 'lucide-react'
+import { Check, CloudOff, Heart, Scale, Snowflake, X } from 'lucide-react'
+import type { ReactNode } from 'react'
 import type { DayRecord, ProofState } from '../data/types'
 import { cx } from '../lib/format'
-import { proofMeta, tileClass } from '../lib/styles'
+import { proofMeta } from '../lib/styles'
 
 const sizes = {
-  lg: 'gap-1.5 sm:gap-2 [&>li]:rounded-md',
-  md: 'gap-1 sm:gap-1.5 [&>li]:rounded-[5px]',
-  sm: 'gap-[3px] [&>li]:rounded-[3px]',
+  lg: 'gap-2 sm:gap-2.5',
+  md: 'gap-1.5 sm:gap-2',
+  sm: 'gap-[3px] dot-sm',
+}
+
+/** What sits inside each dot. Pending spins its ring and upcoming is a small point, so neither needs one. */
+const icons: Partial<Record<ProofState, ReactNode>> = {
+  verified: <Check strokeWidth={3.5} />,
+  failed: <X strokeWidth={3.5} />,
+  frozen: <Snowflake strokeWidth={2.75} />,
+  disputed: <Scale strokeWidth={2.75} />,
+  unavailable: <CloudOff strokeWidth={2.75} />,
+}
+
+/**
+ * One day as a dot: filled with a tick when verified, a red ring with a cross when missed, a
+ * spinning dashed ring while it's being checked, a small point for days still to come.
+ * Styles live in index.css (.day-dot) so grids elsewhere can reuse them.
+ */
+export function DayDot({ state, today, label, className }: { state: ProofState; today?: boolean; label?: string; className?: string }) {
+  return (
+    <span data-state={state} title={label} className={cx('day-dot', today && 'is-today', className)}>
+      {icons[state]}
+    </span>
+  )
 }
 
 interface Props {
@@ -17,7 +40,7 @@ interface Props {
   className?: string
 }
 
-/** The challenge calendar: one tile per day, colored by proof state. */
+/** The challenge calendar: one dot per day, styled by proof state. */
 export function DayGrid({ days, today, size = 'md', columns = 10, className }: Props) {
   return (
     <ol
@@ -30,15 +53,13 @@ export function DayGrid({ days, today, size = 'md', columns = 10, className }: P
           key={d.day}
           data-day={d.day}
           data-state={d.state}
-          title={`Day ${d.day}: ${proofMeta[d.state].label}`}
-          className={cx(
-            'day-tile aspect-square',
-            tileClass[d.state],
-            d.day === today && 'outline-2 outline-offset-2 outline-ink',
-          )}
+          title={`Day ${d.day}: ${d.day === today ? 'today, ' : ''}${proofMeta[d.state].label}`}
+          className={cx('day-tile day-dot', d.day === today && 'is-today')}
         >
+          {icons[d.state]}
           <span className="sr-only">
-            Day {d.day}: {proofMeta[d.state].label}
+            Day {d.day}: {d.day === today ? 'today, ' : ''}
+            {proofMeta[d.state].label}
           </span>
         </li>
       ))}
@@ -51,7 +72,7 @@ export function GridLegend({ states }: { states: ProofState[] }) {
     <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-slate">
       {states.map((s) => (
         <li key={s} className="inline-flex items-center gap-1.5">
-          <span className={cx('size-3 rounded-[3px]', tileClass[s])} />
+          <DayDot state={s} className="dot-sm size-4" />
           {s === 'unavailable' ? 'Provider down' : proofMeta[s].label}
         </li>
       ))}

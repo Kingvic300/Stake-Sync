@@ -84,6 +84,116 @@
   }
 }
 
+/* Layered so Tailwind utilities on a grid or a dot can still override these. */
+@layer components {
+/*
+ * Day dots: the challenge calendar (DayGrid, the Overview week strip, legends).
+ * The circle is ::before, so the icon sits on top and a parent can restyle one state's circle.
+ */
+.day-dot {
+  --dot-ring: 2.5px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+}
+.day-dot::before {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border-radius: 9999px;
+  transition: background-color 0.2s, box-shadow 0.2s;
+}
+.day-dot > svg {
+  position: relative;
+  width: 42%;
+  height: 42%;
+}
+.dot-sm .day-dot,
+.day-dot.dot-sm {
+  --dot-ring: 1.5px;
+}
+.dot-sm .day-dot > svg,
+.day-dot.dot-sm > svg {
+  display: none;
+}
+.day-dot[data-state="verified"]::before {
+  background: var(--color-cobalt);
+}
+.day-dot[data-state="verified"] > svg {
+  color: white;
+}
+.day-dot[data-state="failed"]::before {
+  box-shadow: inset 0 0 0 var(--dot-ring) var(--color-miss);
+}
+.day-dot[data-state="failed"] > svg {
+  color: var(--color-miss);
+}
+.day-dot[data-state="frozen"]::before {
+  background: var(--color-cobalt-soft);
+  box-shadow: inset 0 0 0 var(--dot-ring) var(--color-cobalt);
+}
+.day-dot[data-state="frozen"] > svg {
+  color: var(--color-cobalt-deep);
+}
+.day-dot[data-state="disputed"]::before {
+  box-shadow: inset 0 0 0 var(--dot-ring) var(--color-gold);
+}
+.day-dot[data-state="disputed"] > svg {
+  color: var(--color-gold-ink);
+}
+.day-dot[data-state="unavailable"]::before {
+  box-shadow: inset 0 0 0 var(--dot-ring) var(--color-line);
+}
+.day-dot[data-state="unavailable"] > svg {
+  color: var(--color-slate);
+}
+.day-dot[data-state="pending"]::before {
+  border: var(--dot-ring) dashed var(--color-cobalt);
+  animation: day-dot-spin 6s linear infinite;
+}
+.day-dot[data-state="upcoming"]::before {
+  inset: 36%;
+  background: var(--color-line);
+}
+/* Today: a soft halo around whatever state it's in. */
+.day-dot.is-today::after {
+  content: "";
+  position: absolute;
+  inset: -4%;
+  border-radius: 9999px;
+  box-shadow: 0 0 0 2px color-mix(in oklch, var(--color-cobalt) 45%, transparent);
+}
+@keyframes day-dot-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .day-dot[data-state="pending"]::before {
+    animation: none;
+  }
+}
+
+/*
+ * Whole-card links: the title link (.card-link) stretches over its card (.card-link-host), so a
+ * tap anywhere opens the challenge. Buttons and links inside the card sit above it and still work.
+ */
+.card-link-host {
+  position: relative;
+}
+.card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 1.5rem;
+}
+.card-link-host :is(a, button, input, select, textarea, label, summary, [role="button"]):not(.card-link) {
+  position: relative;
+  z-index: 1;
+}
+}
+
 /* Theme switch: the new theme grows out of the toggle as a circle (clip animated in lib/theme.ts) */
 .theme-switching::view-transition-old(root),
 .theme-switching::view-transition-new(root) {

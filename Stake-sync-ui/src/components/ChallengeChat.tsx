@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Copy, CornerDownRight, Flag, ImageOff, ImagePlus, Megaphone, MessageCircle, MoreHorizontal, Pencil, Pin, Search, Send, SmilePlus, Trash2, Users, X } from 'lucide-react'
+import { Check, ChevronRight, Copy, CornerDownRight, Flag, ImageOff, ImagePlus, Megaphone, MessageCircle, MessageCircleOff, MoreHorizontal, Pencil, Pin, Search, Send, SmilePlus, Trash2, Users, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
@@ -59,11 +59,12 @@ const TYPING_EVERY_MS = 2500
  * Live connection to a challenge's chat room. Messages from others arrive without a refresh, and
  * so does who's typing right now.
  */
-function useLiveChat(challengeId: string, enabled: boolean, set: (fn: (ms: Message[]) => Message[]) => void) {
+function useLiveChat(challengeId: string, enabled: boolean, set: (fn: (ms: Message[]) => Message[]) => void, onSettings?: () => void) {
   const { session } = useAuth()
   const token = session?.accessToken
   const me = session?.username
   const setRef = useRef(set)
+  const settingsRef = useRef(onSettings)
   const socketRef = useRef<Socket | null>(null)
   // The room's id, from the server's answer to "subscribe"; typing pings are addressed to it.
   const roomRef = useRef<string | null>(null)
@@ -71,6 +72,7 @@ function useLiveChat(challengeId: string, enabled: boolean, set: (fn: (ms: Messa
   const [typers, setTypers] = useState<Record<string, { person: Person; until: number }>>({})
   useEffect(() => {
     setRef.current = set
+    settingsRef.current = onSettings
   })
   useEffect(() => {
     if (!enabled || !token || !BASE) return
@@ -93,6 +95,8 @@ function useLiveChat(challengeId: string, enabled: boolean, set: (fn: (ms: Messa
       apply((ms) => (ms.some((x) => x.id === m.id) ? ms : byTime([...ms, { ...m, reactions: [] }])))
     })
     socket.on('message_updated', (m: Message) => apply((ms) => ms.map((x) => (x.id === m.id ? { ...x, body: m.body, pinned: m.pinned, edited: m.edited } : x))))
+    // The host switched chat off (or on): reload the challenge so the page follows.
+    socket.on('chat_settings', () => settingsRef.current?.())
     socket.on('message_removed', ({ id }: { id: string }) => apply((ms) => ms.filter((x) => x.id !== id)))
     socket.on('reaction', ({ id, reactions }: { id: string; reactions: { emoji: string; count: number }[] }) =>
       apply((ms) => ms.map((x) => (x.id === id ? { ...x, reactions: mergeReactions(x.reactions, reactions) } : x))),
@@ -135,7 +139,20 @@ function typingLabel(people: Person[]) {
 }
 
 /** The challenge chat: live, threaded replies, reactions, photos, @mentions, edits, reports, and older messages on demand. */
-export function ChallengeChat({ id, joined, canModerate }: { id: string; joined: boolean; canModerate?: boolean }) {
+export function ChallengeChat({
+  id,
+  joined,
+  canModerate,
+  onTurnOff,
+  onSettingsChanged,
+}: {
+  id: string
+  joined: boolean
+  canModerate?: boolean
+  /** Hosts only: switch the chat off from its header. */
+  onTurnOff?: () => void
+  onSettingsChanged?: () => void
+}) {
   const { session } = useAuth()
   const me = session?.username
   const toast = useToast()
@@ -147,7 +164,7 @@ export function ChallengeChat({ id, joined, canModerate }: { id: string; joined:
   const hasMore = src.data?.hasMore ?? false
   const setMessages = (fn: (ms: Message[]) => Message[]) => src.setData((prev) => (prev ? { ...prev, items: fn(prev.items) } : prev))
 
-  const { typing, pingTyping } = useLiveChat(id, joined, setMessages)
+  const { typing, pingTyping } = useLiveChat(id, joined, setMessages, onSettingsChanged)
 
   const [draft, setDraft] = useState('')
   const [photo, setPhoto] = useState<Photo | null>(null)
@@ -415,7 +432,20 @@ export function ChallengeChat({ id, joined, canModerate }: { id: string; joined:
 
   return (
     <div className="flex flex-col overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70">
-      <ChatHeader members={members} me={me} loading={!roster.data && !roster.error} onOpen={() => setShowMembers(true)} />
+      <div className="flex items-stretch border-b border-line">
+        <ChatHeader members={members} me={me} loading={!roster.data && !roster.error} onOpen={() => setShowMembers(true)} />
+        {onTurnOff && (
+          <button
+            type="button"
+            onClick={onTurnOff}
+            title="Turn off chat for everyone"
+            className="flex shrink-0 items-center gap-1.5 border-l border-line px-4 text-sm font-semibold text-slate transition-colors hover:bg-ground/60 hover:text-ink"
+          >
+            <MessageCircleOff size={16} /> <span className="hidden sm:inline">Turn off</span>
+            <span className="sr-only sm:hidden">Turn off chat</span>
+          </button>
+        )}
+      </div>
 
       {pinned.length > 0 && (
         <div className="space-y-2 border-b border-line px-4 py-3">
@@ -464,12 +494,30 @@ export function ChallengeChat({ id, joined, canModerate }: { id: string; joined:
                 const prev = messages[i - 1]
                 const newDay = !prev || dayKey(prev.at) !== dayKey(m.at)
                 // Consecutive messages from one person within five minutes read as one block.
-                const grouped = Boolean(!newDay && prev && prev.person.handle === m.person.handle && new Date(m.at).getTime() - new Date(prev.at).getTime() < 5 * 60_000 && !m.replyTo)
+                const grouped = Boolean(!newDay && prev && prev.kind !== 'joined' && prev.person.handle === m.person.handle && new Date(m.at).getTime() - new Date(prev.at).getTime() < 5 * 60_000 && !m.replyTo)
                 const parent = m.replyTo ? messages.find((x) => x.id === m.replyTo) : null
                 const mine = m.person.handle === me
                 const pending = m.id.startsWith('pending-')
                 const canEdit = mine && !pending && now - new Date(m.at).getTime() < EDIT_WINDOW_MS
                 const open = menu === m.id || picker === m.id
+                if (m.kind === 'joined')
+                  return (
+                    <li key={m.id} className="mt-4 first:mt-0">
+                      {newDay && (
+                        <div className="my-4 flex justify-center">
+                          <span className="rounded-full bg-ground px-3 py-1 text-xs font-semibold text-slate">{dayLabel(m.at)}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-center">
+                        <span className="inline-flex max-w-full items-center gap-2 rounded-full bg-cobalt-soft py-1 pr-3 pl-1 text-sm text-cobalt-deep">
+                          <Avatar person={m.person} size={22} />
+                          <span className="truncate">
+                            <span className="font-semibold">{mine ? 'You' : m.person.name}</span> joined the challenge · {timeOf(m.at)}
+                          </span>
+                        </span>
+                      </div>
+                    </li>
+                  )
                 return (
                   <li key={m.id} className={grouped ? 'mt-0.5' : 'mt-4 first:mt-0'}>
                     {newDay && (
@@ -885,7 +933,7 @@ function ChatHeader({ members, me, loading, onOpen }: { members: Member[]; me?: 
   const others = members.filter((p) => p.handle !== me)
   const names = [...(members.some((p) => p.handle === me) ? ['You'] : []), ...others.map((p) => p.name.split(' ')[0])]
   return (
-    <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 border-b border-line px-4 py-3 text-left transition-colors hover:bg-ground/60">
+    <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-ground/60">
       <span className="flex shrink-0 -space-x-2">
         {members.slice(0, 3).map((p) => (
           <span key={p.handle || p.name} className="rounded-full ring-2 ring-surface">

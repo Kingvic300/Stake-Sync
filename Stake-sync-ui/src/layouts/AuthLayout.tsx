@@ -6,7 +6,6 @@ import { ScrollToTop } from '../components/ScrollToTop'
 import type { DayRecord } from '../data/types'
 import { gsap, motionOK, useGSAP } from '../lib/gsap'
 import { cx } from '../lib/format'
-import { color } from '../lib/tokens'
 import { Assistant } from '../components/Assistant'
 import { ThemeToggle } from '../components/ThemeToggle'
 
@@ -25,14 +24,14 @@ export function AuthLayout() {
       gsap.matchMedia().add(motionOK, () => {
         gsap.fromTo(
           '.day-tile[data-state="verified"], .day-tile[data-state="failed"]',
-          { backgroundColor: color.tile, scale: 0.6 },
+          { scale: 0.4, autoAlpha: 0 },
           {
-            backgroundColor: (_: number, el: HTMLElement) => (el.dataset.state === 'failed' ? color.miss : color.cobalt),
             scale: 1,
+            autoAlpha: 1,
             duration: 0.4,
             ease: 'back.out(2)',
             stagger: { each: 0.03, grid: [6, 7], from: 'start' },
-            clearProps: 'backgroundColor,transform',
+            clearProps: 'opacity,visibility,transform',
             delay: 0.2,
           },
         )
@@ -63,7 +62,7 @@ export function AuthLayout() {
         className="relative hidden overflow-hidden bg-ink p-12 text-white lg:flex lg:flex-col lg:justify-between"
       >
         <div className="max-w-sm">
-          <DayGrid days={grid} columns={7} size="lg" className="[&>li[data-state=upcoming]]:bg-white/10" />
+          <DayGrid days={grid} columns={7} size="lg" className="[&>li[data-state=upcoming]]:before:bg-white/20" />
           <div className="mt-5 flex items-center justify-between text-sm text-white/60">
             <span>Day 30 of 42</span>
             <Strikes total={3} used={1} size={18} className="[&_.heart.text-line]:text-white/25" />

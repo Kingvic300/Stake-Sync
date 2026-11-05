@@ -47,7 +47,9 @@ interface Check {
   provider: string
   state: ProofState
   detail: string
-  evidence: { commits?: { sha: string; repo: string; message: string }[]; pullRequests?: { url: string; title?: string; repo?: string }[] }
+  evidence: { commits?: { sha: string; repo: string; message: string; changed?: number; largest?: number }[]; pullRequests?: { url: string; title?: string; repo?: string }[]; pushChecked?: boolean }
+  /** Held for the host: why, and when it counts anyway */
+  review?: { reason: string; by: string | null } | null
   user: Person
   mine: boolean
 }
@@ -199,7 +201,7 @@ export function HostReview({ challengeId }: { challengeId: string }) {
       <section>
         <h2 className="text-xl font-bold">Automatic checks</h2>
         <p className="mt-2 text-[15px] text-slate">
-          Results read from each person’s connected accounts. You can’t overturn them, but you can report one that looks gamed and Stake-Sync will look into it.
+          Results read from each person’s connected accounts. Days that look like a big paste or copied code wait for you to confirm. Any other result you think is gamed, report it and Stake-Sync will look into it.
         </p>
         {checks.length === 0 ? (
           <p className="mt-4 rounded-3xl bg-surface p-6 text-center text-slate ring-1 ring-line/70">
@@ -218,6 +220,7 @@ export function HostReview({ challengeId }: { challengeId: string }) {
                   </div>
                   <p className="mt-1 text-sm text-slate">{v.detail}</p>
                   <Evidence e={v.evidence} />
+                  {v.review && !v.mine && <HeldCheck v={v} onDone={src.refresh} />}
                 </div>
                 {!v.mine && v.state === 'verified' && (
                   <Button size="sm" variant="ghost" onClick={() => setReporting(v)}>
@@ -385,7 +388,7 @@ function until(iso: string) {
 /** Links to the work an automatic check found, so the host can look at it. */
 function Evidence({ e }: { e: Check['evidence'] }) {
   const links = [
-    ...(e.commits ?? []).slice(0, 3).map((c) => ({ href: `https://github.com/${c.repo}/commit/${c.sha}`, label: `${c.repo}: ${c.message.split('\n')[0]}` })),
+    ...(e.commits ?? []).slice(0, 3).map((c) => ({ href: `https://github.com/${c.repo}/commit/${c.sha}`, label: `${c.repo}: ${c.message.split('\n')[0]}${c.changed ? ` · ${c.changed} lines counted` : ''}` })),
     ...(e.pullRequests ?? []).slice(0, 3).map((p) => ({ href: p.url, label: p.title ?? p.url.replace('https://github.com/', '') })),
   ]
   if (!links.length) return null
@@ -458,6 +461,40 @@ function RuleResults({ r }: { r: NonNullable<Submission['autoReview']> }) {
           </li>
         ))}
       </ul>
+    </div>
+  )
+}
+
+/** A day held for the host: confirm it counts, or reject it (the member can dispute). Opens the diff on GitHub first. */
+function HeldCheck({ v, onDone }: { v: Check; onDone: () => void }) {
+  const toast = useToast()
+  const [busy, setBusy] = useState<'yes' | 'no' | null>(null)
+  const [why, setWhy] = useState('')
+  async function decide(approve: boolean) {
+    setBusy(approve ? 'yes' : 'no')
+    try {
+      await api(`/verification/checks/${v.id}/decide`, { method: 'POST', body: { approve, ...(why.trim() ? { reason: why.trim() } : {}) } })
+      toast({ title: approve ? 'Day confirmed' : 'Day rejected', body: approve ? 'It counts for them.' : 'It counts as missed. They can dispute it.', inbox: false })
+      onDone()
+    } catch (err) {
+      toast({ tone: 'error', title: 'Couldn’t save that', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+    } finally {
+      setBusy(null)
+    }
+  }
+  return (
+    <div className="mt-3 rounded-2xl bg-gold-soft p-3">
+      <p className="text-sm font-semibold text-gold-ink">Waiting for you: {v.review!.reason}</p>
+      {v.review!.by && <p className="text-sm text-gold-ink/80">Counts automatically after {new Date(v.review!.by).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })} if you don’t decide.</p>}
+      <input value={why} onChange={(e) => setWhy(e.target.value)} maxLength={300} placeholder="Reason, if you reject it (they see this)" className="mt-2 h-10 w-full rounded-xl bg-surface px-3 text-base outline-none ring-1 ring-line focus:ring-cobalt/50 sm:text-sm" />
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button size="sm" busy={busy === 'yes'} disabled={Boolean(busy)} onClick={() => void decide(true)}>
+          It counts
+        </Button>
+        <Button size="sm" variant="secondary" busy={busy === 'no'} disabled={Boolean(busy)} onClick={() => void decide(false)}>
+          Reject the day
+        </Button>
+      </div>
     </div>
   )
 }
