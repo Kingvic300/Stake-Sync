@@ -1,4 +1,4 @@
-import { ArrowLeft, BookOpen, CalendarPlus, Check, Lock, Settings2, UserPlus, Users } from 'lucide-react'
+import { ArrowLeft, BookOpen, CalendarPlus, Check, ClipboardCheck, Lock, MessageCircle, ScrollText, Settings2, Sparkles, TrendingUp, Trophy, UserPlus, Users } from 'lucide-react'
 import { TodayProblems } from '../../components/TodayProblems'
 import { ChallengeChat } from '../../components/ChallengeChat'
 import { AtStake, RulesMatrix } from '../../components/RulesMatrix'
@@ -21,7 +21,7 @@ import { ConnectProviderSheet } from '../../components/ConnectProvider'
 import { CONNECTABLE, isLinked, postPlatformLabels } from '../../lib/connections'
 import { RetryPanel } from '../../components/RetryPanel'
 import { DetailPageSkeleton, PanelSkeleton } from '../../components/Skeleton'
-import { Avatar, Button, Providers, ProviderMark, Tag } from '../../components/ui'
+import { Avatar, Button, Providers, ProviderMark } from '../../components/ui'
 import type { Challenge, FeedItem, LeaderRow, Participation, Provider } from '../../data/types'
 import { api, ApiError } from '../../lib/api'
 import { cx, daysUntil, shortDate, usd } from '../../lib/format'
@@ -97,12 +97,25 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
   // The API only returns challenges this person may see, so nothing is gated here.
   const joined = Boolean(c.joined)
   const status = { open: 'Open for joining', live: 'In progress', settling: 'Settling', ended: 'Ended' }[c.status]
+  // Open and live challenges get a pulsing dot; ended ones sit quiet.
+  const statusTone = {
+    open: { pill: 'bg-cobalt-soft text-cobalt-deep ring-cobalt/25', dot: 'bg-cobalt', live: true },
+    live: { pill: 'bg-calm-soft text-calm ring-calm/25', dot: 'bg-calm', live: true },
+    settling: { pill: 'bg-gold-soft text-gold-ink ring-gold/30', dot: 'bg-gold', live: false },
+    ended: { pill: 'bg-surface text-slate ring-line', dot: 'bg-slate/60', live: false },
+  }[c.status]
 
   return (
     <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
       <div className="flex items-center justify-between gap-4">
-        <Link to="/explore" className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-slate hover:text-ink">
-          <ArrowLeft size={17} /> Explore
+        <Link
+          to="/explore"
+          className="group inline-flex h-10 items-center gap-2 rounded-full bg-surface pr-4 pl-1 text-[15px] font-semibold text-slate ring-1 ring-line/70 transition-colors hover:text-ink hover:ring-slate/30"
+        >
+          <span className="grid size-8 place-items-center rounded-full bg-ground transition-transform group-hover:-translate-x-0.5">
+            <ArrowLeft size={16} />
+          </span>
+          Explore
         </Link>
         <div className="flex gap-2">
           {c.canManage && c.status === 'open' && c.participants === 0 && (
@@ -126,14 +139,24 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
       <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <Tag tone={c.status === 'ended' ? 'plain' : 'cobalt'}>{status}</Tag>
-            {c.sponsorPool > 0 && <Tag tone="gold">Sponsored</Tag>}
-            {c.privacy !== 'public' && (
-              <Tag>
-                <Lock size={12} /> {c.privacy === 'org' ? 'Members only' : 'Invite only'}
-              </Tag>
+            <span className={cx('inline-flex h-8 items-center gap-2 rounded-full px-3 text-sm font-semibold ring-1 ring-inset', statusTone.pill)}>
+              <span className="relative flex size-2">
+                {statusTone.live && <span className={cx('absolute inline-flex size-full animate-ping rounded-full opacity-60 motion-reduce:hidden', statusTone.dot)} />}
+                <span className={cx('relative inline-flex size-2 rounded-full', statusTone.dot)} />
+              </span>
+              {status}
+            </span>
+            {c.sponsorPool > 0 && (
+              <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-gold-soft px-3 text-sm font-semibold text-gold-ink ring-1 ring-gold/30 ring-inset">
+                <Sparkles size={14} /> Sponsored
+              </span>
             )}
-            <span className="text-sm text-slate">{c.category}</span>
+            {c.privacy !== 'public' && (
+              <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-surface px-3 text-sm font-semibold text-slate ring-1 ring-line ring-inset">
+                <Lock size={13} /> {c.privacy === 'org' ? 'Members only' : 'Invite only'}
+              </span>
+            )}
+            <span className="inline-flex h-8 items-center rounded-full bg-surface px-3 text-sm font-semibold text-slate ring-1 ring-line ring-inset">{c.category}</span>
           </div>
           <h1 className="mt-3 text-4xl font-bold sm:text-5xl">{c.title}</h1>
           <div className="mt-4 flex items-center gap-2.5 text-[15px]">
@@ -163,12 +186,12 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
             <Tabs
               label="Challenge sections"
               tabs={[
-                { id: 'overview', label: 'Rules' },
-                { id: 'leaderboard', label: 'Leaderboard' },
-                { id: 'chat', label: 'Chat', },
-                { id: 'progress', label: 'Progress' },
+                { id: 'overview', label: 'Rules', icon: <ScrollText size={16} /> },
+                { id: 'leaderboard', label: 'Leaderboard', icon: <Trophy size={16} /> },
+                { id: 'chat', label: 'Chat', icon: <MessageCircle size={16} /> },
+                { id: 'progress', label: 'Progress', icon: <TrendingUp size={16} /> },
                 // Hosts review photos and flagged camera sets for their own challenge.
-                ...(reviewable ? [{ id: 'submissions' as const, label: 'Submissions' }] : []),
+                ...(reviewable ? [{ id: 'submissions' as const, label: 'Submissions', icon: <ClipboardCheck size={16} /> }] : []),
               ]}
               active={tab}
               onChange={setTab}
