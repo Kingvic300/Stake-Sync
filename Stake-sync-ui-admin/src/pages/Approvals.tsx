@@ -43,6 +43,8 @@ export function Approvals() {
                 </div>
                 {mine ? (
                   <span className="text-sm font-semibold text-slate">Waiting for another admin</span>
+                ) : a.canApprove === false ? (
+                  <span className="max-w-56 text-sm font-semibold text-slate">Needs an admin whose role can take this action</span>
                 ) : (
                   <div className="flex gap-2">
                     <Button

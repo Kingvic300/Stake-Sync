@@ -1,6 +1,18 @@
 /** GET /admin/treasury. Money is in USD (USDC). */
+export interface Liquidity {
+  /** The platform's hot wallet: pays network fees and holds organization sponsor fees until challenges end. */
+  platformWallet: { address: string; explorer: string; usdc: number | null; sol: number | null } | null
+  sponsorFeesHeld: { amount: number; count: number }
+  /** Whether the hot wallet's USDC covers the sponsor fees it holds; null if the balance couldn't be read. */
+  covered: boolean | null
+  purchasesPending: number
+  /** Card payments that didn't match their purchase and weren't credited. */
+  purchasesNeedingCheck: number
+}
+
 export interface Treasury {
   cluster: string
+  liquidity: Liquidity
   wallet: { address: string; explorer: string; usdc: number | null } | null
   /** The escrow program's own settings; null until it's deployed and set up. */
   program: { treasury: string; matches: boolean; admin: string; joinPercent: number; platformSharePercent: number; paused: boolean } | null

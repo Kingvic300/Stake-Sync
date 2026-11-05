@@ -9,6 +9,8 @@ export interface Approval {
   reason: string
   requestedBy: string
   requestedById: string
+  /** Whether this admin's role may be the second approver. */
+  canApprove?: boolean
   at: string
 }
 

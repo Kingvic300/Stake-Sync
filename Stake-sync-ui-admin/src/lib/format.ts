@@ -36,3 +36,14 @@ export function relative(iso: string) {
 export function cx(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(' ')
 }
+
+/** An amount in its own unit: USDC as dollars, credits as credits, anything else as that currency. */
+export function money(n: number, unit: string, opts: { compact?: boolean } = {}) {
+  if (unit === 'USDC') return opts.compact ? usdShort(n) : usd(n, { cents: true })
+  if (unit === 'credits') return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 2, notation: opts.compact && Math.abs(n) >= 100_000 ? 'compact' : 'standard' }).format(n)} cr`
+  try {
+    return new Intl.NumberFormat('en-NG', { style: 'currency', currency: unit, notation: opts.compact && Math.abs(n) >= 100_000 ? 'compact' : 'standard', maximumFractionDigits: 2 }).format(n)
+  } catch {
+    return `${n.toLocaleString('en-US')} ${unit}`
+  }
+}

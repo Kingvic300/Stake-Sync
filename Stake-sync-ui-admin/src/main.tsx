@@ -35,6 +35,7 @@ const router = createBrowserRouter([
           { path: 'credit-requests', element: lazyPage(() => import('./pages/CreditRequests'), 'CreditRequests', <ListPageSkeleton />) },
           { path: 'app-requests', element: lazyPage(() => import('./pages/AppRequests'), 'AppRequests', <ListPageSkeleton />) },
           { path: 'treasury', element: <RequireRole roles={FINANCE_ROLES}>{lazyPage(() => import('./pages/Treasury'), 'Treasury', <AppPageSkeleton />)}</RequireRole> },
+          { path: 'revenue', element: <RequireRole roles={FINANCE_ROLES}>{lazyPage(() => import('./pages/Revenue'), 'Revenue', <AppPageSkeleton />)}</RequireRole> },
           { path: 'escrow', element: <RequireRole roles={FINANCE_ROLES}>{lazyPage(() => import('./pages/Escrow'), 'Escrow', <AppPageSkeleton />)}</RequireRole> },
           { path: 'audit', element: lazyPage(() => import('./pages/Audit'), 'Audit', <ListPageSkeleton />) },
           { path: 'logs', element: <RequireRole roles={LOG_ROLES}>{lazyPage(() => import('./pages/ServerLog'), 'ServerLog', <ListPageSkeleton />)}</RequireRole> },

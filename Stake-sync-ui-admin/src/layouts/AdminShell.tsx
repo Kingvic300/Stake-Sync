@@ -23,6 +23,7 @@ import {
   type LucideIcon,
   Lightbulb,
   HandCoins,
+  TrendingUp,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
@@ -81,7 +82,7 @@ function useNav(): { title: string; items: NavItem[] }[] {
     {
       title: 'Money',
       items: [
-        ...(seesFinance ? [{ to: '/escrow', label: 'Escrow and settlements', icon: Landmark }, { to: '/treasury', label: 'Treasury', icon: WalletIcon }] : []),
+        ...(seesFinance ? [{ to: '/escrow', label: 'Escrow and settlements', icon: Landmark }, { to: '/revenue', label: 'Revenue', icon: TrendingUp }, { to: '/treasury', label: 'Treasury', icon: WalletIcon }] : []),
       ],
     },
     ...(seesLogs

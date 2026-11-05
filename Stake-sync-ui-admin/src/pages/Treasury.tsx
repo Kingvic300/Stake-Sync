@@ -1,5 +1,5 @@
-import { AlertTriangle, Check, Copy, ExternalLink, Lock, Wallet } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { AlertTriangle, ArrowUpRight, Check, CircleHelp, Copy, ExternalLink, Lock, Wallet, X } from 'lucide-react'
+import { useEffect } from 'react'
 import { Link } from 'react-router'
 import { Bone } from '../components/Skeleton'
 import { Button, PageHeader, Tag } from '../components/ui'
@@ -9,12 +9,6 @@ import { useTreasury } from '../lib/useTreasury'
 import { useToast } from '../toast/context'
 
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`
-
-/** Series colors (validated: colorblind-safe pair). Gold is low-contrast on white, so a table view is always offered. */
-const SERIES = [
-  { key: 'joinFees', label: 'Joining fees', swatch: 'bg-cobalt' },
-  { key: 'forfeitShare', label: 'Share of forfeits', swatch: 'bg-gold' },
-] as const
 
 function TreasurySkeleton() {
   return (
@@ -66,95 +60,45 @@ function Callout({ tone, title, children }: { tone: 'warn' | 'danger'; title: st
   )
 }
 
-function MonthlyChart({ monthly }: { monthly: TreasuryData['monthly'] }) {
-  const [hover, setHover] = useState<number | null>(null)
-  const totals = monthly.map((m) => m.joinFees + m.forfeitShare)
-  const max = Math.max(...totals)
-  // Three recessive gridlines at round numbers.
-  const step = niceStep(max / 3)
-  const top = Math.max(step * 3, step)
-  const lines = [3, 2, 1].map((i) => step * i)
+type Check = { ok: boolean | null; title: string; detail: string }
 
-  return (
-    <div className="relative">
-      <div className="relative h-64 pl-14">
-        {lines.map((v) => (
-          <div key={v} className="absolute right-0 left-14 border-t border-line/70" style={{ bottom: `${(v / top) * 100}%` }}>
-            <span className="absolute -top-2.5 -left-14 w-12 text-right text-xs text-slate tabular">{usdCompact(v)}</span>
-          </div>
-        ))}
-        <div className="absolute right-0 bottom-0 left-14 border-t border-ink/30" />
-        <ol className="relative flex h-full items-end gap-1.5 sm:gap-3">
-          {monthly.map((m, i) => (
-            <li key={m.month} className="relative flex h-full flex-1 items-end">
-              <button
-                type="button"
-                aria-label={`${m.month}: ${usd(totals[i], { cents: true })} (joining fees ${usd(m.joinFees, { cents: true })}, share of forfeits ${usd(m.forfeitShare, { cents: true })})`}
-                onMouseEnter={() => setHover(i)}
-                onMouseLeave={() => setHover(null)}
-                onFocus={() => setHover(i)}
-                onBlur={() => setHover(null)}
-                className="group flex h-full w-full flex-col justify-end gap-[2px] rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt"
-              >
-                {m.forfeitShare > 0 && (
-                  <span className={cx('block w-full rounded-t-[4px] bg-gold transition-opacity', hover !== null && hover !== i && 'opacity-40')} style={{ height: `${(m.forfeitShare / top) * 100}%` }} />
-                )}
-                {m.joinFees > 0 && (
-                  <span
-                    className={cx('block w-full bg-cobalt transition-opacity', m.forfeitShare === 0 && 'rounded-t-[4px]', hover !== null && hover !== i && 'opacity-40')}
-                    style={{ height: `${(m.joinFees / top) * 100}%` }}
-                  />
-                )}
-              </button>
-              {hover === i && (
-                <div
-                  role="tooltip"
-                  className={cx(
-                    'pointer-events-none absolute bottom-full z-10 mb-2 w-52 rounded-xl bg-ink p-3 text-sm text-white shadow-lg',
-                    i < 3 ? 'left-0' : i > monthly.length - 4 ? 'right-0' : 'left-1/2 -translate-x-1/2',
-                  )}
-                >
-                  <p className="font-semibold">{m.month}</p>
-                  {SERIES.map((s) => (
-                    <p key={s.key} className="mt-1 flex items-center justify-between gap-3">
-                      <span className="flex items-center gap-1.5 text-white/75">
-                        <span className={cx('size-2.5 rounded-sm', s.swatch)} />
-                        {s.label}
-                      </span>
-                      <span className="tabular">{usd(m[s.key], { cents: true })}</span>
-                    </p>
-                  ))}
-                  <p className="mt-1.5 flex justify-between border-t border-white/15 pt-1.5 font-semibold">
-                    <span>Total</span>
-                    <span className="tabular">{usd(totals[i], { cents: true })}</span>
-                  </p>
-                </div>
-              )}
-            </li>
-          ))}
-        </ol>
-      </div>
-      <ol className="mt-2 flex gap-1.5 pl-14 sm:gap-3" aria-hidden>
-        {monthly.map((m, i) => (
-          <li key={m.month} className="flex min-w-0 flex-1 justify-center text-xs whitespace-nowrap text-slate">
-            {/* Every other label on phones so they never collide. */}
-            <span className={cx(i % 2 === 1 && 'max-sm:invisible')}>{m.month.split(' ')[0]}</span>
-          </li>
-        ))}
-      </ol>
-    </div>
-  )
-}
-
-function niceStep(raw: number) {
-  if (raw <= 0) return 1
-  const mag = 10 ** Math.floor(Math.log10(raw))
-  const n = raw / mag
-  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * mag
-}
-
-function usdCompact(n: number) {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 }).format(n)
+/** Plain yes/no checks a finance admin should glance at daily. */
+function healthChecks(t: TreasuryData): Check[] {
+  const l = t.liquidity
+  const sol = l.platformWallet?.sol ?? null
+  return [
+    {
+      ok: t.program ? t.program.matches : false,
+      title: 'Escrow program pays this treasury',
+      detail: t.program ? (t.program.matches ? 'New challenges record this wallet and pay it when they settle.' : `The program is set to ${short(t.program.treasury)}. New challenges will pay that wallet.`) : 'The program isn’t set up yet.',
+    },
+    {
+      ok: l.covered,
+      title: 'Platform wallet covers the sponsor fees it holds',
+      detail:
+        l.covered === null
+          ? 'Couldn’t read the platform wallet’s balance.'
+          : `${usd(l.sponsorFeesHeld.amount, { cents: true })} held for ${l.sponsorFeesHeld.count} sponsorship${l.sponsorFeesHeld.count === 1 ? '' : 's'}; the wallet has ${usd(l.platformWallet?.usdc ?? 0, { cents: true })}.`,
+    },
+    {
+      ok: sol === null ? null : sol >= 0.05,
+      title: 'Platform wallet can pay network fees',
+      detail: sol === null ? 'Couldn’t read the SOL balance.' : `${sol.toFixed(3)} SOL. Top it up below 0.05 SOL, or escrows and settlements stop.`,
+    },
+    {
+      ok: l.purchasesNeedingCheck === 0,
+      title: 'Card payments all matched',
+      detail:
+        l.purchasesNeedingCheck === 0
+          ? `${l.purchasesPending} checkout${l.purchasesPending === 1 ? '' : 's'} still open with Paystack.`
+          : `${l.purchasesNeedingCheck} payment${l.purchasesNeedingCheck === 1 ? '' : 's'} didn’t match the purchase and weren’t credited. Check them in Paystack and refund or credit by hand.`,
+    },
+    {
+      ok: t.program ? !t.program.paused : null,
+      title: 'Program running',
+      detail: t.program?.paused ? 'Paused: new challenges and joins are stopped. Claims and refunds still work.' : 'New challenges and joins are open.',
+    },
+  ]
 }
 
 /**
@@ -165,7 +109,6 @@ function usdCompact(n: number) {
 export function Treasury() {
   const { data, error, refresh } = useTreasury()
   const toast = useToast()
-  const [view, setView] = useState<'chart' | 'table'>('chart')
 
   useEffect(() => {
     if (error) toast({ tone: 'error', title: 'Couldn’t load the treasury', body: error, action: { label: 'Try again', onClick: refresh }, inbox: false })
@@ -178,13 +121,16 @@ export function Treasury() {
     )
   }
 
-  const empty = data ? data.monthly.every((m) => m.joinFees + m.forfeitShare === 0) : false
-
   return (
     <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16">
       <PageHeader
         title="Treasury"
-        intro="Stake-Sync’s revenue: the joining fee on every stake and the platform’s share of forfeits. The escrow program pays it straight to the treasury wallet when each challenge settles."
+        intro="Where Stake-Sync’s USDC lives and whether everything adds up: the treasury wallet, the platform’s hot wallet and what it owes, and the program’s settings."
+        actions={
+          <Button variant="secondary" to="/revenue">
+            Revenue <ArrowUpRight size={15} />
+          </Button>
+        }
       />
       {!data ? (
         error ? (
@@ -248,7 +194,8 @@ export function Treasury() {
             </p>
           </div>
 
-          <dl className="mt-6 grid grid-cols-2 overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70 lg:grid-cols-5">
+          <h2 className="mt-10 text-2xl font-bold">Paid to the treasury</h2>
+          <dl className="mt-4 grid grid-cols-2 overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70 lg:grid-cols-5">
             {[
               ['Revenue, all time', usd(data.totals.allTime, { cents: true }), `${data.totals.challenges} settled challenge${data.totals.challenges === 1 ? '' : 's'}`],
               ['Last 30 days', usd(data.totals.last30, { cents: true }), null],
@@ -264,59 +211,64 @@ export function Treasury() {
             ))}
           </dl>
 
-          <section className="mt-10 rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-2xl font-bold">Revenue by month</h2>
-              <div className="flex rounded-xl bg-ground p-1 text-sm font-semibold" role="group" aria-label="Show as">
-                {(['chart', 'table'] as const).map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    aria-pressed={view === v}
-                    onClick={() => setView(v)}
-                    className={cx('rounded-lg px-3 py-1.5 capitalize', view === v ? 'bg-surface shadow-sm ring-1 ring-line' : 'text-slate hover:text-ink')}
-                  >
-                    {v}
-                  </button>
+          <section className="mt-10 grid gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
+            <div className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-6">
+              <h2 className="text-2xl font-bold">Health checks</h2>
+              <ul className="mt-4 divide-y divide-line">
+                {healthChecks(data).map((c) => (
+                  <li key={c.title} className="flex items-start gap-3 py-3.5">
+                    <span
+                      className={cx(
+                        'mt-0.5 grid size-6 shrink-0 place-items-center rounded-full',
+                        c.ok === true ? 'bg-calm-soft text-calm' : c.ok === false ? 'bg-miss-soft text-miss' : 'bg-ground text-slate',
+                      )}
+                    >
+                      {c.ok === true ? <Check size={14} strokeWidth={3} /> : c.ok === false ? <X size={14} strokeWidth={3} /> : <CircleHelp size={14} />}
+                    </span>
+                    <div>
+                      <p className="font-semibold">
+                        {c.title}
+                        <span className="sr-only">: {c.ok === true ? 'yes' : c.ok === false ? 'no' : 'unknown'}</span>
+                      </p>
+                      <p className="text-sm text-slate">{c.detail}</p>
+                    </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
-            <ul className={cx('mt-3 flex flex-wrap gap-4 text-sm', empty && 'hidden')}>
-              {SERIES.map((s) => (
-                <li key={s.key} className="flex items-center gap-2">
-                  <span className={cx('size-3 rounded-sm', s.swatch)} />
-                  {s.label}
-                </li>
-              ))}
-            </ul>
-            <div className="mt-6">
-              {empty ? (
-                <p className="rounded-2xl bg-ground px-4 py-10 text-center text-slate">No challenge has settled yet. Revenue shows up here after the first one does.</p>
-              ) : view === 'chart' ? (
-                <MonthlyChart monthly={data.monthly} />
+
+            <div className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-6">
+              <h2 className="text-2xl font-bold">Platform hot wallet</h2>
+              <p className="mt-1 text-sm text-slate">Pays network fees and holds organization sponsor fees until each challenge ends. Keep it lean: it signs automatically.</p>
+              {data.liquidity.platformWallet ? (
+                <>
+                  <p className="mt-4 flex items-center gap-2 font-mono text-[13px] break-all">
+                    {data.liquidity.platformWallet.address}
+                    <button type="button" aria-label="Copy the platform wallet address" onClick={() => copy(data.liquidity.platformWallet!.address)} className="shrink-0 rounded-md p-1 text-slate hover:bg-ground hover:text-ink">
+                      <Copy size={14} />
+                    </button>
+                    <a aria-label="Open the platform wallet in the explorer" href={data.liquidity.platformWallet.explorer} target="_blank" rel="noreferrer" className="shrink-0 rounded-md p-1 text-slate hover:bg-ground hover:text-ink">
+                      <ExternalLink size={14} />
+                    </a>
+                  </p>
+                  <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-5">
+                    <div>
+                      <dt className="text-sm text-slate">USDC</dt>
+                      <dd className="mt-0.5 font-display text-2xl font-bold tabular">{data.liquidity.platformWallet.usdc != null ? usd(data.liquidity.platformWallet.usdc, { cents: true }) : '—'}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm text-slate">SOL for fees</dt>
+                      <dd className="mt-0.5 font-display text-2xl font-bold tabular">{data.liquidity.platformWallet.sol != null ? data.liquidity.platformWallet.sol.toFixed(3) : '—'}</dd>
+                    </div>
+                    <div className="col-span-2">
+                      <dt className="text-sm text-slate">Owed from it</dt>
+                      <dd className="mt-0.5 font-display text-2xl font-bold tabular">{usd(data.liquidity.sponsorFeesHeld.amount, { cents: true })}</dd>
+                      <dd className="text-xs text-slate">Sponsor fees: to the treasury when challenges end, or back to sponsors if cancelled.</dd>
+                    </div>
+                  </dl>
+                </>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[28rem] text-sm">
-                    <thead>
-                      <tr className="border-b border-line text-left text-slate">
-                        <th className="py-2 font-semibold">Month</th>
-                        <th className="py-2 text-right font-semibold">Joining fees</th>
-                        <th className="py-2 text-right font-semibold">Share of forfeits</th>
-                        <th className="py-2 text-right font-semibold">Total</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.monthly.map((m) => (
-                        <tr key={m.month} className="border-b border-line/60">
-                          <td className="py-2">{m.month}</td>
-                          <td className="py-2 text-right tabular">{usd(m.joinFees, { cents: true })}</td>
-                          <td className="py-2 text-right tabular">{usd(m.forfeitShare, { cents: true })}</td>
-                          <td className="py-2 text-right font-semibold tabular">{usd(m.joinFees + m.forfeitShare, { cents: true })}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <p className="mt-4 rounded-2xl bg-gold-soft p-4 text-[15px] text-gold-ink">No platform key is configured on the API, so escrows can’t be created or settled.</p>
               )}
             </div>
           </section>
@@ -350,9 +302,12 @@ export function Treasury() {
 
           <section className="mt-10 rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-6">
             <h2 className="text-2xl font-bold">Changing the treasury</h2>
-            <p className="mt-1 text-slate">This is deliberately not a button here: whoever can change it could redirect all revenue.</p>
+            <p className="mt-1 text-slate">
+              This is deliberately not a button here. Each challenge records the treasury when it’s created and can only ever pay that wallet, so a change applies to new challenges;
+              running ones still pay the old treasury. Keep the old wallet until they’ve all settled.
+            </p>
             <ol className="mt-4 list-decimal space-y-2 pl-5 text-[15px] marker:font-semibold">
-              <li>Create the new company wallet. A Squads multisig, so no single person can spend, is the safe choice.</li>
+              <li>Create the new company wallet. A Squads multisig, so no single person can spend, is the safe choice. The program admin key should be a multisig too.</li>
               <li>
                 The program admin wallet
                 {data.program && (
