@@ -67,6 +67,19 @@ function steamAppId(input: string) {
 /** What a total counts, e.g. "wins" when only won chess games count. */
 const unitOf = (d: Draft) => ((d.provider === 'Chess.com' || d.provider === 'Lichess') && d.chess.winsOnly ? 'wins' : templates[d.provider].unit)
 
+/** What to screenshot while a check is switched off, so the challenge can still run on photo proof. */
+const SCREENSHOT_INSTEAD: Partial<Record<Provider, string>> = {
+  Steam: 'A screenshot of the achievement you unlocked today, with the date visible',
+  Twitch: 'A screenshot of today’s stream with the date and length visible',
+  Health: 'A screenshot of today’s step count from your phone or watch, with the date visible',
+}
+
+/** Moves a draft on a switched-off check to a daily screenshot, or returns null when there's no screenshot fallback. */
+function asScreenshot(draft: Partial<Draft>): Partial<Draft> | null {
+  const instructions = draft.provider && SCREENSHOT_INSTEAD[draft.provider]
+  return instructions ? { ...draft, provider: 'Photo', photoInstructions: instructions } : null
+}
+
 /** Ready-made challenges in the way people actually talk about them. Picking one fills the form; everything stays editable. */
 const IDEAS: { draft: Partial<Draft> }[] = [
   {
@@ -900,8 +913,13 @@ function Basics({
   /** Drop the idea and start from a blank form. */
   onClearIdea?: () => void
 }) {
-  // Ideas on checks that can't run yet (Health needs the mobile app) aren't offered.
+  // Ideas on checks that can't run yet (Health needs the mobile app) run on a daily screenshot instead, or aren't offered.
   const comingSoon = useComingSoon()
+  const ideas = IDEAS.flatMap((idea) => {
+    if (!idea.draft.provider || !comingSoon(idea.draft.provider)) return [idea]
+    const draft = asScreenshot(idea.draft)
+    return draft ? [{ ...idea, draft }] : []
+  })
   const hostOrg = hosts.find((h) => h.slug === d.host)
   const toast = useToast()
   const { session } = useAuth()
@@ -934,7 +952,7 @@ function Basics({
             </p>
           )}
           <div className="-mx-4 mt-2.5 grid snap-x auto-cols-[15.5rem] grid-flow-col gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid-flow-row sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3 2xl:grid-cols-4">
-            {IDEAS.filter((idea) => !idea.draft.provider || !comingSoon(idea.draft.provider)).map((idea) => {
+            {ideas.map((idea) => {
               const on = picked === idea.draft.title
               return (
                 <button
@@ -1229,6 +1247,27 @@ const GROUPS: { title: string; providers: Provider[]; categories: Category[] }[]
 ]
 
 function ProviderChoice({ p, d, set, soon }: { p: Provider; d: Draft; set: SetFn; soon?: boolean }) {
+  const screenshot = SCREENSHOT_INSTEAD[p]
+  // Switched off, but a daily screenshot proves the same thing: picking it sets up photo proof.
+  if (soon && screenshot)
+    return (
+      <Choice
+        on={d.provider === 'Photo' && d.photoInstructions === screenshot}
+        onClick={() => {
+          set('provider', 'Photo')
+          set('photoInstructions', screenshot)
+        }}
+        className="flex items-start gap-3"
+      >
+        <ProviderMark provider={p} size={22} />
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-2 font-semibold">
+            {providerLabel(p)} <ComingSoonTag />
+          </span>
+          <span className="text-sm text-slate">Use a daily screenshot for now: {screenshot.charAt(0).toLowerCase() + screenshot.slice(1)}</span>
+        </span>
+      </Choice>
+    )
   if (soon)
     return (
       <div aria-disabled="true" className="flex items-start gap-3 rounded-2xl bg-surface p-4 opacity-70 ring-1 ring-line ring-inset">
@@ -1370,14 +1409,9 @@ function NameSuggestion({ d, set }: { d: Draft; set: SetFn }) {
   const [dismissed, setDismissed] = useState('')
   const comingSoon = useComingSoon()
   let s = suggestFromName(d.title, d.description)
-  // Steam and Twitch may not be switched on yet; suggest a screenshot instead.
+  // Steam, Twitch and Health may not be switched on yet; suggest a screenshot instead.
   if (s?.provider && comingSoon(s.provider)) {
-    const instructions: Partial<Record<Provider, string>> = {
-      Steam: 'A screenshot of the achievement you unlocked today, with the date visible',
-      Twitch: 'A screenshot of today’s stream with the date and length visible',
-      Health: 'A screenshot of today’s step count from your phone or watch, with the date visible',
-    }
-    s = { ...s, provider: 'Photo', photoInstructions: instructions[s.provider] ?? 'A screenshot showing today’s progress, with the date visible' }
+    s = asScreenshot(s) ?? { ...s, provider: 'Photo', photoInstructions: 'A screenshot showing today’s progress, with the date visible' }
   }
   if (!s || dismissed === d.title) return null
   // Only show what would actually change.
