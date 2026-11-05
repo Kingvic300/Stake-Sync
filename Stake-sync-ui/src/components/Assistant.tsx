@@ -1,5 +1,5 @@
 import { RotateCcw, Send, X } from 'lucide-react'
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'react-router'
 import { personOf, useAuth } from '../auth/context'
@@ -36,6 +36,109 @@ function load(): Msg[] {
   }
 }
 
+/** Where the Help button was dragged to: a side of the screen and its height from the bottom, px. */
+type Spot = { side: 'left' | 'right'; bottom: number }
+const SPOT_STORE = 'stakesync.assistant.spot'
+/** Movement under this many px is a tap, not a drag. */
+const DRAG_SLOP = 6
+
+function loadSpot(): Spot | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(SPOT_STORE) ?? 'null') as Spot | null
+    return v && (v.side === 'left' || v.side === 'right') && Number.isFinite(v.bottom) ? v : null
+  } catch {
+    return null
+  }
+}
+
+const clamp = (n: number, lo: number, hi: number) => Math.min(Math.max(n, lo), Math.max(lo, hi))
+
+/**
+ * Lets the Help button be dragged anywhere and dropped against the nearer side, like a chat head.
+ * The spot is remembered on this device. A short press still opens the assistant.
+ */
+function useMovable(minBottom: number) {
+  const btn = useRef<HTMLButtonElement>(null)
+  const [spot, setSpot] = useState<Spot | null>(loadSpot)
+  const [drag, setDrag] = useState<{ x: number; y: number } | null>(null)
+  const [view, setView] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }))
+  const [size, setSize] = useState({ w: 110, h: 48 })
+  const start = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null)
+  const dragged = useRef(false)
+
+  useEffect(() => {
+    const onResize = () => setView({ w: window.innerWidth, h: window.innerHeight })
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+  useLayoutEffect(() => {
+    const el = btn.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setSize({ w: el.offsetWidth, h: el.offsetHeight }))
+    ro.observe(el)
+    return () => ro.disconnect()
+  })
+
+  const margin = view.w >= 640 ? 24 : 16
+  const place = (clientX: number, clientY: number) => {
+    const s = start.current!
+    return { x: clamp(s.x + clientX - s.px, 0, view.w - size.w), y: clamp(s.y + clientY - s.py, 0, view.h - size.h) }
+  }
+
+  const handlers = {
+    onPointerDown(e: PointerEvent<HTMLButtonElement>) {
+      if (e.button !== 0) return
+      const r = e.currentTarget.getBoundingClientRect()
+      start.current = { px: e.clientX, py: e.clientY, x: r.left, y: r.top, moved: false }
+      e.currentTarget.setPointerCapture(e.pointerId)
+    },
+    onPointerMove(e: PointerEvent<HTMLButtonElement>) {
+      const s = start.current
+      if (!s) return
+      if (!s.moved && Math.hypot(e.clientX - s.px, e.clientY - s.py) < DRAG_SLOP) return
+      s.moved = true
+      setDrag(place(e.clientX, e.clientY))
+    },
+    onPointerUp(e: PointerEvent<HTMLButtonElement>) {
+      const s = start.current
+      if (!s) return
+      if (s.moved) {
+        const p = place(e.clientX, e.clientY)
+        const next: Spot = { side: p.x + size.w / 2 < view.w / 2 ? 'left' : 'right', bottom: Math.round(view.h - size.h - p.y) }
+        setSpot(next)
+        try {
+          localStorage.setItem(SPOT_STORE, JSON.stringify(next))
+        } catch {
+          // Not saved; it still moves for this visit.
+        }
+        dragged.current = true
+      }
+      start.current = null
+      setDrag(null)
+    },
+    onPointerCancel() {
+      start.current = null
+      setDrag(null)
+    },
+  }
+
+  /** True once, right after a drag, so the click that ends it doesn't open the assistant. */
+  const wasDrag = () => {
+    const d = dragged.current
+    dragged.current = false
+    return d
+  }
+
+  let style: CSSProperties | undefined
+  if (drag) style = { left: drag.x, top: drag.y, right: 'auto', bottom: 'auto', transition: 'none' }
+  else if (spot) {
+    // Kept on screen and clear of the phone tab bar, even after the window shrinks.
+    const bottom = clamp(spot.bottom, minBottom, view.h - size.h - margin)
+    style = { left: spot.side === 'left' ? margin : view.w - size.w - margin, top: view.h - size.h - bottom, right: 'auto', bottom: 'auto', transition: 'left 220ms ease, top 220ms ease, background-color 150ms, transform 150ms' }
+  }
+  return { btn, style, dragging: Boolean(drag), handlers, wasDrag }
+}
+
 /** The assistant's picture: the Stake-Sync mark. */
 function BotMark({ size = 36, invert }: { size?: number; invert?: boolean }) {
   return (
@@ -60,6 +163,16 @@ export function Assistant({ raised = false }: { raised?: boolean }) {
   const { pathname } = useLocation()
   // Pages with their own action bar above the phone tab bar: sit above that too.
   const barred = raised && /^\/(c\/|create)/.test(pathname)
+  // How close to the bottom it may be dropped: above the phone tab bar (and action bar) in the app.
+  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 1024px)').matches)
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)')
+    const onChange = () => setWide(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+  const minBottom = raised && !wide ? (barred ? 152 : 80) : 16
+  const { btn, style, dragging, handlers, wasDrag } = useMovable(minBottom)
   useEffect(() => {
     void checkEnabled().then(setOn)
   }, [])
@@ -68,11 +181,19 @@ export function Assistant({ raised = false }: { raised?: boolean }) {
     <>
       {!open && (
         <button
+          ref={btn}
           type="button"
-          onClick={() => setOpen(true)}
+          onPointerDown={handlers.onPointerDown}
+          onPointerMove={handlers.onPointerMove}
+          onPointerUp={handlers.onPointerUp}
+          onPointerCancel={handlers.onPointerCancel}
+          onClick={() => !wasDrag() && setOpen(true)}
           aria-label="Ask the Stake-Sync assistant"
+          title="Ask for help. Drag to move."
+          style={style}
           className={cx(
-            'fixed right-4 z-[60] inline-flex h-12 items-center gap-2.5 rounded-xl bg-ink pr-4 pl-2 text-[15px] font-semibold text-white shadow-(--shadow-sheet) transition-[background-color,transform] duration-150 hover:bg-ink/90 active:translate-y-px sm:right-6',
+            'fixed right-4 z-[60] inline-flex h-12 touch-none items-center gap-2.5 rounded-xl bg-ink pr-4 pl-2 text-[15px] font-semibold text-white shadow-(--shadow-sheet) transition-[background-color,transform] duration-150 select-none hover:bg-ink/90 active:translate-y-px sm:right-6',
+            dragging && 'scale-105 cursor-grabbing',
             barred ? 'bottom-[calc(9.5rem+env(safe-area-inset-bottom))] lg:bottom-6' : raised ? 'bottom-[calc(5rem+env(safe-area-inset-bottom))] lg:bottom-6' : 'bottom-4 sm:bottom-6',
           )}
         >
