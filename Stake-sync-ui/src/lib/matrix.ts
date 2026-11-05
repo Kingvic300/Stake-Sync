@@ -136,8 +136,29 @@ function autoRows(p: Provider, m: MatrixInput): MatrixRow[] {
 }
 
 /** The full matrix: what's checked, how, how often, and whether it decides your result. */
+/** What the fair-play checks add for each check method, as rules people read before joining. */
+const FAIR_PLAY: Partial<Record<Provider, [string, string]>> = {
+  'Chess.com': ['Games under 10 moves don’t count, and at most 2 games against the same opponent count a day', 'Fair play'],
+  Lichess: ['Games under 10 moves don’t count, and at most 2 games against the same opponent count a day', 'Fair play'],
+  Todoist: ['Only tasks created before the day began count', 'Fair play'],
+  Steam: ['Achievements unlocked in bursts (3 within a minute) don’t count, and the game must show playtime that day', 'Fair play'],
+  Photo: ['Each photo shows that day’s 4-digit code, given in the app when you take it', 'Fair play, checked by a reviewer'],
+  Camera: ['One set in four is checked by a person from its recording', 'Fair play'],
+  Friends: ['Members who keep confirming each other’s days need a third person or the host as well', 'Fair play'],
+  'Check-in': ['The exact same point as another member’s check-in is sent for review', 'Fair play'],
+  YouTube: ['Videos deleted or made private before the payout stop counting', 'Fair play, checked again at the end'],
+  Post: ['Posts deleted before the payout stop counting', 'Fair play, checked again at the end'],
+  Solana: ['Sending SOL to yourself, or a memo on its own, doesn’t count', 'Fair play'],
+  WakaTime: ['Days over 14 hours, or time not tracked by a code editor, go to the host to confirm', 'Fair play'],
+}
+
 export function matrixRows(m: MatrixInput): MatrixRow[] {
   const rows = m.providers.flatMap((p) => autoRows(p, m))
+  if (m.verification?.strict)
+    for (const p of m.providers) {
+      const fair = FAIR_PLAY[p]
+      if (fair) rows.push({ key: `fair-${p}`, rule: fair[0], how: fair[1], kind: 'auto', when: m.mode === 'days' ? 'Every day' : 'By the end', required: false, note: 'Part of the fair-play checks for this challenge.' })
+    }
   for (const [i, c] of (m.verification?.criteria ?? []).entries()) {
     rows.push({
       key: c.id ?? `r${i + 1}`,

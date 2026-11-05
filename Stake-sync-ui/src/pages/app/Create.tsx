@@ -1,4 +1,4 @@
-import { Check, Copy, Crosshair, Eye, Lock, Plus, Search, Snowflake, Swords, Trash2, Users, X } from 'lucide-react'
+import { Check, Copy, Crosshair, Eye, Lock, Plus, Search, ShieldCheck, Snowflake, Swords, Trash2, Users, X } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { AddMoneySheet } from '../../components/AddMoneySheet'
 import { Strikes } from '../../components/DayGrid'
@@ -347,6 +347,10 @@ interface Draft {
   /** GitHub settings for the verification matrix */
   gh: { minCommits: number; minChangedLines: number; languages: string[]; paths: string[]; repo: string; countPRs: boolean; repoMode: 'any' | 'shared' | 'own'; codeOnly: boolean; pushedInWindow: boolean; newFile: boolean; reviewOver: number; alsoLeetcode: boolean }
   wakaMinutes: number
+  /** WakaTime: the day also needs a real GitHub commit */
+  wakaAlsoGithub: boolean
+  /** Fair-play checks: on for new challenges */
+  strict: boolean
   /** Duolingo XP needed on a day */
   duoXp: number
   /** Chess.com or Lichess settings */
@@ -403,6 +407,8 @@ const initial: Draft = {
   chat: true,
   gh: { minCommits: 1, minChangedLines: 5, languages: [], paths: [], repo: '', countPRs: true, repoMode: 'any', codeOnly: true, pushedInWindow: true, newFile: false, reviewOver: 300, alsoLeetcode: false },
   wakaMinutes: 60,
+  wakaAlsoGithub: false,
+  strict: true,
   duoXp: 10,
   chess: { minGames: 1 },
   post: { platforms: ['x', 'linkedin', 'bluesky', 'tiktok'], tag: '', dayNumber: false },
@@ -542,6 +548,8 @@ function draftFrom(c: EditableChallenge): Draft {
     chat: c.chatEnabled ?? true,
     gh: { minCommits: g.minCommits ?? 1, minChangedLines: g.minChangedLines ?? 5, languages: g.languages ?? [], paths: g.paths ?? [], repo: g.repo ?? '', countPRs: g.countPullRequests !== false, repoMode: g.ownRepo ? 'own' : g.repo ? 'shared' : 'any', codeOnly: g.codeOnly ?? false, pushedInWindow: g.pushedInWindow ?? false, newFile: g.newFile ?? false, reviewOver: g.reviewOver ?? 0, alsoLeetcode: c.providers.includes('LeetCode') },
     wakaMinutes: v.wakatime?.minMinutes ?? initial.wakaMinutes,
+    wakaAlsoGithub: c.providers.includes('WakaTime') && c.providers.includes('GitHub'),
+    strict: Boolean(v.strict),
     duoXp: v.duolingo?.minXp ?? initial.duoXp,
     chess: v.chesscom ?? v.lichess ?? initial.chess,
     format: c.format ?? 'group',
@@ -1772,6 +1780,18 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
         intro="Spell out exactly what’s checked. Participants see this before they stake, and it’s locked for everyone once people join."
       />
 
+      <div className="flex items-start justify-between gap-4 rounded-3xl bg-surface p-5 ring-1 ring-line/70">
+        <span>
+          <span className="flex items-center gap-2 font-semibold">
+            <ShieldCheck size={18} className="text-calm" /> Fair-play checks
+          </span>
+          <span className="mt-1 block text-sm text-slate">
+            Stops the usual tricks: instant-resign chess games, tasks made and ticked off the same day, achievement unlockers, old photos (each photo shows a daily code), friends vouching for each other, videos deleted after they count, sending crypto to yourself, and impossible coding hours. Recommended.
+          </span>
+        </span>
+        <Toggle checked={d.strict} onChange={(v) => set('strict', v)} label="Fair-play checks" />
+      </div>
+
       <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-6">
         <h3 className="flex items-center gap-2 font-sans font-semibold">
           <ProviderMark provider={d.provider} size={18} /> Checked automatically by {d.provider}
@@ -1921,6 +1941,15 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
             <Field label="Coding time a day">
               <Select label="Coding time a day" value={String(d.wakaMinutes)} onChange={(v) => set('wakaMinutes', Number(v))} options={[15, 30, 60, 90, 120, 180].map((n) => ({ value: String(n), label: `${n} minutes` }))} />
             </Field>
+          </div>
+        )}
+        {d.provider === 'WakaTime' && d.mode === 'days' && (
+          <div className="mt-4 flex items-start justify-between gap-4 rounded-2xl bg-ground p-4">
+            <span>
+              <span className="block text-sm font-semibold">Also needs a GitHub commit</span>
+              <span className="text-sm text-slate">Tracked time can be sent by a script. Asking for a real commit of code the same day proves the time went somewhere.</span>
+            </span>
+            <Toggle checked={d.wakaAlsoGithub} onChange={(v) => set('wakaAlsoGithub', v)} label="Also needs a GitHub commit" />
           </div>
         )}
         {d.provider === 'Duolingo' && d.mode === 'days' && (
@@ -2243,7 +2272,14 @@ function LeetcodeProblems({ d, set }: { d: Draft; set: SetFn }) {
 function draftMatrix(d: Draft): MatrixInput {
   const photoRules = d.criteria.some((r) => r.check === 'photo') && d.provider !== 'Photo'
   return {
-    providers: d.provider === 'GitHub' && d.gh.alsoLeetcode ? ['GitHub', 'LeetCode'] : photoRules ? [d.provider, 'Photo'] : [d.provider],
+    providers:
+      d.provider === 'GitHub' && d.gh.alsoLeetcode
+        ? ['GitHub', 'LeetCode']
+        : d.provider === 'WakaTime' && d.wakaAlsoGithub
+          ? ['WakaTime', 'GitHub']
+          : photoRules
+            ? [d.provider, 'Photo']
+            : [d.provider],
     mode: d.mode,
     durationDays: d.duration,
     requiredDays: neededDays(d),
@@ -2277,6 +2313,8 @@ function verificationConfig(d: Draft): VerificationSettings {
     if (d.gh.alsoLeetcode) v.leetcode = { newOnly: true }
   }
   if (d.provider === 'WakaTime') v.wakatime = { minMinutes: d.wakaMinutes }
+  if (d.provider === 'WakaTime' && d.wakaAlsoGithub) v.github = { minCommits: 1, minChangedLines: 5, codeOnly: true, pushedInWindow: true }
+  if (d.strict) v.strict = true
   if (d.provider === 'Duolingo') v.duolingo = { minXp: d.duoXp }
   if (d.provider === 'Chess.com') v.chesscom = d.chess
   if (d.provider === 'Lichess') v.lichess = d.chess

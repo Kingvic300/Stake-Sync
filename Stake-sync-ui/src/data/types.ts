@@ -318,6 +318,8 @@ export interface ChessSettings {
 
 /** A challenge's verification settings, as the API stores them (locked with the rules). */
 export interface VerificationSettings {
+  /** Fair-play checks (on for new challenges): see the rules matrix rows for what they do */
+  strict?: boolean
   github?: {
     minChangedLines?: number
     countPullRequests?: boolean

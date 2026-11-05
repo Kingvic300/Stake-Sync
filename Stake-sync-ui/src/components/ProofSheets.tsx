@@ -1,6 +1,7 @@
 import { Check, Crosshair, Image as ImageIcon, MapPin, Smartphone, Video, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Challenge } from '../data/types'
+import { useApiData } from '../lib/useApiData'
 import { api, ApiError } from '../lib/api'
 import { useFieldError, useToast } from '../toast/context'
 import { postPlatformLabels } from '../lib/connections'
@@ -22,6 +23,8 @@ export function PhotoProofSheet({ c, onClose, onSubmitted }: { c: Challenge; onC
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
   const toast = useToast()
+  // Fair-play challenges: today's code has to be visible in the photo.
+  const code = useApiData<{ day: number; code: string | null }>(c.verification?.strict ? `/verification/proofs/${encodeURIComponent(c.id)}/code` : null).data?.code ?? null
   const ready = media === 'photo' ? images.length > 0 : Boolean(clip)
 
   async function submit() {
@@ -81,6 +84,14 @@ export function PhotoProofSheet({ c, onClose, onSubmitted }: { c: Challenge; onC
           <p className="text-[15px] text-slate">
             {c.requirement}. Take it today; older or edited {media === 'photo' ? 'photos' : 'videos'} are rejected.
           </p>
+          {code && (
+            <div className="flex items-center gap-4 rounded-2xl bg-cobalt-soft p-4">
+              <span className="font-display text-3xl font-bold tracking-[0.2em] text-cobalt-deep tabular">{code}</span>
+              <span className="text-sm text-cobalt-deep">
+                Today’s code. Write it on paper, or show it on another screen, so it’s in the {media === 'photo' ? 'photo' : 'video'}. Without it the day isn’t approved.
+              </span>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-1 rounded-xl bg-ground p-1" role="group" aria-label="Proof type">
             {(['photo', 'video'] as const).map((m) => (
               <button

@@ -36,6 +36,8 @@ interface Submission {
   reviewBy: string
   /** Our checks flagged it, so it never counts without a person approving it */
   held: boolean
+  /** Fair-play photo challenges: the code the photo should show */
+  code?: string
   /** Set when the host didn't review it and the rule check decided */
   autoReview: { passed: boolean; checks: { rule: string; ok: boolean; detail: string }[] } | null
 }
@@ -158,6 +160,11 @@ export function HostReview({ challengeId }: { challengeId: string }) {
                         <Tag tone={st.tone}>{st.label}</Tag>
                       </div>
                       {s.note && <p className="mt-3 text-[15px]">“{s.note}”</p>}
+                      {s.code && (
+                        <p className="mt-3 inline-flex items-center gap-2 rounded-xl bg-cobalt-soft px-3 py-1.5 text-sm text-cobalt-deep">
+                          Look for today’s code in it: <span className="font-display text-base font-bold tracking-widest tabular">{s.code}</span>
+                        </p>
+                      )}
                       {s.flags.length > 0 && (
                         <ul className="mt-3 space-y-1 text-sm text-gold-ink">
                           {s.flags.map((f) => (
