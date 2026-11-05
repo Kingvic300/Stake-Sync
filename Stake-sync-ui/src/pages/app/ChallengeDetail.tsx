@@ -81,8 +81,15 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
   // Hosts can look through every participant's submissions and checks.
   const reviewable = Boolean(c.canManage)
   const [params, setParams] = useSearchParams()
-  // Host notifications ("Check a photo…") link here with ?tab=submissions.
-  const [tab, setTab] = useState<Tab>(() => (params.get('tab') === 'submissions' && reviewable ? 'submissions' : 'overview'))
+  // Host notifications ("Check a photo…") link here with ?tab=submissions; mentions and replies with ?tab=chat.
+  const linkedTab = params.get('tab')
+  const [tab, setTab] = useState<Tab>(() => (linkedTab === 'submissions' && reviewable ? 'submissions' : linkedTab === 'chat' ? 'chat' : 'overview'))
+  // A notification opened while already on this page changes only the query, so follow it.
+  const [seenLink, setSeenLink] = useState(linkedTab)
+  if (linkedTab !== seenLink) {
+    setSeenLink(linkedTab)
+    if (linkedTab === 'chat') setTab('chat')
+  }
   // Invite links land here with ?join=1, which opens the join flow straight away.
   const [joining, setJoining] = useState(() => params.get('join') === '1' && !c.joined)
   const [sharing, setSharing] = useState(false)

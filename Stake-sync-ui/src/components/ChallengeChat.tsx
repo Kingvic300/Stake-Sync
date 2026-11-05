@@ -1,8 +1,10 @@
-import { CornerDownRight, Flag, Megaphone, MoreHorizontal, Pencil, Pin, Send, SmilePlus, Trash2, X } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { Check, ChevronRight, CornerDownRight, Flag, ImageOff, ImagePlus, Megaphone, MessageCircle, MoreHorizontal, Pencil, Pin, Search, Send, SmilePlus, Trash2, Users, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { Link } from 'react-router'
 import { io, type Socket } from 'socket.io-client'
 import { personOf, useAuth } from '../auth/context'
-import type { ChatMessage } from '../data/types'
+import type { ChatMessage, Person } from '../data/types'
 import { api, ApiError, BASE } from '../lib/api'
 import { cx } from '../lib/format'
 import { useApiData } from '../lib/useApiData'
@@ -12,16 +14,26 @@ import { Sheet } from './Sheet'
 import { PanelSkeleton } from './Skeleton'
 import { Avatar, Button } from './ui'
 
-type Message = ChatMessage & { edited?: boolean }
+/** `localImage`: the picked file's preview, shown while the upload is on its way. */
+type Message = ChatMessage & { edited?: boolean; localImage?: string }
 type Reaction = NonNullable<ChatMessage['reactions']>[number]
+type Member = Person & { host?: boolean }
+type Photo = { file: File; url: string; w: number; h: number }
 
 const EMOJIS = ['🔥', '👏', '💪', '🎉', '❤️', '😂']
 const EDIT_WINDOW_MS = 15 * 60_000
 const MAX_LENGTH = 2000
 const REASONS = ['Spam or scam', 'Harassment', 'Encouraging cheating', 'Off topic', 'Inappropriate', 'Other'] as const
+/** Photos only: no videos or documents. The server checks the same. */
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']
+const PHOTO_MAX_BYTES = 10 * 1024 * 1024
+/** An @mention being typed, right before the cursor. Handles are 3 to 20 letters, digits or underscores. */
+const MENTION_AT_CURSOR = /(?:^|\s)@([a-z0-9_]{0,20})$/i
 
 const byTime = (ms: Message[]) => [...ms].sort((a, b) => a.at.localeCompare(b.at))
 const dayKey = (iso: string) => new Date(iso).toDateString()
+const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+const errorText = (err: unknown) => (err instanceof ApiError ? err.message : 'Please try again.')
 
 function dayLabel(iso: string) {
   const d = new Date(iso)
@@ -37,11 +49,24 @@ function mergeReactions(prev: Reaction[] | undefined, next: { emoji: string; cou
   return next.map((r) => ({ ...r, mine: prev?.find((p) => p.emoji === r.emoji)?.mine }))
 }
 
-/** Live connection to a challenge's chat room. Messages from others arrive without a refresh. */
+/** How long a "typing" ping lasts, and how often one is sent while someone keeps typing. */
+const TYPING_SHOWN_MS = 4500
+const TYPING_EVERY_MS = 2500
+
+/**
+ * Live connection to a challenge's chat room. Messages from others arrive without a refresh, and
+ * so does who's typing right now.
+ */
 function useLiveChat(challengeId: string, enabled: boolean, set: (fn: (ms: Message[]) => Message[]) => void) {
   const { session } = useAuth()
   const token = session?.accessToken
+  const me = session?.username
   const setRef = useRef(set)
+  const socketRef = useRef<Socket | null>(null)
+  // The room's id, from the server's answer to "subscribe"; typing pings are addressed to it.
+  const roomRef = useRef<string | null>(null)
+  const lastPing = useRef(0)
+  const [typers, setTypers] = useState<Record<string, { person: Person; until: number }>>({})
   useEffect(() => {
     setRef.current = set
   })
@@ -53,9 +78,18 @@ function useLiveChat(challengeId: string, enabled: boolean, set: (fn: (ms: Messa
     } catch {
       return
     }
+    socketRef.current = socket
     const apply = (fn: (ms: Message[]) => Message[]) => setRef.current(fn)
-    socket.on('connect', () => socket.emit('subscribe', { challengeId }))
-    socket.on('message', (m: Message) => apply((ms) => (ms.some((x) => x.id === m.id) ? ms : byTime([...ms, { ...m, reactions: [] }]))))
+    const stopTyping = (handle: string) => setTypers((t) => (t[handle] ? Object.fromEntries(Object.entries(t).filter(([k]) => k !== handle)) : t))
+    socket.on('connect', () => socket.emit('subscribe', { challengeId }, (ack?: { ok: boolean; id?: string }) => (roomRef.current = ack?.id ?? null)))
+    socket.on('typing', ({ person }: { person: Person }) => {
+      if (!person?.handle || person.handle === me) return
+      setTypers((t) => ({ ...t, [person.handle]: { person, until: Date.now() + TYPING_SHOWN_MS } }))
+    })
+    socket.on('message', (m: Message) => {
+      stopTyping(m.person.handle)
+      apply((ms) => (ms.some((x) => x.id === m.id) ? ms : byTime([...ms, { ...m, reactions: [] }])))
+    })
     socket.on('message_updated', (m: Message) => apply((ms) => ms.map((x) => (x.id === m.id ? { ...x, body: m.body, pinned: m.pinned, edited: m.edited } : x))))
     socket.on('message_removed', ({ id }: { id: string }) => apply((ms) => ms.filter((x) => x.id !== id)))
     socket.on('reaction', ({ id, reactions }: { id: string; reactions: { emoji: string; count: number }[] }) =>
@@ -64,31 +98,70 @@ function useLiveChat(challengeId: string, enabled: boolean, set: (fn: (ms: Messa
     return () => {
       socket.emit('unsubscribe', { challengeId })
       socket.disconnect()
+      socketRef.current = null
+      roomRef.current = null
     }
-  }, [challengeId, enabled, token])
+  }, [challengeId, enabled, token, me])
+
+  // Drop people whose last ping has run out.
+  const anyone = Object.keys(typers).length > 0
+  useEffect(() => {
+    if (!anyone) return
+    const t = window.setInterval(() => {
+      const now = Date.now()
+      setTypers((ts) => (Object.values(ts).some((x) => x.until <= now) ? Object.fromEntries(Object.entries(ts).filter(([, x]) => x.until > now)) : ts))
+    }, 1000)
+    return () => window.clearInterval(t)
+  }, [anyone])
+
+  /** Call on every keystroke; it sends at most one ping every few seconds. */
+  function pingTyping() {
+    const now = Date.now()
+    if (!roomRef.current || now - lastPing.current < TYPING_EVERY_MS) return
+    lastPing.current = now
+    socketRef.current?.emit('typing', { id: roomRef.current })
+  }
+
+  return { typing: Object.values(typers).map((x) => x.person), pingTyping }
 }
 
-/** The challenge chat: live, threaded replies, reactions, edits, reports, and older messages on demand. */
+function typingLabel(people: Person[]) {
+  const first = (p: Person) => p.name.split(' ')[0]
+  if (people.length === 1) return `${first(people[0])} is typing`
+  if (people.length === 2) return `${first(people[0])} and ${first(people[1])} are typing`
+  return 'Several people are typing'
+}
+
+/** The challenge chat: live, threaded replies, reactions, photos, @mentions, edits, reports, and older messages on demand. */
 export function ChallengeChat({ id, joined, canModerate }: { id: string; joined: boolean; canModerate?: boolean }) {
   const { session } = useAuth()
   const me = session?.username
   const toast = useToast()
   const src = useApiData<{ items: Message[]; hasMore: boolean }>(joined ? `/challenges/${encodeURIComponent(id)}/messages` : null)
+  const roster = useApiData<Member[]>(joined ? `/challenges/${encodeURIComponent(id)}/chat/members` : null)
+  const members = roster.data ?? []
   const [loadingOlder, setLoadingOlder] = useState(false)
   const messages = byTime(src.data?.items ?? [])
   const hasMore = src.data?.hasMore ?? false
   const setMessages = (fn: (ms: Message[]) => Message[]) => src.setData((prev) => (prev ? { ...prev, items: fn(prev.items) } : prev))
 
-  useLiveChat(id, joined, setMessages)
+  const { typing, pingTyping } = useLiveChat(id, joined, setMessages)
 
   const [draft, setDraft] = useState('')
+  const [photo, setPhoto] = useState<Photo | null>(null)
   const [replyTo, setReplyTo] = useState<Message | null>(null)
   const [editing, setEditing] = useState<Message | null>(null)
   const [menu, setMenu] = useState<string | null>(null)
   const [picker, setPicker] = useState<string | null>(null)
   const [reporting, setReporting] = useState<Message | null>(null)
+  const [showMembers, setShowMembers] = useState(false)
+  const [viewing, setViewing] = useState<Message | null>(null)
+  // The @mention being typed: where its "@" sits in the draft, and the letters after it.
+  const [mention, setMention] = useState<{ start: number; query: string } | null>(null)
+  const [active, setActive] = useState(0)
   const box = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
   const atBottom = useRef(true)
   const [unseen, setUnseen] = useState(0)
   // The edit window closes on its own; re-check twice a minute.
@@ -137,7 +210,7 @@ export function ChallengeChat({ id, joined, canModerate }: { id: string; joined:
         if (el) el.scrollTop = el.scrollHeight - before
       })
     } catch (err) {
-      toast({ tone: 'error', title: 'Couldn’t load older messages', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+      toast({ tone: 'error', title: 'Couldn’t load older messages', body: errorText(err), inbox: false })
     } finally {
       setLoadingOlder(false)
     }
@@ -159,29 +232,71 @@ export function ChallengeChat({ id, joined, canModerate }: { id: string; joined:
       .then((reactions) => setMessages((ms) => ms.map((m) => (m.id === messageId ? { ...m, reactions } : m))))
       .catch((err) => {
         src.refresh()
-        toast({ tone: 'error', title: 'Reaction didn’t save', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+        toast({ tone: 'error', title: 'Reaction didn’t save', body: errorText(err), inbox: false })
       })
+  }
+
+  function pickPhoto(f: File | undefined) {
+    if (!f) return
+    // Some browsers leave HEIC photos untyped; go by the extension then.
+    const type = f.type || (/\.(heic|heif)$/i.test(f.name) ? 'image/heic' : '')
+    if (!PHOTO_TYPES.includes(type)) return toast({ tone: 'error', title: 'Only photos can be shared', body: 'Use a JPEG, PNG, WebP or HEIC image. Videos and documents can’t be sent in the chat.', inbox: false })
+    if (f.size > PHOTO_MAX_BYTES) return toast({ tone: 'error', title: 'That photo is over 10 MB', body: 'Try a smaller one, or a screenshot of it.', inbox: false })
+    const file = f.type ? f : new File([f], f.name, { type })
+    if (photo) URL.revokeObjectURL(photo.url)
+    const next: Photo = { file, url: URL.createObjectURL(file), w: 4, h: 3 }
+    setPhoto(next)
+    // Measure it so the message holds the right space while it uploads.
+    const img = new Image()
+    img.onload = () => setPhoto((p) => (p?.url === next.url ? { ...p, w: img.naturalWidth, h: img.naturalHeight } : p))
+    img.src = next.url
+    input.current?.focus()
+  }
+
+  function clearPhoto() {
+    if (photo) URL.revokeObjectURL(photo.url)
+    setPhoto(null)
   }
 
   function send(e: FormEvent) {
     e.preventDefault()
     const body = draft.trim()
-    if (!body || body.length > MAX_LENGTH) return
-    if (editing) return void saveEdit(editing, body)
+    if ((!body && !photo) || body.length > MAX_LENGTH) return
+    if (editing) return void (body && saveEdit(editing, body))
     const tempId = `pending-${Date.now()}`
     const parent = replyTo
+    const sending = photo
     atBottom.current = true
-    setMessages((ms) => [...ms, { id: tempId, person: personOf(session), at: new Date().toISOString(), body, replyTo: parent?.id, reactions: [] }])
+    setMessages((ms) => [
+      ...ms,
+      { id: tempId, person: personOf(session), at: new Date().toISOString(), body, replyTo: parent?.id, reactions: [], ...(sending && { image: { w: sending.w, h: sending.h }, localImage: sending.url }) },
+    ])
     setDraft('')
+    setMention(null)
     setReplyTo(null)
-    api<Message>(`/challenges/${encodeURIComponent(id)}/messages`, { method: 'POST', body: { body, replyTo: parent?.id } })
+    setPhoto(null)
+    let request: Promise<Message>
+    if (sending) {
+      const form = new FormData()
+      form.append('file', sending.file)
+      if (body) form.append('body', body)
+      if (parent) form.append('replyTo', parent.id)
+      request = api<Message>(`/challenges/${encodeURIComponent(id)}/messages/photo`, { method: 'POST', body: form })
+    } else {
+      request = api<Message>(`/challenges/${encodeURIComponent(id)}/messages`, { method: 'POST', body: { body, replyTo: parent?.id } })
+    }
+    request
       // The live echo of our own message may arrive first; keep one copy.
-      .then((saved) => setMessages((ms) => (ms.some((m) => m.id === saved.id) ? ms.filter((m) => m.id !== tempId) : ms.map((m) => (m.id === tempId ? saved : m)))))
+      .then((saved) => {
+        setMessages((ms) => (ms.some((m) => m.id === saved.id) ? ms.filter((m) => m.id !== tempId) : ms.map((m) => (m.id === tempId ? saved : m))))
+        if (sending) URL.revokeObjectURL(sending.url)
+      })
       .catch((err) => {
         setMessages((ms) => ms.filter((m) => m.id !== tempId))
         setDraft(body)
         setReplyTo(parent)
-        toast({ tone: 'error', title: 'Message not sent', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+        setPhoto(sending)
+        toast({ tone: 'error', title: 'Message not sent', body: errorText(err), inbox: false })
       })
   }
 
@@ -194,7 +309,7 @@ export function ChallengeChat({ id, joined, canModerate }: { id: string; joined:
       await api(`/messages/${m.id}`, { method: 'PATCH', body: { body } })
     } catch (err) {
       setMessages((ms) => ms.map((x) => (x.id === m.id ? { ...x, body: before } : x)))
-      toast({ tone: 'error', title: 'Edit not saved', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+      toast({ tone: 'error', title: 'Edit not saved', body: errorText(err), inbox: false })
     }
   }
 
@@ -207,7 +322,7 @@ export function ChallengeChat({ id, joined, canModerate }: { id: string; joined:
       toast({ title: 'Message deleted', inbox: false })
     } catch (err) {
       setMessages(() => snapshot)
-      toast({ tone: 'error', title: 'Message not deleted', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+      toast({ tone: 'error', title: 'Message not deleted', body: errorText(err), inbox: false })
     }
   }
 
@@ -219,16 +334,52 @@ export function ChallengeChat({ id, joined, canModerate }: { id: string; joined:
       await api(`/messages/${m.id}/pin`, { method: 'POST', body: { pinned } })
     } catch (err) {
       setMessages((ms) => ms.map((x) => (x.id === m.id ? { ...x, pinned: !pinned } : x)))
-      toast({ tone: 'error', title: pinned ? 'Couldn’t pin' : 'Couldn’t unpin', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+      toast({ tone: 'error', title: pinned ? 'Couldn’t pin' : 'Couldn’t unpin', body: errorText(err), inbox: false })
     }
   }
 
   function startEdit(m: Message) {
     setMenu(null)
     setReplyTo(null)
+    clearPhoto()
     setEditing(m)
     setDraft(m.body)
     requestAnimationFrame(() => input.current?.focus())
+  }
+
+  /** Opens or updates the @ list from the text before the cursor. */
+  function readMention(value: string, caret: number) {
+    const match = value.slice(0, caret).match(MENTION_AT_CURSOR)
+    if (!match) return setMention(null)
+    const query = match[1].toLowerCase()
+    setMention((m) => (m?.query === query ? m : { start: caret - match[1].length - 1, query }))
+    setActive(0)
+  }
+
+  /** Swaps the half-typed @mention for the full handle and a space. */
+  function insertMention(handle: string) {
+    const el = input.current
+    const start = mention?.start ?? draft.length
+    const end = el?.selectionStart ?? draft.length
+    const text = `@${handle} `
+    const next = draft.slice(0, start) + text + draft.slice(end)
+    setDraft(next)
+    setMention(null)
+    requestAnimationFrame(() => {
+      el?.focus()
+      el?.setSelectionRange(start + text.length, start + text.length)
+    })
+  }
+
+  /** From the member list: mention someone at the end of what you're writing. */
+  function mentionFromList(handle: string) {
+    setShowMembers(false)
+    const next = `${draft}${draft && !/\s$/.test(draft) ? ' ' : ''}@${handle} `
+    setDraft(next)
+    requestAnimationFrame(() => {
+      input.current?.focus()
+      input.current?.setSelectionRange(next.length, next.length)
+    })
   }
 
   if (!joined) return <p className="rounded-2xl bg-ground p-6 text-center text-[15px] text-slate">Join the challenge to read and post in the chat.</p>
@@ -236,17 +387,36 @@ export function ChallengeChat({ id, joined, canModerate }: { id: string; joined:
 
   const pinned = messages.filter((m) => m.pinned)
   const over = draft.length > MAX_LENGTH
+  const handles = new Set(members.map((p) => p.handle.toLowerCase()))
+  const options = mention
+    ? members
+        .filter((p) => p.handle && p.handle !== me && (p.handle.toLowerCase().startsWith(mention.query) || p.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(mention.query))))
+        .slice(0, 6)
+    : []
+  const mentionOpen = options.length > 0
 
   return (
-    <div className="flex flex-col rounded-3xl bg-surface ring-1 ring-line/70">
+    <div className="flex flex-col overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70">
+      <ChatHeader members={members} me={me} loading={!roster.data && !roster.error} onOpen={() => setShowMembers(true)} />
+
       {pinned.length > 0 && (
-        <div className="space-y-2 border-b border-line p-4">
+        <div className="space-y-2 border-b border-line px-4 py-3">
           {pinned.slice(-2).map((m) => (
-            <div key={m.id} className="rounded-2xl bg-gold-soft px-4 py-3">
-              <div className="flex items-center gap-2 text-sm font-semibold text-gold-ink">
-                <Pin size={14} /> Pinned{m.announcement && <> · <Megaphone size={14} /> Announcement</>} · {m.person.name}
+            <div key={m.id} className="flex gap-3 rounded-2xl bg-gold-soft px-4 py-2.5">
+              <Pin size={15} className="mt-1 shrink-0 text-gold-ink" />
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-gold-ink">
+                  {m.announcement ? (
+                    <>
+                      <Megaphone size={13} /> Announcement
+                    </>
+                  ) : (
+                    'Pinned'
+                  )}{' '}
+                  · {m.person.name}
+                </div>
+                <p className="mt-0.5 line-clamp-2 text-[15px]">{m.body || 'Photo'}</p>
               </div>
-              <p className="mt-1 line-clamp-3 text-[15px]">{m.body}</p>
             </div>
           ))}
         </div>
@@ -254,152 +424,198 @@ export function ChallengeChat({ id, joined, canModerate }: { id: string; joined:
 
       <div className="relative">
         <div ref={box} onScroll={onScroll} className="h-[min(60vh,560px)] overflow-y-auto overscroll-contain px-3 py-4 sm:px-5" aria-live="polite">
-          {hasMore && (
-            <div className="mb-4 text-center">
-              <Button size="sm" variant="secondary" busy={loadingOlder} onClick={() => void loadOlder()}>
-                Load older messages
-              </Button>
-            </div>
-          )}
-          {messages.length === 0 && <p className="py-16 text-center text-slate">No messages yet. Say hello and share your plan for day one.</p>}
-          <ul>
-            {messages.map((m, i) => {
-              const prev = messages[i - 1]
-              const newDay = !prev || dayKey(prev.at) !== dayKey(m.at)
-              // Consecutive messages from one person within five minutes read as one block.
-              const grouped = !newDay && prev && prev.person.handle === m.person.handle && new Date(m.at).getTime() - new Date(prev.at).getTime() < 5 * 60_000 && !m.replyTo
-              const parent = m.replyTo ? messages.find((x) => x.id === m.replyTo) : null
-              const mine = m.person.handle === me
-              const pending = m.id.startsWith('pending-')
-              const canEdit = mine && !pending && now - new Date(m.at).getTime() < EDIT_WINDOW_MS
-              return (
-                <li key={m.id}>
-                  {newDay && (
-                    <div className="my-4 flex items-center gap-3 text-xs font-semibold text-slate">
-                      <span className="h-px flex-1 bg-line" /> {dayLabel(m.at)} <span className="h-px flex-1 bg-line" />
-                    </div>
-                  )}
-                  <div className={cx('group relative flex gap-3 rounded-2xl px-2 py-1 hover:bg-ground/70', !grouped && 'mt-3', pending && 'opacity-60')}>
-                    <div className="w-9 shrink-0">{!grouped && <Avatar person={m.person} size={36} />}</div>
-                    <div className="min-w-0 flex-1">
-                      {!grouped && (
-                        <div className="flex items-baseline gap-2">
-                          <span className="font-semibold">{mine ? 'You' : m.person.name}</span>
-                          {m.announcement && <span className="rounded-full bg-gold-soft px-2 text-xs font-semibold text-gold-ink">Host</span>}
-                          <span className="text-xs text-slate">{new Date(m.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span>
-                        </div>
-                      )}
-                      {parent && (
-                        <div className="mt-1 flex items-start gap-1.5 rounded-lg border-l-2 border-line bg-ground px-2 py-1 text-sm text-slate">
-                          <CornerDownRight size={14} className="mt-0.5 shrink-0" />
-                          <span className="line-clamp-1">
-                            <span className="font-semibold">{parent.person.name.split(' ')[0]}</span>: {parent.body}
-                          </span>
-                        </div>
-                      )}
-                      <p className="mt-0.5 text-[15px] break-words whitespace-pre-wrap">
-                        {m.body.split(/(@\w+)/).map((part, j) =>
-                          part.startsWith('@') ? (
-                            <span key={j} className={cx('font-semibold', part.slice(1) === me ? 'rounded bg-gold-soft px-0.5 text-gold-ink' : 'text-cobalt')}>
-                              {part}
-                            </span>
-                          ) : (
-                            part
-                          ),
+          <div className="flex min-h-full flex-col justify-end">
+            {hasMore && (
+              <div className="mb-4 text-center">
+                <Button size="sm" variant="secondary" busy={loadingOlder} onClick={() => void loadOlder()}>
+                  Load older messages
+                </Button>
+              </div>
+            )}
+            {messages.length === 0 && (
+              <div className="m-auto flex max-w-xs flex-col items-center py-12 text-center">
+                <span className="grid size-12 place-items-center rounded-full bg-cobalt-soft text-cobalt-deep">
+                  <MessageCircle size={22} />
+                </span>
+                <p className="mt-3 font-semibold">No messages yet</p>
+                <p className="mt-1 text-[15px] text-slate">Say hello and share your plan for day one.</p>
+              </div>
+            )}
+            <ul>
+              {messages.map((m, i) => {
+                const prev = messages[i - 1]
+                const newDay = !prev || dayKey(prev.at) !== dayKey(m.at)
+                // Consecutive messages from one person within five minutes read as one block.
+                const grouped = Boolean(!newDay && prev && prev.person.handle === m.person.handle && new Date(m.at).getTime() - new Date(prev.at).getTime() < 5 * 60_000 && !m.replyTo)
+                const parent = m.replyTo ? messages.find((x) => x.id === m.replyTo) : null
+                const mine = m.person.handle === me
+                const pending = m.id.startsWith('pending-')
+                const canEdit = mine && !pending && now - new Date(m.at).getTime() < EDIT_WINDOW_MS
+                const open = menu === m.id || picker === m.id
+                return (
+                  <li key={m.id} className={grouped ? 'mt-0.5' : 'mt-4 first:mt-0'}>
+                    {newDay && (
+                      <div className="my-4 flex justify-center">
+                        <span className="rounded-full bg-ground px-3 py-1 text-xs font-semibold text-slate">{dayLabel(m.at)}</span>
+                      </div>
+                    )}
+                    <div className={cx('flex gap-2', mine && 'flex-row-reverse', pending && 'opacity-60')}>
+                      {!mine && <div className="w-8 shrink-0">{!grouped && <Avatar person={m.person} size={32} />}</div>}
+                      <div className={cx('flex min-w-0 max-w-[85%] flex-col sm:max-w-[70%]', mine ? 'items-end' : 'items-start')}>
+                        {!grouped && (
+                          <div className={cx('mb-1 flex items-baseline gap-2 px-1', mine && 'flex-row-reverse')}>
+                            {!mine && <span className="text-sm font-semibold">{m.person.name}</span>}
+                            {m.announcement && <span className="rounded-full bg-gold-soft px-2 text-xs font-semibold text-gold-ink">Host</span>}
+                            <time dateTime={m.at} className="text-xs text-slate">
+                              {pending ? 'Sending…' : timeOf(m.at)}
+                            </time>
+                          </div>
                         )}
-                        {m.edited && <span className="ml-1 text-xs text-slate">(edited)</span>}
-                      </p>
-                      {(m.reactions?.length ?? 0) > 0 && (
-                        <div className="mt-1.5 flex flex-wrap gap-1.5">
-                          {m.reactions!.map((r) => (
-                            <button
-                              key={r.emoji}
-                              type="button"
-                              onClick={() => react(m.id, r.emoji)}
-                              aria-pressed={!!r.mine}
-                              aria-label={`${r.emoji} ${r.count}`}
-                              className={cx('inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-sm ring-1 ring-inset transition-colors', r.mine ? 'bg-cobalt-soft ring-cobalt/40' : 'bg-surface ring-line hover:ring-slate/40')}
-                            >
-                              {r.emoji} <span className="tabular">{r.count}</span>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                        <div className="group relative max-w-full">
+                          <div
+                            title={new Date(m.at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}
+                            className={cx(
+                              'max-w-full rounded-2xl',
+                              m.announcement ? 'bg-gold-soft ring-1 ring-gold/40' : mine ? 'bg-cobalt text-white' : 'bg-ground',
+                              !grouped && (mine ? 'rounded-tr-md' : 'rounded-tl-md'),
+                              m.image ? 'p-1' : 'px-3.5 py-2',
+                            )}
+                          >
+                            {parent && (
+                              <div className={cx('mb-1.5 rounded-xl border-l-[3px] px-2.5 py-1 text-sm', mine && !m.announcement ? 'border-white/70 bg-white/15' : 'border-cobalt bg-surface/70', m.image && 'mx-0 mt-0')}>
+                                <span className={cx('block font-semibold', mine && !m.announcement ? 'text-white' : 'text-cobalt-deep')}>{parent.person.handle === me ? 'You' : parent.person.name}</span>
+                                <span className={cx('line-clamp-1', mine && !m.announcement ? 'text-white/85' : 'text-slate')}>{parent.body || 'Photo'}</span>
+                              </div>
+                            )}
+                            {m.image && <ChatImage message={m} onOpen={() => setViewing(m)} />}
+                            {(m.body || m.edited) && (
+                              <p className={cx('text-[15px] break-words whitespace-pre-wrap', m.image && 'px-2.5 pt-1.5 pb-1')}>
+                                <Body text={m.body} me={me} handles={handles} onBlue={mine && !m.announcement} />
+                                {m.edited && <span className={cx('ml-1.5 text-xs', mine && !m.announcement ? 'text-white/70' : 'text-slate')}>(edited)</span>}
+                              </p>
+                            )}
+                          </div>
 
-                    {!pending && (
-                      <div className={cx('absolute -top-3 right-2 flex items-center gap-0.5 rounded-xl bg-surface p-0.5 shadow-sm ring-1 ring-line', menu === m.id || picker === m.id ? 'flex' : 'hidden group-hover:flex group-focus-within:flex')}>
-                        <IconButton label="React" onClick={() => setPicker(picker === m.id ? null : m.id)}>
-                          <SmilePlus size={16} />
-                        </IconButton>
-                        <IconButton
-                          label="Reply"
-                          onClick={() => {
-                            setEditing(null)
-                            setReplyTo(m)
-                            input.current?.focus()
-                          }}
-                        >
-                          <CornerDownRight size={16} />
-                        </IconButton>
-                        <IconButton label="More" onClick={() => setMenu(menu === m.id ? null : m.id)}>
-                          <MoreHorizontal size={16} />
-                        </IconButton>
-                        {picker === m.id && (
-                          <div className="absolute top-9 right-0 z-10 flex gap-1 rounded-xl bg-surface p-1.5 shadow-(--shadow-sheet) ring-1 ring-line">
-                            {EMOJIS.map((e) => (
-                              <button key={e} type="button" onClick={() => react(m.id, e)} className="grid size-8 place-items-center rounded-lg text-lg hover:bg-ground" aria-label={`React with ${e}`}>
-                                {e}
+                          {!pending && (
+                            <div
+                              className={cx(
+                                'absolute -top-4 z-[1] flex items-center gap-0.5 rounded-full bg-surface p-0.5 shadow-sm ring-1 ring-line sm:top-1/2 sm:-translate-y-1/2',
+                                mine ? 'left-1 sm:left-auto sm:right-full sm:mr-1.5' : 'right-1 sm:right-auto sm:left-full sm:ml-1.5',
+                                open ? 'visible' : 'invisible group-focus-within:visible group-hover:visible',
+                              )}
+                            >
+                              <IconButton label="React" onClick={() => setPicker(picker === m.id ? null : m.id)}>
+                                <SmilePlus size={16} />
+                              </IconButton>
+                              <IconButton
+                                label="Reply"
+                                onClick={() => {
+                                  setEditing(null)
+                                  setReplyTo(m)
+                                  input.current?.focus()
+                                }}
+                              >
+                                <CornerDownRight size={16} />
+                              </IconButton>
+                              <IconButton label="More" onClick={() => setMenu(menu === m.id ? null : m.id)}>
+                                <MoreHorizontal size={16} />
+                              </IconButton>
+                              {picker === m.id && (
+                                <div className={cx('absolute top-full z-10 mt-1 flex gap-1 rounded-2xl bg-surface p-1.5 shadow-(--shadow-sheet) ring-1 ring-line', mine ? 'left-0' : 'right-0')}>
+                                  {EMOJIS.map((e) => (
+                                    <button key={e} type="button" onClick={() => react(m.id, e)} className="grid size-8 place-items-center rounded-lg text-lg hover:bg-ground" aria-label={`React with ${e}`}>
+                                      {e}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                              {menu === m.id && (
+                                <div role="menu" className={cx('absolute top-full z-10 mt-1 w-44 rounded-xl bg-surface p-1 shadow-(--shadow-sheet) ring-1 ring-line', mine ? 'left-0' : 'right-0')}>
+                                  {canEdit && m.body && (
+                                    <MenuItem icon={<Pencil size={15} />} onClick={() => startEdit(m)}>
+                                      Edit
+                                    </MenuItem>
+                                  )}
+                                  {canModerate && (
+                                    <MenuItem icon={<Pin size={15} />} onClick={() => void pin(m)}>
+                                      {m.pinned ? 'Unpin' : 'Pin'}
+                                    </MenuItem>
+                                  )}
+                                  {(mine || canModerate) && (
+                                    <MenuItem icon={<Trash2 size={15} />} danger onClick={() => void remove(m)}>
+                                      Delete
+                                    </MenuItem>
+                                  )}
+                                  {!mine && (
+                                    <MenuItem
+                                      icon={<Flag size={15} />}
+                                      onClick={() => {
+                                        setMenu(null)
+                                        setReporting(m)
+                                      }}
+                                    >
+                                      Report
+                                    </MenuItem>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                        {(m.reactions?.length ?? 0) > 0 && (
+                          <div className={cx('mt-1 flex flex-wrap gap-1', mine && 'justify-end')}>
+                            {m.reactions!.map((r) => (
+                              <button
+                                key={r.emoji}
+                                type="button"
+                                onClick={() => react(m.id, r.emoji)}
+                                aria-pressed={!!r.mine}
+                                aria-label={`${r.emoji} ${r.count}`}
+                                className={cx('inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-sm ring-1 ring-inset transition-colors', r.mine ? 'bg-cobalt-soft ring-cobalt/40' : 'bg-surface ring-line hover:ring-slate/40')}
+                              >
+                                {r.emoji} <span className="tabular">{r.count}</span>
                               </button>
                             ))}
                           </div>
                         )}
-                        {menu === m.id && (
-                          <div role="menu" className="absolute top-9 right-0 z-10 w-44 rounded-xl bg-surface p-1 shadow-(--shadow-sheet) ring-1 ring-line">
-                            {canEdit && <MenuItem icon={<Pencil size={15} />} onClick={() => startEdit(m)}>Edit</MenuItem>}
-                            {canModerate && <MenuItem icon={<Pin size={15} />} onClick={() => void pin(m)}>{m.pinned ? 'Unpin' : 'Pin'}</MenuItem>}
-                            {(mine || canModerate) && (
-                              <MenuItem icon={<Trash2 size={15} />} danger onClick={() => void remove(m)}>
-                                Delete
-                              </MenuItem>
-                            )}
-                            {!mine && (
-                              <MenuItem
-                                icon={<Flag size={15} />}
-                                onClick={() => {
-                                  setMenu(null)
-                                  setReporting(m)
-                                }}
-                              >
-                                Report
-                              </MenuItem>
-                            )}
-                          </div>
-                        )}
                       </div>
-                    )}
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
         </div>
+        {typing.length > 0 && (
+          <div role="status" className="pointer-events-none absolute bottom-3 left-3 flex max-w-[60%] items-center gap-2 rounded-full bg-surface py-1.5 pr-3 pl-2 text-sm text-slate shadow-sm ring-1 ring-line sm:left-5">
+            <span className="flex -space-x-1.5">
+              {typing.slice(0, 2).map((p) => (
+                <span key={p.handle} className="rounded-full ring-2 ring-surface">
+                  <Avatar person={p} size={20} />
+                </span>
+              ))}
+            </span>
+            <span className="truncate">{typingLabel(typing)}</span>
+            <span className="flex gap-0.5" aria-hidden="true">
+              {[0, 150, 300].map((d) => (
+                <span key={d} className="size-1.5 animate-bounce rounded-full bg-slate/70" style={{ animationDelay: `${d}ms` }} />
+              ))}
+            </span>
+          </div>
+        )}
         {unseen > 0 && (
-          <button type="button" onClick={toBottom} className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-ink px-4 py-1.5 text-sm font-semibold text-white shadow-(--shadow-sheet)">
+          <button type="button" onClick={toBottom} className="absolute right-3 bottom-3 rounded-full bg-ink px-4 py-1.5 text-sm font-semibold text-white shadow-(--shadow-sheet)">
             {unseen} new {unseen === 1 ? 'message' : 'messages'}
           </button>
         )}
       </div>
 
-      <form onSubmit={send} className="border-t border-line p-2">
+      <form onSubmit={send} className="border-t border-line p-3">
         {(replyTo || editing) && (
-          <div className="flex items-center justify-between gap-3 px-2 pt-1 pb-2 text-sm text-slate">
-            <span className="line-clamp-1">
-              {editing ? 'Editing your message' : (
-                <>
-                  Replying to <span className="font-semibold text-ink">{replyTo!.person.name}</span>: {replyTo!.body}
-                </>
-              )}
+          <div className="mb-2 flex items-center justify-between gap-3 rounded-xl border-l-[3px] border-cobalt bg-ground py-1.5 pr-1.5 pl-3 text-sm">
+            <span className="min-w-0">
+              <span className="block font-semibold text-cobalt-deep">{editing ? 'Editing your message' : `Replying to ${replyTo!.person.handle === me ? 'yourself' : replyTo!.person.name}`}</span>
+              {replyTo && <span className="line-clamp-1 text-slate">{replyTo.body || 'Photo'}</span>}
             </span>
             <button
               type="button"
@@ -409,53 +625,344 @@ export function ChallengeChat({ id, joined, canModerate }: { id: string; joined:
                 if (editing) setDraft('')
                 setEditing(null)
               }}
-              className="rounded-full p-1 hover:bg-ground hover:text-ink"
+              className="grid size-8 shrink-0 place-items-center rounded-full text-slate hover:bg-surface hover:text-ink"
             >
               <X size={16} />
             </button>
           </div>
         )}
-        <div className="flex items-end gap-2">
-          <label className="flex-1">
+        {photo && (
+          <div className="mb-2 flex items-center gap-3 rounded-xl bg-ground p-1.5 pr-2">
+            <PhotoThumb url={photo.url} />
+            <span className="min-w-0 flex-1 text-sm">
+              <span className="block truncate font-semibold">{photo.file.name}</span>
+              <span className="text-slate">{(photo.file.size / 1024 / 1024).toFixed(1)} MB · add a caption or just send</span>
+            </span>
+            <button type="button" aria-label="Remove photo" onClick={clearPhoto} className="grid size-8 shrink-0 place-items-center rounded-full text-slate hover:bg-surface hover:text-ink">
+              <X size={16} />
+            </button>
+          </div>
+        )}
+        <div className="relative flex items-end gap-2">
+          {mentionOpen && (
+            <ul id="mention-list" role="listbox" aria-label="Mention someone" className="absolute right-12 bottom-full left-0 z-20 mb-2 max-h-64 overflow-y-auto rounded-2xl bg-surface p-1 shadow-(--shadow-sheet) ring-1 ring-line sm:right-auto sm:w-80">
+              {options.map((p, i) => (
+                <li key={p.handle} role="option" aria-selected={i === active}>
+                  <button
+                    type="button"
+                    // Keep the cursor in the message box.
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => insertMention(p.handle)}
+                    onMouseEnter={() => setActive(i)}
+                    className={cx('flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left', i === active && 'bg-ground')}
+                  >
+                    <Avatar person={p} size={28} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold">{p.name}</span>
+                      <span className="block truncate text-xs text-slate">@{p.handle}</span>
+                    </span>
+                    {p.host && <span className="rounded-full bg-gold-soft px-2 text-xs font-semibold text-gold-ink">Host</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {!editing && (
+            <>
+              <input
+                ref={fileInput}
+                type="file"
+                accept={PHOTO_TYPES.join(',')}
+                className="sr-only"
+                tabIndex={-1}
+                aria-hidden="true"
+                onChange={(e) => {
+                  pickPhoto(e.target.files?.[0])
+                  e.target.value = ''
+                }}
+              />
+              <button type="button" aria-label="Add a photo" title="Add a photo (up to 10 MB)" onClick={() => fileInput.current?.click()} className="grid size-11 shrink-0 place-items-center rounded-full text-slate transition-colors hover:bg-ground hover:text-ink">
+                <ImagePlus size={20} />
+              </button>
+            </>
+          )}
+          <label className="flex min-w-0 flex-1 rounded-3xl bg-ground ring-1 ring-transparent transition-shadow focus-within:ring-cobalt/50">
             <span className="sr-only">Message</span>
             <textarea
               ref={input}
               rows={Math.min(5, Math.max(1, draft.split('\n').length))}
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={(e) => {
+                setDraft(e.target.value)
+                readMention(e.target.value, e.target.selectionStart)
+                if (e.target.value.trim() && !editing) pingTyping()
+              }}
+              onSelect={(e) => readMention(e.currentTarget.value, e.currentTarget.selectionStart)}
+              onBlur={() => setMention(null)}
+              onPaste={(e) => {
+                const f = [...e.clipboardData.files].find((x) => x.type.startsWith('image/'))
+                if (f && !editing) {
+                  e.preventDefault()
+                  pickPhoto(f)
+                }
+              }}
               onKeyDown={(e) => {
+                if (mentionOpen) {
+                  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault()
+                    setActive((a) => (a + (e.key === 'ArrowDown' ? 1 : options.length - 1)) % options.length)
+                    return
+                  }
+                  if (e.key === 'Enter' || e.key === 'Tab') {
+                    e.preventDefault()
+                    insertMention(options[Math.min(active, options.length - 1)].handle)
+                    return
+                  }
+                  if (e.key === 'Escape') {
+                    e.preventDefault()
+                    setMention(null)
+                    return
+                  }
+                }
                 if (e.key === 'Enter' && !e.shiftKey) send(e)
                 if (e.key === 'Escape') {
                   setReplyTo(null)
                   setEditing(null)
                 }
               }}
-              placeholder="Share progress or cheer someone on. Use @ to mention"
+              placeholder={photo ? 'Add a caption' : 'Message the group. Type @ to mention someone'}
               aria-invalid={over}
-              className="max-h-40 min-h-11 w-full resize-none bg-transparent px-3 py-2.5 text-[15px] outline-none"
+              aria-autocomplete="list"
+              aria-expanded={mentionOpen}
+              aria-controls={mentionOpen ? 'mention-list' : undefined}
+              className="max-h-40 min-h-11 w-full resize-none bg-transparent px-4 py-2.5 text-[15px] outline-none placeholder:text-slate"
             />
           </label>
-          <Button type="submit" size="sm" className="mb-1" disabled={!draft.trim() || over} aria-label={editing ? 'Save edit' : 'Send'}>
-            {editing ? 'Save' : <Send size={16} />}
-          </Button>
+          <button
+            type="submit"
+            disabled={(!draft.trim() && !photo) || over}
+            aria-label={editing ? 'Save edit' : 'Send'}
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-cobalt text-white transition-colors hover:bg-cobalt-deep disabled:bg-ground disabled:text-slate"
+          >
+            {editing ? <Check size={18} /> : <Send size={17} className="-ml-0.5" />}
+          </button>
         </div>
-        {draft.length > MAX_LENGTH - 200 && <p className={cx('px-3 pb-1 text-xs', over ? 'text-miss' : 'text-slate')}>{draft.length} / {MAX_LENGTH}</p>}
+        {draft.length > MAX_LENGTH - 200 && <p className={cx('px-14 pt-1 text-xs', over ? 'text-miss' : 'text-slate')}>{draft.length} / {MAX_LENGTH}</p>}
       </form>
 
       {reporting && <ReportSheet m={reporting} onClose={() => setReporting(null)} />}
+      {showMembers && <MembersSheet members={members} me={me} failed={Boolean(roster.error)} onRetry={roster.refresh} onMention={mentionFromList} onClose={() => setShowMembers(false)} />}
+      {viewing && <Lightbox message={viewing} onClose={() => setViewing(null)} />}
     </div>
   )
 }
 
-function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+/** "Group chat · 12 members" with faces, like a group chat's top bar. Tap it for everyone in the chat. */
+function ChatHeader({ members, me, loading, onOpen }: { members: Member[]; me?: string; loading: boolean; onOpen: () => void }) {
+  const others = members.filter((p) => p.handle !== me)
+  const names = [...(members.some((p) => p.handle === me) ? ['You'] : []), ...others.map((p) => p.name.split(' ')[0])]
   return (
-    <button type="button" aria-label={label} title={label} onClick={onClick} className="grid size-8 place-items-center rounded-lg text-slate hover:bg-ground hover:text-ink">
+    <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 border-b border-line px-4 py-3 text-left transition-colors hover:bg-ground/60">
+      <span className="flex shrink-0 -space-x-2">
+        {members.slice(0, 3).map((p) => (
+          <span key={p.handle || p.name} className="rounded-full ring-2 ring-surface">
+            <Avatar person={p} size={30} />
+          </span>
+        ))}
+        {!members.length && (
+          <span className="grid size-[30px] place-items-center rounded-full bg-cobalt-soft text-cobalt-deep">
+            <Users size={16} />
+          </span>
+        )}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">Group chat</span>
+        <span className="block truncate text-sm text-slate">{loading ? 'Loading members…' : members.length ? names.slice(0, 4).join(', ') + (names.length > 4 ? ` and ${names.length - 4} more` : '') : 'Members'}</span>
+      </span>
+      {members.length > 0 && <span className="shrink-0 text-sm font-semibold text-slate tabular">{members.length}</span>}
+      <ChevronRight size={18} className="shrink-0 text-slate" />
+    </button>
+  )
+}
+
+/** Everyone in the chat. Tap the @ to mention someone; tap a name for their profile. No calls here. */
+function MembersSheet({ members, me, failed, onRetry, onMention, onClose }: { members: Member[]; me?: string; failed: boolean; onRetry: () => void; onMention: (handle: string) => void; onClose: () => void }) {
+  const [q, setQ] = useState('')
+  const query = q.trim().toLowerCase()
+  const shown = query ? members.filter((p) => p.name.toLowerCase().includes(query) || p.handle.toLowerCase().includes(query)) : members
+  return (
+    <Sheet title={members.length ? `${members.length} ${members.length === 1 ? 'member' : 'members'}` : 'Members'} onClose={onClose} width={440}>
+      {failed && !members.length ? (
+        <RetryPanel onRetry={onRetry} />
+      ) : (
+        <>
+          {members.length > 8 && (
+            <label className="relative mb-3 block">
+              <span className="sr-only">Search members</span>
+              <Search size={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate" />
+              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search members" className="h-11 w-full rounded-full bg-ground pr-4 pl-10 text-[15px] outline-none focus:ring-2 focus:ring-cobalt/40" />
+            </label>
+          )}
+          {shown.length === 0 && <p className="py-8 text-center text-[15px] text-slate">{query ? `No one called “${q.trim()}” here.` : 'No members yet.'}</p>}
+          <ul className="-mx-2">
+            {shown.map((p) => {
+              const you = p.handle === me
+              return (
+                <li key={p.handle || p.name} className="flex items-center gap-3 rounded-2xl px-2 py-2 hover:bg-ground/70">
+                  {p.handle ? (
+                    <Link to={`/u/${p.handle}`} onClick={onClose} className="flex min-w-0 flex-1 items-center gap-3">
+                      <MemberLine p={p} you={you} />
+                    </Link>
+                  ) : (
+                    <span className="flex min-w-0 flex-1 items-center gap-3">
+                      <MemberLine p={p} you={you} />
+                    </span>
+                  )}
+                  {!you && p.handle && (
+                    <button type="button" aria-label={`Mention ${p.name}`} title="Mention in the chat" onClick={() => onMention(p.handle)} className="grid size-9 shrink-0 place-items-center rounded-full text-base font-semibold text-cobalt hover:bg-cobalt-soft">
+                      @
+                    </button>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      )}
+    </Sheet>
+  )
+}
+
+function MemberLine({ p, you }: { p: Member; you: boolean }) {
+  return (
+    <>
+      <Avatar person={p} size={40} />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2">
+          <span className="truncate font-semibold">{you ? `${p.name} (you)` : p.name}</span>
+          {p.host && <span className="shrink-0 rounded-full bg-gold-soft px-2 text-xs font-semibold text-gold-ink">Host</span>}
+        </span>
+        {p.handle && <span className="block truncate text-sm text-slate">@{p.handle}</span>}
+      </span>
+    </>
+  )
+}
+
+/** Message text with @mentions of people in the chat highlighted and linked to their profile. */
+function Body({ text, me, handles, onBlue }: { text: string; me?: string; handles: Set<string>; onBlue: boolean }) {
+  return (
+    <>
+      {text.split(/(@[a-z0-9_]{3,20})\b/gi).map((part, j) => {
+        const handle = part.startsWith('@') ? part.slice(1) : ''
+        // Before the member list loads, every @handle counts; after, only people in the chat.
+        if (!handle || (handles.size > 0 && !handles.has(handle.toLowerCase()))) return part
+        const you = handle.toLowerCase() === me?.toLowerCase()
+        return (
+          <Link
+            key={j}
+            to={`/u/${handle}`}
+            className={cx('font-semibold hover:underline', onBlue ? 'text-white underline decoration-white/50' : you ? 'rounded bg-gold-soft px-0.5 text-gold-ink' : 'text-cobalt-deep')}
+          >
+            {part}
+          </Link>
+        )
+      })}
+    </>
+  )
+}
+
+/** Chat photos are private, so they're fetched with your session rather than linked. */
+function useChatImage(message: Message) {
+  const { session } = useAuth()
+  const token = session?.accessToken
+  const [url, setUrl] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
+  const local = message.localImage
+  useEffect(() => {
+    if (local || !message.image) return
+    const ctrl = new AbortController()
+    let made: string | null = null
+    fetch(`${BASE}/messages/${message.id}/image`, { signal: ctrl.signal, headers: token ? { Authorization: `Bearer ${token}` } : {} })
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+      .then((b) => {
+        made = URL.createObjectURL(b)
+        setUrl(made)
+      })
+      .catch(() => !ctrl.signal.aborted && setFailed(true))
+    return () => {
+      ctrl.abort()
+      if (made) URL.revokeObjectURL(made)
+    }
+  }, [message.id, message.image, local, token])
+  return { url: local ?? url, failed }
+}
+
+function ChatImage({ message, onOpen }: { message: Message; onOpen: () => void }) {
+  const { url, failed } = useChatImage(message)
+  const { w, h } = message.image!
+  // Landscape photos get more room than tall ones; the box holds its shape while loading.
+  const style = { aspectRatio: `${w} / ${h}`, width: w >= h ? 300 : 220 }
+  if (failed)
+    return (
+      <div style={style} className="grid max-h-80 max-w-full place-items-center rounded-xl bg-surface/60 text-slate">
+        <ImageOff size={22} aria-label="Photo unavailable" />
+      </div>
+    )
+  if (!url) return <div style={style} className="max-h-80 max-w-full animate-pulse rounded-xl bg-surface/60" />
+  return (
+    <button type="button" onClick={onOpen} aria-label="Open photo" className="block max-w-full overflow-hidden rounded-xl">
+      <img src={url} alt="" style={style} className="max-h-80 max-w-full object-cover" />
+    </button>
+  )
+}
+
+/** A picked photo's thumbnail; HEIC can't preview in most browsers, so it shows an icon then. */
+function PhotoThumb({ url }: { url: string }) {
+  const [broken, setBroken] = useState(false)
+  if (broken)
+    return (
+      <span className="grid size-14 shrink-0 place-items-center rounded-lg bg-surface text-slate">
+        <ImagePlus size={20} />
+      </span>
+    )
+  return <img src={url} alt="" onError={() => setBroken(true)} className="size-14 shrink-0 rounded-lg object-cover" />
+}
+
+function Lightbox({ message, onClose }: { message: Message; onClose: () => void }) {
+  const { url } = useChatImage(message)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label={`Photo from ${message.person.name}`} onClick={onClose} className="fixed inset-0 z-50 flex flex-col bg-black/90 p-4">
+      <div className="flex items-center gap-3 text-white">
+        <Avatar person={message.person} size={32} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold">{message.person.name}</span>
+          <span className="block text-sm text-white/70">{new Date(message.at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+        </span>
+        <button type="button" aria-label="Close" onClick={onClose} className="grid size-10 place-items-center rounded-full hover:bg-white/10">
+          <X size={20} />
+        </button>
+      </div>
+      <div className="grid min-h-0 flex-1 place-items-center py-4">{url && <img src={url} alt="" onClick={(e) => e.stopPropagation()} className="max-h-full max-w-full rounded-lg object-contain" />}</div>
+      {message.body && <p className="mx-auto max-w-2xl pb-2 text-center text-[15px] text-white/90">{message.body}</p>}
+    </div>,
+    document.body,
+  )
+}
+
+function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" aria-label={label} title={label} onClick={onClick} className="grid size-8 place-items-center rounded-full text-slate hover:bg-ground hover:text-ink">
       {children}
     </button>
   )
 }
 
-function MenuItem({ icon, onClick, danger, children }: { icon: React.ReactNode; onClick: () => void; danger?: boolean; children: React.ReactNode }) {
+function MenuItem({ icon, onClick, danger, children }: { icon: ReactNode; onClick: () => void; danger?: boolean; children: ReactNode }) {
   return (
     <button type="button" role="menuitem" onClick={onClick} className={cx('flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold hover:bg-ground', danger ? 'text-miss' : 'text-ink')}>
       {icon} {children}
@@ -475,7 +982,7 @@ function ReportSheet({ m, onClose }: { m: Message; onClose: () => void }) {
       toast({ title: 'Report sent', body: 'A moderator will look at it. Nothing is removed until they decide.' })
       onClose()
     } catch (err) {
-      toast({ tone: 'error', title: 'Report not sent', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+      toast({ tone: 'error', title: 'Report not sent', body: errorText(err), inbox: false })
     } finally {
       setBusy(false)
     }
@@ -492,7 +999,7 @@ function ReportSheet({ m, onClose }: { m: Message; onClose: () => void }) {
       }
     >
       <p className="rounded-2xl bg-ground p-3 text-[15px]">
-        <span className="font-semibold">{m.person.name}:</span> {m.body}
+        <span className="font-semibold">{m.person.name}:</span> {m.body || 'Photo'}
       </p>
       <fieldset className="mt-4 space-y-2">
         <legend className="text-sm font-semibold">What’s wrong?</legend>

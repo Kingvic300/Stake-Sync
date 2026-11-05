@@ -171,6 +171,8 @@ export interface ChatMessage {
   pinned?: boolean
   announcement?: boolean
   replyTo?: string
+  /** A photo posted with the message; the file comes from GET /messages/:id/image */
+  image?: { w: number; h: number }
   reactions?: { emoji: string; count: number; mine?: boolean }[]
 }
 
