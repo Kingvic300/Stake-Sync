@@ -3,6 +3,9 @@ use anchor_lang::prelude::*;
 /// Longest challenge, in periods (days, weeks or checkpoints). Bitmaps below hold one bit per period.
 pub const MAX_PERIODS: u16 = 128;
 pub const BITMAP_BYTES: usize = (MAX_PERIODS as usize) / 8;
+/// Most disputes one participant can have open at once. Each holds that participant's settlement
+/// (and the challenge's finalize) until the verifier decides it, so it's kept small.
+pub const MAX_OPEN_DISPUTES: u8 = 3;
 
 /// Platform settings. The admin governs settings and the verifier key, but nothing here
 /// lets any key move escrowed funds (PRD §17, §29).
@@ -100,6 +103,9 @@ pub struct Challenge {
 
     pub bump: u8,
     pub vault_bump: u8,
+    /// Treasury at creation. Finalize pays only here, so changing the config's treasury later
+    /// can't redirect fees from challenges that were already running.
+    pub treasury: Pubkey,
 }
 
 impl Challenge {

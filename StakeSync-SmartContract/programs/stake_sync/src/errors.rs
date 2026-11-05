@@ -72,4 +72,8 @@ pub enum StakeSyncError {
     ZeroAmount,
     #[msg("Arithmetic overflow")]
     Overflow,
+    #[msg("Too many open disputes; wait for the ones you have to be decided")]
+    TooManyDisputes,
+    #[msg("Treasury account doesn't match the challenge's treasury")]
+    WrongTreasury,
 }

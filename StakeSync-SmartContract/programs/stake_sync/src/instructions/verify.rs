@@ -56,6 +56,7 @@ pub fn record_period(ctx: Context<VerifierAction>, period: u16, outcome: Outcome
 pub fn resolve_dispute(ctx: Context<VerifierAction>, period: u16, upheld: bool) -> Result<()> {
     let p = &mut ctx.accounts.participant;
     let c = &mut ctx.accounts.challenge;
+    require!(c.status == ChallengeStatus::Open && !p.settled, StakeSyncError::NotOpen);
     require!(period < c.period_count, StakeSyncError::PeriodOutOfRange);
     require!(bit(&p.disputed, period), StakeSyncError::NotDisputed);
 

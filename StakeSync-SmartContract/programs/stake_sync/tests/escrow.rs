@@ -324,15 +324,16 @@ fn full_lifecycle_pays_exactly_by_the_rules() {
     let ix = participant_ix(&env, &ch, &bob, stake_sync::instruction::OpenDispute { period: 0 }.data());
     env.send(ix, &[&bob]).unwrap();
     env.set_time(START + 12 * DAY as i64 + 1);
-    fails_with(settle(&mut env, &ch, &alice.pubkey()), E::DisputesOpen);
+    // Bob's open dispute holds only Bob (and finalize), not everyone else.
+    settle(&mut env, &ch, &alice.pubkey()).unwrap();
+    settle(&mut env, &ch, &carol.pubkey()).unwrap();
+    fails_with(settle(&mut env, &ch, &bob.pubkey()), E::DisputesOpen);
+    let treasury_ata = env.treasury_ata;
+    fails_with(finalize(&mut env, &ch, &treasury_ata), E::DisputesOpen);
     let ix = verifier_ix(&env, &ch, &bob.pubkey(), stake_sync::instruction::ResolveDispute { period: 0, upheld: true }.data());
     let v = env.verifier.insecure_clone();
     env.send(ix, &[&v]).unwrap();
-
-    for k in [&alice, &bob, &carol] {
-        settle(&mut env, &ch, &k.pubkey()).unwrap();
-    }
-    let treasury_ata = env.treasury_ata;
+    settle(&mut env, &ch, &bob.pubkey()).unwrap();
     // Joining fees (2% of 20 USDC from each of 3 people = 1.2 USDC) wait in the vault until settlement.
     assert_eq!(env.balance(&treasury_ata), 0);
     finalize(&mut env, &ch, &treasury_ata).unwrap();
@@ -431,4 +432,63 @@ fn cancelled_challenge_refunds_everyone_and_admin_cannot_take_funds() {
     assert_eq!(env.balance(&alice_ata), 21 * USDC);
     assert_eq!(env.balance(&ch.vault), 0);
     let _ = (ch.creator, spl_token::ID);
+}
+
+fn update_config(env: &mut Env, update: stake_sync::instructions::ConfigUpdate) -> Result<(), String> {
+    let admin = env.admin.insecure_clone();
+    let ix = anchor_lang::solana_program::instruction::Instruction {
+        program_id: stake_sync::ID,
+        accounts: stake_sync::accounts::UpdateConfig { admin: a(&admin.pubkey()), config: a(&env.config) }.to_account_metas(None),
+        data: stake_sync::instruction::UpdateConfig { update }.data(),
+    };
+    env.send(ix, &[&admin])
+}
+
+/// Audit M3: one participant can hold at most a few disputes open, and they don't block others.
+#[test]
+fn disputes_are_capped_per_participant() {
+    let mut env = Env::new();
+    let ch = create(&mut env, 6, args());
+    let (alice, alice_ata) = env.user(21 * USDC);
+    join(&mut env, &ch, &alice, &alice_ata, 20 * USDC, RULES).unwrap();
+    env.set_time(START + 10 * DAY as i64 + 1);
+    for p in 0..10u16 {
+        record(&mut env, &ch, &alice.pubkey(), p, Outcome::Missed).unwrap();
+    }
+    for p in 0..stake_sync::state::MAX_OPEN_DISPUTES as u16 {
+        let ix = participant_ix(&env, &ch, &alice, stake_sync::instruction::OpenDispute { period: p }.data());
+        env.send(ix, &[&alice]).unwrap();
+    }
+    let ix = participant_ix(&env, &ch, &alice, stake_sync::instruction::OpenDispute { period: 5 }.data());
+    fails_with(env.send(ix, &[&alice]), E::TooManyDisputes);
+}
+
+/// Audit H3: fees go to the treasury recorded at creation, whatever the config says later.
+#[test]
+fn finalize_pays_the_treasury_the_challenge_was_created_with() {
+    let mut env = Env::new();
+    let ch = create(&mut env, 7, args());
+    let (alice, alice_ata) = env.user(21 * USDC);
+    let (bob, bob_ata) = env.user(21 * USDC);
+    join(&mut env, &ch, &alice, &alice_ata, 20 * USDC, RULES).unwrap();
+    join(&mut env, &ch, &bob, &bob_ata, 20 * USDC, RULES).unwrap();
+
+    // A compromised or careless admin points the treasury somewhere else mid-challenge.
+    let (thief, thief_ata) = env.user(0);
+    update_config(&mut env, stake_sync::instructions::ConfigUpdate { treasury: Some(a(&thief.pubkey())), ..Default::default() }).unwrap();
+
+    env.set_time(START + 10 * DAY as i64 + 1);
+    for p in 0..10u16 {
+        record(&mut env, &ch, &alice.pubkey(), p, Outcome::Verified).unwrap();
+        record(&mut env, &ch, &bob.pubkey(), p, Outcome::Missed).unwrap();
+    }
+    env.set_time(START + 12 * DAY as i64 + 1);
+    settle(&mut env, &ch, &alice.pubkey()).unwrap();
+    settle(&mut env, &ch, &bob.pubkey()).unwrap();
+    fails_with(finalize(&mut env, &ch, &thief_ata), E::WrongTreasury);
+    let treasury_ata = env.treasury_ata;
+    finalize(&mut env, &ch, &treasury_ata).unwrap();
+    assert_eq!(env.balance(&thief_ata), 0);
+    // Join fees (2 x 0.4) plus 60% of Bob's 20.
+    assert_eq!(env.balance(&treasury_ata), 800_000 + 12 * USDC);
 }

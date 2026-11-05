@@ -27,7 +27,9 @@ pub fn settle_participant(ctx: Context<SettleParticipant>) -> Result<()> {
     let p = &mut ctx.accounts.participant;
     require!(c.status == ChallengeStatus::Open, StakeSyncError::NotOpen);
     require!(Clock::get()?.unix_timestamp >= c.settle_after(), StakeSyncError::TooEarlyToSettle);
-    require!(c.open_disputes == 0, StakeSyncError::DisputesOpen);
+    // Only this participant's own disputes hold their settlement, so one person disputing can't
+    // stop everyone else being settled. No new disputes open after settle_after.
+    require!(p.open_disputes == 0, StakeSyncError::DisputesOpen);
     require!(!p.settled, StakeSyncError::AlreadySettled);
 
     let done = math::completed(p.missed_count, c.period_count, c.required_periods);
@@ -57,8 +59,8 @@ pub struct Finalize<'info> {
     pub mint: InterfaceAccount<'info, Mint>,
     #[account(mut, address = challenge.vault)]
     pub vault: InterfaceAccount<'info, TokenAccount>,
-    /// Must belong to the configured treasury wallet.
-    #[account(mut, token::mint = mint, token::authority = config.treasury)]
+    /// Must belong to the treasury recorded when the challenge was created.
+    #[account(mut, token::mint = mint, constraint = treasury_token.owner == challenge.treasury @ StakeSyncError::WrongTreasury)]
     pub treasury_token: InterfaceAccount<'info, TokenAccount>,
     pub token_program: Interface<'info, TokenInterface>,
 }

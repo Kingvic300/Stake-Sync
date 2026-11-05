@@ -4,7 +4,7 @@ use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 use crate::errors::StakeSyncError;
 use crate::events::{DisputeOpened, FreezeUsed, Joined};
 use crate::math;
-use crate::state::{bit, set_bit, Challenge, ChallengeStatus, Config, Participant};
+use crate::state::{bit, set_bit, Challenge, ChallengeStatus, Config, Participant, MAX_OPEN_DISPUTES};
 use crate::transfer::deposit;
 
 #[derive(Accounts)]
@@ -113,6 +113,7 @@ pub fn open_dispute(ctx: Context<ParticipantAction>, period: u16) -> Result<()> 
     require!(bit(&p.missed, period), StakeSyncError::NotDisputable);
     require!(!bit(&p.disputed, period), StakeSyncError::AlreadyDisputed);
     require!(!p.settled, StakeSyncError::AlreadySettled);
+    require!(p.open_disputes < MAX_OPEN_DISPUTES, StakeSyncError::TooManyDisputes);
     // Disputes stay open until settlement starts, so a late-recorded miss can still be contested.
     require!(Clock::get()?.unix_timestamp < c.settle_after(), StakeSyncError::DisputeWindowClosed);
 

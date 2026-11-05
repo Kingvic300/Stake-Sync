@@ -508,7 +508,7 @@
         {
           "name": "treasury_token",
           "docs": [
-            "Must belong to the configured treasury wallet."
+            "Must belong to the treasury recorded when the challenge was created."
           ],
           "writable": true
         },
@@ -1160,6 +1160,14 @@
           {
             "name": "vault_bump",
             "type": "u8"
+          },
+          {
+            "name": "treasury",
+            "docs": [
+              "Treasury at creation. Finalize pays only here, so changing the config's treasury later",
+              "can't redirect fees from challenges that were already running."
+            ],
+            "type": "pubkey"
           }
         ]
       }
@@ -1669,6 +1677,16 @@
       "code": 6034,
       "name": "Overflow",
       "msg": "Arithmetic overflow"
+    },
+    {
+      "code": 6035,
+      "name": "TooManyDisputes",
+      "msg": "Too many open disputes; wait for the ones you have to be decided"
+    },
+    {
+      "code": 6036,
+      "name": "WrongTreasury",
+      "msg": "Treasury account doesn't match the challenge's treasury"
     }
   ],
   "events": [
