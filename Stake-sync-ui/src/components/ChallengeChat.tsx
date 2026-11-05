@@ -1,4 +1,4 @@
-import { Check, ChevronRight, CornerDownRight, Flag, ImageOff, ImagePlus, Megaphone, MessageCircle, MoreHorizontal, Pencil, Pin, Search, Send, SmilePlus, Trash2, Users, X } from 'lucide-react'
+import { Check, ChevronRight, Copy, CornerDownRight, Flag, ImageOff, ImagePlus, Megaphone, MessageCircle, MoreHorizontal, Pencil, Pin, Search, Send, SmilePlus, Trash2, Users, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
@@ -33,6 +33,8 @@ const MENTION_AT_CURSOR = /(?:^|\s)@([a-z0-9_]{0,20})$/i
 const byTime = (ms: Message[]) => [...ms].sort((a, b) => a.at.localeCompare(b.at))
 const dayKey = (iso: string) => new Date(iso).toDateString()
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+/** Phones and tablets: no hover, so a tap on a message opens its actions instead. */
+const isTouch = () => typeof window !== 'undefined' && window.matchMedia('(hover: none)').matches
 const errorText = (err: unknown) => (err instanceof ApiError ? err.message : 'Please try again.')
 
 function dayLabel(iso: string) {
@@ -156,6 +158,7 @@ export function ChallengeChat({ id, joined, canModerate }: { id: string; joined:
   const [reporting, setReporting] = useState<Message | null>(null)
   const [showMembers, setShowMembers] = useState(false)
   const [viewing, setViewing] = useState<Message | null>(null)
+  const [actionsFor, setActionsFor] = useState<Message | null>(null)
   // The @mention being typed: where its "@" sits in the draft, and the letters after it.
   const [mention, setMention] = useState<{ start: number; query: string } | null>(null)
   const [active, setActive] = useState(0)
@@ -338,6 +341,21 @@ export function ChallengeChat({ id, joined, canModerate }: { id: string; joined:
     }
   }
 
+  function startReply(m: Message) {
+    setEditing(null)
+    setReplyTo(m)
+    input.current?.focus()
+  }
+
+  async function copyText(m: Message) {
+    try {
+      await navigator.clipboard.writeText(m.body)
+      toast({ title: 'Copied', inbox: false })
+    } catch {
+      toast({ tone: 'error', title: 'Couldn’t copy that', inbox: false })
+    }
+  }
+
   function startEdit(m: Message) {
     setMenu(null)
     setReplyTo(null)
@@ -423,7 +441,7 @@ export function ChallengeChat({ id, joined, canModerate }: { id: string; joined:
       )}
 
       <div className="relative">
-        <div ref={box} onScroll={onScroll} className="h-[min(60vh,560px)] overflow-y-auto overscroll-contain px-3 py-4 sm:px-5" aria-live="polite">
+        <div ref={box} onScroll={onScroll} className="h-[min(65dvh,560px)] overflow-y-auto overscroll-contain px-2.5 py-4 sm:px-5" aria-live="polite">
           <div className="flex min-h-full flex-col justify-end">
             {hasMore && (
               <div className="mb-4 text-center">
@@ -474,6 +492,13 @@ export function ChallengeChat({ id, joined, canModerate }: { id: string; joined:
                         <div className="group relative max-w-full">
                           <div
                             title={new Date(m.at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}
+                            // On touch screens a tap (or a long press) opens the message's actions.
+                            onClick={() => !pending && isTouch() && setActionsFor(m)}
+                            onContextMenu={(e) => {
+                              if (pending || !isTouch()) return
+                              e.preventDefault()
+                              setActionsFor(m)
+                            }}
                             className={cx(
                               'max-w-full rounded-2xl',
                               m.announcement ? 'bg-gold-soft ring-1 ring-gold/40' : mine ? 'bg-cobalt text-white' : 'bg-ground',
@@ -502,19 +527,13 @@ export function ChallengeChat({ id, joined, canModerate }: { id: string; joined:
                                 'absolute -top-4 z-[1] flex items-center gap-0.5 rounded-full bg-surface p-0.5 shadow-sm ring-1 ring-line sm:top-1/2 sm:-translate-y-1/2',
                                 mine ? 'left-1 sm:left-auto sm:right-full sm:mr-1.5' : 'right-1 sm:right-auto sm:left-full sm:ml-1.5',
                                 open ? 'visible' : 'invisible group-focus-within:visible group-hover:visible',
+                                '[@media(hover:none)]:hidden',
                               )}
                             >
                               <IconButton label="React" onClick={() => setPicker(picker === m.id ? null : m.id)}>
                                 <SmilePlus size={16} />
                               </IconButton>
-                              <IconButton
-                                label="Reply"
-                                onClick={() => {
-                                  setEditing(null)
-                                  setReplyTo(m)
-                                  input.current?.focus()
-                                }}
-                              >
+                              <IconButton label="Reply" onClick={() => startReply(m)}>
                                 <CornerDownRight size={16} />
                               </IconButton>
                               <IconButton label="More" onClick={() => setMenu(menu === m.id ? null : m.id)}>
@@ -571,7 +590,7 @@ export function ChallengeChat({ id, joined, canModerate }: { id: string; joined:
                                 onClick={() => react(m.id, r.emoji)}
                                 aria-pressed={!!r.mine}
                                 aria-label={`${r.emoji} ${r.count}`}
-                                className={cx('inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-sm ring-1 ring-inset transition-colors', r.mine ? 'bg-cobalt-soft ring-cobalt/40' : 'bg-surface ring-line hover:ring-slate/40')}
+                                className={cx('inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-sm ring-1 sm:h-7 ring-inset transition-colors', r.mine ? 'bg-cobalt-soft ring-cobalt/40' : 'bg-surface ring-line hover:ring-slate/40')}
                               >
                                 {r.emoji} <span className="tabular">{r.count}</span>
                               </button>
@@ -587,8 +606,15 @@ export function ChallengeChat({ id, joined, canModerate }: { id: string; joined:
           </div>
         </div>
         {typing.length > 0 && (
-          <div role="status" className="pointer-events-none absolute bottom-3 left-3 flex max-w-[60%] items-center gap-2 rounded-full bg-surface py-1.5 pr-3 pl-2 text-sm text-slate shadow-sm ring-1 ring-line sm:left-5">
-            <span className="flex -space-x-1.5">
+          // Sits above the "new messages" pill when both show, so they never overlap on a phone.
+          <div
+            role="status"
+            className={cx(
+              'pointer-events-none absolute left-3 flex max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-full bg-surface py-1.5 pr-3 pl-2 text-sm text-slate shadow-sm ring-1 ring-line sm:left-5 sm:max-w-[60%]',
+              unseen > 0 ? 'bottom-14' : 'bottom-3',
+            )}
+          >
+            <span className="flex shrink-0 -space-x-1.5">
               {typing.slice(0, 2).map((p) => (
                 <span key={p.handle} className="rounded-full ring-2 ring-surface">
                   <Avatar person={p} size={20} />
@@ -735,7 +761,7 @@ export function ChallengeChat({ id, joined, canModerate }: { id: string; joined:
               aria-autocomplete="list"
               aria-expanded={mentionOpen}
               aria-controls={mentionOpen ? 'mention-list' : undefined}
-              className="max-h-40 min-h-11 w-full resize-none bg-transparent px-4 py-2.5 text-[15px] outline-none placeholder:text-slate"
+              className="max-h-40 min-h-11 w-full resize-none bg-transparent px-4 py-2.5 text-base outline-none placeholder:text-slate sm:text-[15px]"
             />
           </label>
           <button
@@ -753,7 +779,104 @@ export function ChallengeChat({ id, joined, canModerate }: { id: string; joined:
       {reporting && <ReportSheet m={reporting} onClose={() => setReporting(null)} />}
       {showMembers && <MembersSheet members={members} me={me} failed={Boolean(roster.error)} onRetry={roster.refresh} onMention={mentionFromList} onClose={() => setShowMembers(false)} />}
       {viewing && <Lightbox message={viewing} onClose={() => setViewing(null)} />}
+      {actionsFor && (
+        <ActionsSheet
+          m={actionsFor}
+          mine={actionsFor.person.handle === me}
+          canEdit={actionsFor.person.handle === me && Boolean(actionsFor.body) && now - new Date(actionsFor.at).getTime() < EDIT_WINDOW_MS}
+          canModerate={Boolean(canModerate)}
+          onClose={() => setActionsFor(null)}
+          onReact={(e) => react(actionsFor.id, e)}
+          onReply={() => startReply(actionsFor)}
+          onCopy={() => void copyText(actionsFor)}
+          onEdit={() => startEdit(actionsFor)}
+          onPin={() => void pin(actionsFor)}
+          onDelete={() => void remove(actionsFor)}
+          onReport={() => setReporting(actionsFor)}
+        />
+      )}
     </div>
+  )
+}
+
+/** A message's actions on a phone, as a bottom sheet: what the hover toolbar does on a computer. */
+function ActionsSheet(props: {
+  m: Message
+  mine: boolean
+  canEdit: boolean
+  canModerate: boolean
+  onClose: () => void
+  onReact: (emoji: string) => void
+  onReply: () => void
+  onCopy: () => void
+  onEdit: () => void
+  onPin: () => void
+  onDelete: () => void
+  onReport: () => void
+}) {
+  const { m, mine, canEdit, canModerate, onClose } = props
+  // Close first, then act, so focus lands back in the chat (the message box, for reply and edit).
+  const run = (fn: () => void) => () => {
+    onClose()
+    fn()
+  }
+  const mine_ = m.reactions?.filter((r) => r.mine).map((r) => r.emoji) ?? []
+  return (
+    <Sheet title={mine ? 'Your message' : m.person.name} onClose={onClose} width={420}>
+      <p className="line-clamp-3 rounded-2xl bg-ground px-4 py-3 text-[15px] text-slate">{m.body || 'Photo'}</p>
+      <div className="mt-4 flex justify-between gap-1">
+        {EMOJIS.map((e) => (
+          <button
+            key={e}
+            type="button"
+            onClick={run(() => props.onReact(e))}
+            aria-label={`React with ${e}`}
+            aria-pressed={mine_.includes(e)}
+            className={cx('grid size-12 place-items-center rounded-full text-2xl transition-colors', mine_.includes(e) ? 'bg-cobalt-soft' : 'bg-ground active:bg-line')}
+          >
+            {e}
+          </button>
+        ))}
+      </div>
+      <div className="mt-4 -mx-2 space-y-0.5">
+        <SheetAction icon={<CornerDownRight size={19} />} onClick={run(props.onReply)}>
+          Reply
+        </SheetAction>
+        {m.body && (
+          <SheetAction icon={<Copy size={19} />} onClick={run(props.onCopy)}>
+            Copy text
+          </SheetAction>
+        )}
+        {canEdit && (
+          <SheetAction icon={<Pencil size={19} />} onClick={run(props.onEdit)}>
+            Edit
+          </SheetAction>
+        )}
+        {canModerate && (
+          <SheetAction icon={<Pin size={19} />} onClick={run(props.onPin)}>
+            {m.pinned ? 'Unpin' : 'Pin'}
+          </SheetAction>
+        )}
+        {(mine || canModerate) && (
+          <SheetAction icon={<Trash2 size={19} />} danger onClick={run(props.onDelete)}>
+            Delete
+          </SheetAction>
+        )}
+        {!mine && (
+          <SheetAction icon={<Flag size={19} />} onClick={run(props.onReport)}>
+            Report
+          </SheetAction>
+        )}
+      </div>
+    </Sheet>
+  )
+}
+
+function SheetAction({ icon, onClick, danger, children }: { icon: ReactNode; onClick: () => void; danger?: boolean; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} className={cx('flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-base font-semibold active:bg-ground', danger ? 'text-miss' : 'text-ink')}>
+      {icon} {children}
+    </button>
   )
 }
 
@@ -800,7 +923,7 @@ function MembersSheet({ members, me, failed, onRetry, onMention, onClose }: { me
             <label className="relative mb-3 block">
               <span className="sr-only">Search members</span>
               <Search size={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate" />
-              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search members" className="h-11 w-full rounded-full bg-ground pr-4 pl-10 text-[15px] outline-none focus:ring-2 focus:ring-cobalt/40" />
+              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search members" className="h-11 w-full rounded-full bg-ground pr-4 pl-10 text-base outline-none focus:ring-2 focus:ring-cobalt/40 sm:text-[15px]" />
             </label>
           )}
           {shown.length === 0 && <p className="py-8 text-center text-[15px] text-slate">{query ? `No one called “${q.trim()}” here.` : 'No members yet.'}</p>}
@@ -861,6 +984,7 @@ function Body({ text, me, handles, onBlue }: { text: string; me?: string; handle
           <Link
             key={j}
             to={`/u/${handle}`}
+            onClick={(e) => e.stopPropagation()}
             className={cx('font-semibold hover:underline', onBlue ? 'text-white underline decoration-white/50' : you ? 'rounded bg-gold-soft px-0.5 text-gold-ink' : 'text-cobalt-deep')}
           >
             {part}
@@ -910,7 +1034,15 @@ function ChatImage({ message, onOpen }: { message: Message; onOpen: () => void }
     )
   if (!url) return <div style={style} className="max-h-80 max-w-full animate-pulse rounded-xl bg-surface/60" />
   return (
-    <button type="button" onClick={onOpen} aria-label="Open photo" className="block max-w-full overflow-hidden rounded-xl">
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation()
+        onOpen()
+      }}
+      aria-label="Open photo"
+      className="block max-w-full overflow-hidden rounded-xl"
+    >
       <img src={url} alt="" style={style} className="max-h-80 max-w-full object-cover" />
     </button>
   )
@@ -936,7 +1068,7 @@ function Lightbox({ message, onClose }: { message: Message; onClose: () => void 
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={`Photo from ${message.person.name}`} onClick={onClose} className="fixed inset-0 z-50 flex flex-col bg-black/90 p-4">
+    <div role="dialog" aria-modal="true" aria-label={`Photo from ${message.person.name}`} onClick={onClose} className="fixed inset-0 z-50 flex flex-col bg-black/90 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
       <div className="flex items-center gap-3 text-white">
         <Avatar person={message.person} size={32} />
         <span className="min-w-0 flex-1">
