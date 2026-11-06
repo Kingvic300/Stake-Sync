@@ -1,5 +1,6 @@
 import { ShieldCheck } from 'lucide-react'
 import QRCode from 'qrcode'
+import { CodeInput } from '../components/CodeInput'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { useAdminAuth, type AdminSession } from '../auth/context'
@@ -7,8 +8,7 @@ import { Logo } from '../components/Logo'
 import { Button, Field } from '../components/ui'
 import type { AdminRole } from '../data/admin'
 import { api, apiEnabled } from '../lib/api'
-import { cx } from '../lib/format'
-import { inputBase, inputClass } from '../lib/styles'
+import { inputClass } from '../lib/styles'
 
 interface LoginResponse {
   accessToken: string
@@ -38,6 +38,14 @@ export function Login() {
   const [pending, setPending] = useState<LoginResponse | null>(null)
   const [enroll, setEnroll] = useState<{ secret: string; qr: string } | null>(null)
   const codeRef = useRef<HTMLInputElement>(null)
+  const formRef = useRef<HTMLFormElement>(null)
+  /** Seconds until another setup code can be sent. */
+  const [resendIn, setResendIn] = useState(0)
+  useEffect(() => {
+    if (resendIn <= 0) return
+    const t = setTimeout(() => setResendIn((s) => s - 1), 1000)
+    return () => clearTimeout(t)
+  }, [resendIn])
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
 
   useEffect(() => {
@@ -70,6 +78,8 @@ export function Login() {
       await api('/auth/admin/setup-code', { method: 'POST', body: { email: email.trim() }, token: '' })
       setCode('')
       setStep('emailCode')
+      setResendIn(30)
+      codeRef.current?.focus()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Couldn’t send the code. Please try again.')
     } finally {
@@ -107,6 +117,9 @@ export function Login() {
       await submitApi()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.')
+      // A wrong code is retyped from scratch.
+      setCode('')
+      codeRef.current?.focus()
     } finally {
       setBusy(false)
     }
@@ -123,7 +136,7 @@ export function Login() {
       <div className="flex flex-col px-4 py-6 sm:px-10">
         <Logo />
         <main id="main" className="flex flex-1 items-center justify-center py-10">
-          <form onSubmit={submit} noValidate className="w-full max-w-[24rem]">
+          <form ref={formRef} onSubmit={submit} noValidate className="w-full max-w-[24rem]">
             <h1 className="text-4xl font-bold">{titles[step][0]}</h1>
             <p className="mt-2 text-slate">{titles[step][1]}</p>
             <div className="mt-8 space-y-4">
@@ -137,19 +150,22 @@ export function Login() {
                   <img src={enroll.qr} alt="QR code for your authenticator app" width={180} height={180} className="rounded-lg" />
                   <p className="text-center text-sm text-slate">
                     Can’t scan? Enter this key:
-                    <span className="mt-1 block font-mono text-[13px] font-semiboldr break-all text-ink select-all">{enroll.secret}</span>
+                    <span className="mt-1 block font-mono text-[13px] font-semibold break-all text-ink select-all">{enroll.secret}</span>
                   </p>
                 </div>
               )}
               <Field label={step === 'emailCode' ? 'Code from the email' : 'Authenticator code'}>
-                <input
-                  ref={codeRef}
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
+                <CodeInput
+                  inputRef={codeRef}
+                  label={step === 'emailCode' ? 'Code from the email' : 'Authenticator code'}
                   value={code}
-                  onChange={(e) => setCode(sixDigits(e.target.value))}
-                  placeholder="000000"
-                  className={cx(inputBase, 'h-14 text-center font-display text-3xl font-bold tabular')}
+                  invalid={Boolean(error)}
+                  onChange={(v) => {
+                    setCode(sixDigits(v))
+                    if (error) setError('')
+                  }}
+                  // Six digits in: go, unless the email still needs fixing on the first step.
+                  onComplete={() => (step !== 'signin' || emailOk) && !busy && setTimeout(() => formRef.current?.requestSubmit(), 0)}
                 />
               </Field>
               {error && (
@@ -157,7 +173,7 @@ export function Login() {
                   {error}
                 </p>
               )}
-              <Button type="submit" className="w-full" size="lg" busy={busy}>
+              <Button type="submit" className="w-full" size="lg" busy={busy} disabled={code.length !== 6 || (step === 'signin' && !emailOk)}>
                 {step === 'signin' ? 'Sign in' : step === 'emailCode' ? 'Continue' : 'Link app and sign in'}
               </Button>
               {step === 'signin' ? (
@@ -165,17 +181,24 @@ export function Login() {
                   {sending ? 'Sending a setup code…' : 'First time here? Email me a setup code'}
                 </button>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStep('signin')
-                    setCode('')
-                    setError('')
-                  }}
-                  className="w-full text-center text-sm font-semibold text-slate hover:text-ink"
-                >
-                  Back to sign in
-                </button>
+                <div className="flex items-center justify-center gap-6 text-sm font-semibold">
+                  {step === 'emailCode' && (
+                    <button type="button" onClick={() => void sendSetupCode()} disabled={sending || resendIn > 0} className="text-slate hover:text-ink disabled:text-slate disabled:opacity-60">
+                      {sending ? 'Sending…' : resendIn > 0 ? `Resend code in ${resendIn}s` : 'Resend code'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStep('signin')
+                      setCode('')
+                      setError('')
+                    }}
+                    className="text-slate hover:text-ink"
+                  >
+                    Back to sign in
+                  </button>
+                </div>
               )}
             </div>
           </form>
