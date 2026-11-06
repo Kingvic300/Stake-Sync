@@ -2499,7 +2499,7 @@ function Published({ d, root, created }: { d: Draft; root: RefObject<HTMLDivElem
           {d.privacy !== 'public' && code && (
             <div className="flex items-center justify-between rounded-2xl bg-surface p-4">
               <span className="text-[15px] text-slate">Invite code</span>
-              <span className="font-display text-xl font-boldr">{code}</span>
+              <span className="font-display text-xl font-bold">{code}</span>
             </div>
           )}
         </div>

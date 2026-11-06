@@ -401,7 +401,7 @@ export function ConnectProviderSheet({
                 check.
               </p>
               <div className="mt-4 flex items-center justify-between rounded-2xl bg-ground p-2 pl-4">
-                <span className="font-display text-xl font-boldr">{code}</span>
+                <span className="font-display text-xl font-bold">{code}</span>
                 <Button
                   size="sm"
                   variant="secondary"

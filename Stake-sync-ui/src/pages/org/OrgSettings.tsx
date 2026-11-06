@@ -225,7 +225,7 @@ function InviteCode({ o }: { o: ApiOrg }) {
     <section className="rounded-3xl bg-ink p-5 text-white sm:p-7">
       <h2 className="text-xl font-bold">Invite code</h2>
       <p className="mt-1 text-sm text-white/70">Anyone with this code or link can join as a member.</p>
-      <div className="mt-5 font-display text-3xl font-boldr">{code}</div>
+      <div className="mt-5 font-display text-3xl font-bold">{code}</div>
       <div className="mt-5 flex flex-wrap gap-2">
         <Button
           size="sm"

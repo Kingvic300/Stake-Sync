@@ -8,9 +8,10 @@ import { Bone } from '../../components/Skeleton'
 import { ThemeToggle } from '../../components/ThemeToggle'
 import { RetryPanel } from '../../components/RetryPanel'
 import { Button } from '../../components/ui'
-import { api, ApiError, apiFile } from '../../lib/api'
+import { api, ApiError } from '../../lib/api'
 import { cx } from '../../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
+import { loadChunk, loadWhole } from '../../lib/books'
 import { useApiData } from '../../lib/useApiData'
 import { useToast } from '../../toast/context'
 
@@ -55,6 +56,8 @@ interface PingResult {
 const PING_MS = 30_000
 /** Page turns ping too, but no more often than this. */
 const TURN_PING_MS = 10_000
+/** The longest gap between pings the server still counts as reading (MAX_PING_GAP_SECS in the API). */
+const MAX_GAP_SECS = 75
 
 const mins = (secs: number) => Math.floor(secs / 60)
 
@@ -111,6 +114,7 @@ function Frame({
   children,
   right,
   help = true,
+  fit = false,
 }: {
   id: string
   title?: string
@@ -121,10 +125,12 @@ function Frame({
   right?: React.ReactNode
   /** The help assistant; off while a quiz is open */
   help?: boolean
+  /** Exactly the window's height: the page never scrolls, only the reading area inside it can. */
+  fit?: boolean
 }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-ground">
-      <header className="sticky top-0 z-30 border-b border-line bg-ground">
+    <div className={cx('flex flex-col bg-ground', fit ? 'h-dvh overflow-hidden' : 'min-h-dvh')}>
+      <header className="sticky top-0 z-30 shrink-0 border-b border-line bg-ground">
         <div className="flex h-16 w-full items-center gap-2 px-4 sm:gap-3 sm:px-6">
           <Logo to="/overview" compact />
           <span className="mx-1 hidden h-7 w-px bg-line sm:block" aria-hidden />
@@ -147,7 +153,7 @@ function Frame({
           </div>
         )}
       </header>
-      <main id="main" className="flex-1 pb-16">
+      <main id="main" className={cx('flex-1', fit ? 'flex min-h-0 flex-col' : 'pb-16')}>
         {children}
       </main>
       {help && <Assistant />}
@@ -200,21 +206,38 @@ function Reader({ id, t }: { id: string; t: Today }) {
     }
   }, [id, preview, toast])
 
-  // Steady pings while open, and one as soon as the tab is visible again.
+  /**
+   * Hidden, closed or left: count the time read so far and stop the server's clock, so time away is
+   * never counted. The next visible ping starts a new stretch.
+   */
+  const pause = useCallback(() => {
+    if (preview) return
+    void api<PingResult>(`/reading/${encodeURIComponent(id)}/ping`, { method: 'POST', body: { page: pageRef.current, pause: true }, keepalive: true })
+      .then((r) => setProgress(r.progress))
+      .catch(() => {})
+  }, [id, preview])
+
+  // Steady pings while open, one as soon as the tab is visible again, and a pause when it isn't.
   useEffect(() => {
     if (preview) return
     void ping()
     const every = window.setInterval(() => void ping(), PING_MS)
     const onVis = () => {
       setVisible(document.visibilityState === 'visible')
-      if (document.visibilityState === 'visible') void ping()
+      if (document.visibilityState === 'visible') {
+        setSynced(Date.now()) // the on-screen clock restarts here, like the server's
+        void ping()
+      } else pause()
     }
     document.addEventListener('visibilitychange', onVis)
+    window.addEventListener('pagehide', pause)
     return () => {
       window.clearInterval(every)
       document.removeEventListener('visibilitychange', onVis)
+      window.removeEventListener('pagehide', pause)
+      pause() // leaving the reader inside the app
     }
-  }, [ping, preview])
+  }, [ping, pause, preview])
 
   // Page turns are reported quickly so the pages-read count keeps up.
   useEffect(() => {
@@ -235,7 +258,9 @@ function Reader({ id, t }: { id: string; t: Today }) {
   const checkLeft = check ? Math.max(0, t.checkAnswerSecs - Math.round((now - check.receivedAt) / 1000)) : null
   const overdue = Boolean(check && (check.overdue || checkLeft === 0))
   const running = !preview && visible && !overdue && progress?.quiz !== 'passed'
-  const secs = (progress?.activeSecs ?? 0) + (running ? Math.min(PING_MS / 1000 + 15, Math.round((now - synced) / 1000)) : 0)
+  // Between pings the clock runs on from the last answer, but never past what the server will count
+  // for one gap (MAX_PING_GAP_SECS there), so it doesn't jump back when the next answer arrives.
+  const secs = (progress?.activeSecs ?? 0) + (running ? Math.min(MAX_GAP_SECS, Math.max(0, Math.round((now - synced) / 1000))) : 0)
   const goal = t.minMinutes * 60
   const total = last - first + 1
   const seen = progress?.pagesSeen.length ?? 0
@@ -296,6 +321,7 @@ function Reader({ id, t }: { id: string; t: Today }) {
       subtitle={preview ? `Host preview · ${t.book.pageCount} pages` : `Day ${t.day} · pages ${first}–${last}`}
       progress={total > 1 ? (page - first) / (total - 1) : 1}
       help={!quizOpen}
+      fit
       right={
         preview ? (
           <span className="inline-flex items-center gap-1.5 text-sm font-semibold">
@@ -309,7 +335,7 @@ function Reader({ id, t }: { id: string; t: Today }) {
       }
     >
       {!preview && progress && (
-        <section className="mx-auto mt-4 max-w-3xl px-4">
+        <section className="mx-auto mt-3 w-full max-w-3xl shrink-0 px-4">
           <div className="rounded-2xl bg-surface p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -333,17 +359,21 @@ function Reader({ id, t }: { id: string; t: Today }) {
         </section>
       )}
 
-      <section className="mx-auto mt-4 w-full px-4" style={{ maxWidth: ZOOMS[zoom].width }}>
+      <section className="mt-3 min-h-0 w-full flex-1 px-4">
         {t.book.format === 'pdf' ? (
-          <PdfView id={id} page={page} chunkPages={t.book.chunkPages} pageCount={t.book.pageCount} />
+          <PdfView id={id} page={page} chunkPages={t.book.chunkPages} pageCount={t.book.pageCount} zoom={ZOOMS[zoom].scale} />
         ) : (
-          <TextView id={id} page={page} first={first} last={last} />
+          <div className="h-full overflow-y-auto">
+            <div className="mx-auto" style={{ maxWidth: ZOOMS[zoom].textWidth }}>
+              <TextView id={id} page={page} first={first} last={last} />
+            </div>
+          </div>
         )}
       </section>
 
       <nav
         aria-label="Reader controls"
-        className="sticky bottom-4 z-20 mx-auto mt-4 flex w-fit max-w-[calc(100%-2rem)] items-center gap-1 rounded-full bg-ink/95 p-1.5 text-white shadow-(--shadow-sheet)"
+        className="z-20 mx-auto my-3 flex w-fit max-w-[calc(100%-2rem)] shrink-0 items-center gap-1 rounded-full bg-ink p-1.5 text-white shadow-(--shadow-sheet)"
       >
         <button type="button" onClick={() => go(page - 1)} disabled={page <= first} aria-label="Previous page" className="grid size-10 place-items-center rounded-full hover:bg-white/10 disabled:opacity-30">
           <ChevronLeft size={20} />
@@ -437,63 +467,23 @@ function QuizButton({ progress, onOpen }: { progress: Progress; onOpen: () => vo
 
 // ---------- pages ----------
 
-/** Reader widths, smallest to largest. The page is drawn to fit the width. */
+/**
+ * Zoom steps, smallest to largest. 100% fits the whole page in the reading area, so nothing scrolls;
+ * bigger steps scroll inside the reading area only. Text books use the matching column width.
+ */
 const ZOOMS = [
-  { width: 640, label: '80%' },
-  { width: 800, label: '100%' },
-  { width: 1000, label: '125%' },
-  { width: 1240, label: '150%' },
+  { scale: 0.8, textWidth: 640, label: '80%' },
+  { scale: 1, textWidth: 800, label: '100%' },
+  { scale: 1.25, textWidth: 1000, label: '125%' },
+  { scale: 1.5, textWidth: 1240, label: '150%' },
 ]
 
-let pdfjsReady: Promise<typeof import('pdfjs-dist')> | null = null
-function pdfjs() {
-  pdfjsReady ??= Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]).then(([m, worker]) => {
-    m.GlobalWorkerOptions.workerSrc = worker.default
-    return m
-  })
-  return pdfjsReady
-}
-
-/** Open documents by key: a book's chunk ("id#3") or, for books that can't be chunked, the whole file. */
-const docs = new Map<string, Promise<PDFDocumentProxy>>()
-const KEEP = 8
-
-function openPdf(key: string, path: string) {
-  const hit = docs.get(key)
-  if (hit) {
-    // Most recently used goes last, so the oldest is dropped first.
-    docs.delete(key)
-    docs.set(key, hit)
-    return hit
-  }
-  const doc = Promise.all([pdfjs(), apiFile(path)]).then(
-    ([m, data]) =>
-      m.getDocument({
-        data: new Uint8Array(data),
-        // Fonts, character maps, colour profiles and image decoders for scanned books (see vite.config.ts).
-        cMapUrl: '/pdfjs/cmaps/',
-        cMapPacked: true,
-        standardFontDataUrl: '/pdfjs/standard_fonts/',
-        wasmUrl: '/pdfjs/wasm/',
-        iccUrl: '/pdfjs/iccs/',
-      }).promise,
-  )
-  docs.set(key, doc)
-  doc.catch(() => {
-    if (docs.get(key) === doc) docs.delete(key)
-  })
-  while (docs.size > KEEP) docs.delete(docs.keys().next().value!)
-  return doc
-}
-
-const loadChunk = (id: string, index: number) => openPdf(`${id}#${index}`, `/reading/${encodeURIComponent(id)}/chunks/${index}`)
-const loadWhole = (id: string) => openPdf(`${id}#all`, `/reading/${encodeURIComponent(id)}/file`)
 
 /**
  * Draws one page. With chunkPages it downloads only the chunk holding the page (a few pages), draws
  * it, then fetches the next chunk in the background so turning on is instant.
  */
-function PdfView({ id, page, chunkPages, pageCount }: { id: string; page: number; chunkPages?: number; pageCount: number }) {
+function PdfView({ id, page, chunkPages, pageCount, zoom }: { id: string; page: number; chunkPages?: number; pageCount: number; zoom: number }) {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [whole, setWhole] = useState(!chunkPages)
@@ -504,13 +494,13 @@ function PdfView({ id, page, chunkPages, pageCount }: { id: string; page: number
   const [failed, setFailed] = useState('')
   const [drawn, setDrawn] = useState(0)
   const [attempt, setAttempt] = useState(0)
-  const [width, setWidth] = useState(0)
+  const [area, setArea] = useState({ w: 0, h: 0 })
 
-  // Redraw when the reader gets wider or narrower (zoom, window size).
+  // Redraw when the reading area changes size (window size, the progress card growing).
   useEffect(() => {
     const el = box.current
     if (!el) return
-    const ro = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)))
+    const ro = new ResizeObserver(([e]) => setArea({ w: Math.round(e.contentRect.width), h: Math.round(e.contentRect.height) }))
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
@@ -532,7 +522,7 @@ function PdfView({ id, page, chunkPages, pageCount }: { id: string; page: number
 
   const ready = loaded?.key === key ? loaded.doc : null
   useEffect(() => {
-    if (!ready || !canvas.current || !width) return
+    if (!ready || !canvas.current || !area.w || !area.h) return
     let task: { cancel: () => void; promise: Promise<void> } | null = null
     let live = true
     const local = whole ? page : page - chunk * size
@@ -541,7 +531,9 @@ function PdfView({ id, page, chunkPages, pageCount }: { id: string; page: number
       if (!live || !canvas.current) return
       const base = p.getViewport({ scale: 1 })
       const dpr = Math.min(window.devicePixelRatio || 1, 2.5)
-      const viewport = p.getViewport({ scale: (width / base.width) * dpr })
+      // 100% fits the whole page in the area: the smaller of fit-to-width and fit-to-height.
+      const fit = Math.min(area.w / base.width, area.h / base.height)
+      const viewport = p.getViewport({ scale: fit * zoom * dpr })
       const c = canvas.current
       c.width = Math.floor(viewport.width)
       c.height = Math.floor(viewport.height)
@@ -562,7 +554,7 @@ function PdfView({ id, page, chunkPages, pageCount }: { id: string; page: number
       live = false
       task?.cancel()
     }
-  }, [ready, page, width, whole, chunk, size, id, pageCount])
+  }, [ready, page, area, zoom, whole, chunk, size, id, pageCount])
 
   if (failed) {
     return (
@@ -578,17 +570,23 @@ function PdfView({ id, page, chunkPages, pageCount }: { id: string; page: number
   const from = whole ? 1 : chunk * size + 1
   const to = whole ? pageCount : Math.min(pageCount, from + size - 1)
   return (
-    <div ref={box} className="relative overflow-hidden rounded-xl bg-white shadow-(--shadow-lift)">
-      {waiting && drawn === 0 && <Bone className="absolute inset-0 rounded-none" />}
+    // The area fills the space between the progress card and the controls. It's measured on this outer
+    // box, which never gets scrollbars: measuring the scrolling one let a scrollbar appearing shrink the
+    // width, which cancelled the draw and started another, sometimes forever ("Drawing page 1").
+    <div ref={box} className="relative h-full">
+      {waiting && drawn === 0 && <Bone className="absolute inset-0 rounded-xl" />}
       {waiting && (
-        <div role="status" className="absolute inset-0 z-10 grid place-items-center bg-surface-[1px]">
+        <div role="status" className="absolute inset-0 z-10 grid place-items-center">
           <span className="inline-flex items-center gap-2 rounded-full bg-ink/90 px-4 py-2 text-sm font-semibold text-white shadow-(--shadow-lift)">
             <Loader2 size={16} className="animate-spin" />
             {ready ? `Drawing page ${page}` : whole ? 'Loading the book' : `Loading pages ${from}–${to}`}
           </span>
         </div>
       )}
-      <canvas ref={canvas} aria-label={`Page ${page}`} role="img" className={cx('mx-auto block', drawn === 0 && 'min-h-[70vh] w-full')} />
+      {/* m-auto (not justify-center) keeps a zoomed-in page scrollable from its top-left corner. */}
+      <div className="absolute inset-0 flex overflow-auto">
+        <canvas ref={canvas} aria-label={`Page ${page}`} role="img" className={cx('m-auto block shrink-0 rounded-xl bg-white shadow-(--shadow-lift)', drawn === 0 && 'invisible')} />
+      </div>
     </div>
   )
 }

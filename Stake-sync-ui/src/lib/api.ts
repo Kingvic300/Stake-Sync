@@ -56,7 +56,7 @@ async function refresh() {
  * JSON request with the signed-in person's token. Refreshes once on an expired token, and turns every failure
  * into a plain sentence the page can show (never a raw status or stack).
  */
-export async function api<T>(path: string, opts: { method?: string; body?: unknown; token?: string; signal?: AbortSignal; retried?: boolean } = {}): Promise<T> {
+export async function api<T>(path: string, opts: { method?: string; body?: unknown; token?: string; signal?: AbortSignal; retried?: boolean; keepalive?: boolean } = {}): Promise<T> {
   if (!BASE) throw new ApiError('The Stake-Sync API isn’t configured.', 'not_configured', 0)
   // An explicit token (even '') means this call manages its own auth, e.g. during sign-in.
   const explicit = opts.token !== undefined
@@ -70,6 +70,8 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
       headers: { ...(opts.body !== undefined && !form ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: form ? (opts.body as FormData) : opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
       signal: opts.signal,
+      // Lets a last request (e.g. pausing the reading timer) finish as the tab closes.
+      keepalive: opts.keepalive,
     })
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e

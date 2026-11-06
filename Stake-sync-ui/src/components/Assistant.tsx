@@ -290,7 +290,7 @@ function Panel({ side, onClose }: { side: 'left' | 'right'; onClose: () => void 
 
   return createPortal(
     <div ref={root} className={cx('fixed inset-0 z-[80] flex items-end justify-center sm:pointer-events-none sm:inset-auto sm:bottom-6 sm:block', side === 'left' ? 'sm:left-6' : 'sm:right-6')}>
-      <div className="sheet-scrim absolute inset-0 bg-ink/60-[2px] sm:hidden" onClick={close} />
+      <div className="sheet-scrim absolute inset-0 bg-ink/60 sm:hidden" onClick={close} />
       <div
         ref={panel}
         role="dialog"

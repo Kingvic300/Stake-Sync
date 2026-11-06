@@ -63,7 +63,7 @@ export function ShareSheet({
         <div className="mt-2 flex items-center gap-2 rounded-2xl bg-ground p-2 pl-4">
           <span className="flex-1 text-[15px] text-slate">
             Invite code
-            <span className="ml-3 font-display text-xl font-boldr text-ink">{code}</span>
+            <span className="ml-3 font-display text-xl font-bold text-ink">{code}</span>
           </span>
           <Button size="sm" variant="secondary" onClick={() => copy('code', code)}>
             {copied === 'code' ? <Check size={15} strokeWidth={3} /> : <Copy size={15} />}

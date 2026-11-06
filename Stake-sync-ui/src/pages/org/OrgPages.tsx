@@ -529,7 +529,7 @@ function FirstChallenge({ o }: { o: ApiOrg }) {
       <div className="rounded-3xl bg-ink p-8 text-white">
         <h3 className="text-xl font-bold">Invite your members</h3>
         <p className="mt-2 text-white/70">Share this code, or send the invite link from the Invite button.</p>
-        <div className="mt-5 font-display text-3xl font-boldr">{o.inviteCode}</div>
+        <div className="mt-5 font-display text-3xl font-bold">{o.inviteCode}</div>
       </div>
     </div>
   )

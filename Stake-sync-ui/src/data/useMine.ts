@@ -1,4 +1,5 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
+import { prefetchReading } from '../lib/books'
 import { useApiData } from '../lib/useApiData'
 import type { Challenge, Participation } from './types'
 
@@ -45,5 +46,9 @@ export function useMine() {
     }
     return { active, finished }
   }, [src.data])
+  // Reading challenges: load today's pages in the background, so the book opens straight away.
+  useEffect(() => {
+    for (const { c, p } of split?.active ?? []) if (c.status === 'live' && p.status === 'active' && c.providers.includes('Reading')) prefetchReading(c.id)
+  }, [split])
   return { ...src, mine: split }
 }

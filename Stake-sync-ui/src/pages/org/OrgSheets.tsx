@@ -51,7 +51,7 @@ export function InviteSheet({ o, onClose }: { o: ApiOrg; onClose: () => void }) 
         </div>
         <div className="flex items-center gap-2 rounded-2xl bg-ground p-2 pl-4">
           <span className="flex-1 text-[15px] text-slate">
-            Invite code <span className="ml-2 font-display text-lg font-boldr text-ink">{code}</span>
+            Invite code <span className="ml-2 font-display text-lg font-bold text-ink">{code}</span>
           </span>
           <Button size="sm" variant="secondary" onClick={() => copy('code', code)}>
             <Copy size={15} /> {copied === 'code' ? 'Copied' : 'Copy'}

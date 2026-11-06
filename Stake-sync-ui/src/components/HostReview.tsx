@@ -162,7 +162,7 @@ export function HostReview({ challengeId }: { challengeId: string }) {
                       {s.note && <p className="mt-3 text-[15px]">“{s.note}”</p>}
                       {s.code && (
                         <p className="mt-3 inline-flex items-center gap-2 rounded-xl bg-cobalt-soft px-3 py-1.5 text-sm text-cobalt-deep">
-                          Look for today’s code in it: <span className="font-display text-base font-boldst tabular">{s.code}</span>
+                          Look for today’s code in it: <span className="font-display text-base font-bold tabular">{s.code}</span>
                         </p>
                       )}
                       {s.flags.length > 0 && (
