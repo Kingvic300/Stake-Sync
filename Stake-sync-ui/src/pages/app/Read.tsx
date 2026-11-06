@@ -58,6 +58,8 @@ const PING_MS = 30_000
 const TURN_PING_MS = 10_000
 /** The longest gap between pings the server still counts as reading (MAX_PING_GAP_SECS in the API). */
 const MAX_GAP_SECS = 75
+/** A page counts as opened after it's been on screen this long, so a fast flick-through doesn't count. */
+const DWELL_MS = 2000
 
 const mins = (secs: number) => Math.floor(secs / 60)
 
@@ -190,13 +192,19 @@ function Reader({ id, t }: { id: string; t: Today }) {
   const [now, setNow] = useState(() => Date.now())
   const pageRef = useRef(page)
   const lastPing = useRef(0)
+  /** Pages shown long enough since the last answered ping, still to be reported. */
+  const unsent = useRef(new Set<number>())
+  /** Every page counted on this visit, so the count moves the moment a page qualifies. */
+  const [opened, setOpened] = useState<Set<number>>(() => new Set())
   const turnTimer = useRef<number | undefined>(undefined)
 
   const ping = useCallback(async () => {
     if (preview || document.visibilityState !== 'visible') return
     lastPing.current = Date.now()
     try {
-      const r = await api<PingResult>(`/reading/${encodeURIComponent(id)}/ping`, { method: 'POST', body: { page: pageRef.current } })
+      const sent = [...unsent.current]
+      const r = await api<PingResult>(`/reading/${encodeURIComponent(id)}/ping`, { method: 'POST', body: { page: pageRef.current, pages: sent } })
+      for (const n of sent) unsent.current.delete(n)
       setProgress(r.progress)
       setSynced(Date.now())
       setCheck((c) => (r.check ? (c?.token === r.check.token ? { ...c, overdue: r.check.overdue } : { ...r.check, receivedAt: Date.now() }) : null))
@@ -212,8 +220,12 @@ function Reader({ id, t }: { id: string; t: Today }) {
    */
   const pause = useCallback(() => {
     if (preview) return
-    void api<PingResult>(`/reading/${encodeURIComponent(id)}/ping`, { method: 'POST', body: { page: pageRef.current, pause: true }, keepalive: true })
-      .then((r) => setProgress(r.progress))
+    const sent = [...unsent.current]
+    void api<PingResult>(`/reading/${encodeURIComponent(id)}/ping`, { method: 'POST', body: { page: pageRef.current, pause: true, pages: sent }, keepalive: true })
+      .then((r) => {
+        for (const n of sent) unsent.current.delete(n)
+        setProgress(r.progress)
+      })
       .catch(() => {})
   }, [id, preview])
 
@@ -263,7 +275,17 @@ function Reader({ id, t }: { id: string; t: Today }) {
   const secs = (progress?.activeSecs ?? 0) + (running ? Math.min(MAX_GAP_SECS, Math.max(0, Math.round((now - synced) / 1000))) : 0)
   const goal = t.minMinutes * 60
   const total = last - first + 1
-  const seen = progress?.pagesSeen.length ?? 0
+  // A page shown for DWELL_MS while the clock runs is opened: reported with the next ping, counted now.
+  useEffect(() => {
+    if (!running) return
+    const t = window.setTimeout(() => {
+      unsent.current.add(page)
+      setOpened((o) => (o.has(page) ? o : new Set(o).add(page)))
+    }, DWELL_MS)
+    return () => window.clearTimeout(t)
+  }, [page, running])
+  const seenPages = new Set([...(progress?.pagesSeen ?? []), ...[...opened].filter((n) => n >= first && n <= last)])
+  const seen = seenPages.size
 
   useEffect(() => {
     if (check && !check.overdue) navigator.vibrate?.(200)
@@ -334,88 +356,93 @@ function Reader({ id, t }: { id: string; t: Today }) {
         )
       }
     >
-      {!preview && progress && (
-        <section className="mx-auto mt-3 w-full max-w-3xl shrink-0 px-4">
-          <div className="rounded-2xl bg-surface p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-sm text-slate">Day {t.day}</p>
-                <p className="font-semibold">
-                  Pages {first}–{last}
-                </p>
+      {/* Phones: progress on top, then the page. Desktop: progress in a side column, so the page gets the full height. */}
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row lg:gap-6 lg:px-6 lg:pt-4">
+        {!preview && progress && (
+          <section className="mx-auto mt-3 w-full max-w-3xl shrink-0 px-4 lg:m-0 lg:w-80 lg:max-w-none lg:overflow-y-auto lg:px-0">
+            <div className="rounded-2xl bg-surface p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm text-slate">Day {t.day}</p>
+                  <p className="font-semibold">
+                    Pages {first}–{last}
+                  </p>
+                </div>
+                <QuizButton progress={progress} onOpen={() => setQuizOpen(true)} />
               </div>
-              <QuizButton progress={progress} onOpen={() => setQuizOpen(true)} />
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+                <Meter label="Reading time" value={`${mins(Math.min(secs, goal))} of ${t.minMinutes} min`} pct={secs / goal} />
+                <Meter label="Pages opened" value={`${seen} of ${total}`} pct={seen / total} />
+              </div>
+              {progress.quiz === 'locked' && (
+                <p className="mt-3 text-sm text-slate">
+                  Open every page and read for {t.minMinutes} minutes to unlock the quiz. Time only counts with this page open, and every 10 minutes we’ll ask if you’re still reading.
+                </p>
+              )}
             </div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <Meter label="Reading time" value={`${mins(Math.min(secs, goal))} of ${t.minMinutes} min`} pct={secs / goal} />
-              <Meter label="Pages opened" value={`${seen} of ${total}`} pct={seen / total} />
-            </div>
-            {progress.quiz === 'locked' && (
-              <p className="mt-3 text-sm text-slate">
-                Open every page and read for {t.minMinutes} minutes to unlock the quiz. Time only counts with this page open, and every 10 minutes we’ll ask if you’re still reading.
-              </p>
-            )}
-          </div>
-        </section>
-      )}
-
-      <section className="mt-3 min-h-0 w-full flex-1 px-4">
-        {t.book.format === 'pdf' ? (
-          <PdfView id={id} page={page} chunkPages={t.book.chunkPages} pageCount={t.book.pageCount} zoom={ZOOMS[zoom].scale} />
-        ) : (
-          <div className="h-full overflow-y-auto">
-            <div className="mx-auto" style={{ maxWidth: ZOOMS[zoom].textWidth }}>
-              <TextView id={id} page={page} first={first} last={last} />
-            </div>
-          </div>
+          </section>
         )}
-      </section>
 
-      <nav
-        aria-label="Reader controls"
-        className="z-20 mx-auto my-3 flex w-fit max-w-[calc(100%-2rem)] shrink-0 items-center gap-1 rounded-full bg-ink p-1.5 text-white shadow-(--shadow-sheet)"
-      >
-        <button type="button" onClick={() => go(page - 1)} disabled={page <= first} aria-label="Previous page" className="grid size-10 place-items-center rounded-full hover:bg-white/10 disabled:opacity-30">
-          <ChevronLeft size={20} />
-        </button>
-        <form
-          className="flex items-center gap-1.5 px-1 text-sm font-semibold tabular"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const n = Number(jump)
-            if (Number.isFinite(n) && n > 0) go(n)
-            setJump('')
-          }}
-        >
-          <label htmlFor="page-jump" className="sr-only">
-            Go to page
-          </label>
-          <input
-            id="page-jump"
-            inputMode="numeric"
-            value={jump}
-            onChange={(e) => setJump(e.target.value.replace(/\D/g, '').slice(0, 5))}
-            onBlur={() => setJump('')}
-            placeholder={String(page)}
-            className="h-9 w-14 rounded-lg bg-white/10 text-center text-white placeholder:text-white focus:bg-white/10 focus:outline-none focus:placeholder:text-white/70"
-          />
-          <span className="text-white/70">of {last}</span>
-          {!preview && progress?.pagesSeen.includes(page) && <Check size={15} aria-label="Opened" className="text-calm" />}
-        </form>
-        <button type="button" onClick={() => go(page + 1)} disabled={page >= last} aria-label="Next page" className="grid size-10 place-items-center rounded-full hover:bg-white/10 disabled:opacity-30">
-          <ChevronRight size={20} />
-        </button>
-        <span className="mx-1 h-6 w-px bg-white/10" aria-hidden />
-        <button type="button" onClick={() => setZoomSaved(zoom - 1)} disabled={zoom === 0} aria-label="Smaller" className="grid size-10 place-items-center rounded-full hover:bg-white/10 disabled:opacity-30">
-          <Minus size={18} />
-        </button>
-        <span className="w-12 text-center text-sm font-semibold tabular" aria-live="polite">
-          {ZOOMS[zoom].label}
-        </span>
-        <button type="button" onClick={() => setZoomSaved(zoom + 1)} disabled={zoom === ZOOMS.length - 1} aria-label="Bigger" className="grid size-10 place-items-center rounded-full hover:bg-white/10 disabled:opacity-30">
-          <Plus size={18} />
-        </button>
-      </nav>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <section className="mt-3 min-h-0 w-full flex-1 px-4 lg:mt-0 lg:px-0">
+            {t.book.format === 'pdf' ? (
+              <PdfView id={id} page={page} chunkPages={t.book.chunkPages} pageCount={t.book.pageCount} zoom={ZOOMS[zoom].scale} />
+            ) : (
+              <div className="h-full overflow-y-auto">
+                <div className="mx-auto" style={{ maxWidth: ZOOMS[zoom].textWidth }}>
+                  <TextView id={id} page={page} first={first} last={last} />
+                </div>
+              </div>
+            )}
+          </section>
+
+          <nav
+            aria-label="Reader controls"
+            className="z-20 mx-auto my-3 flex w-fit max-w-[calc(100%-2rem)] shrink-0 items-center gap-1 rounded-full bg-ink p-1.5 text-white shadow-(--shadow-sheet)"
+          >
+            <button type="button" onClick={() => go(page - 1)} disabled={page <= first} aria-label="Previous page" className="grid size-10 place-items-center rounded-full hover:bg-white/10 disabled:opacity-30">
+              <ChevronLeft size={20} />
+            </button>
+            <form
+              className="flex items-center gap-1.5 px-1 text-sm font-semibold tabular"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const n = Number(jump)
+                if (Number.isFinite(n) && n > 0) go(n)
+                setJump('')
+              }}
+            >
+              <label htmlFor="page-jump" className="sr-only">
+                Go to page
+              </label>
+              <input
+                id="page-jump"
+                inputMode="numeric"
+                value={jump}
+                onChange={(e) => setJump(e.target.value.replace(/\D/g, '').slice(0, 5))}
+                onBlur={() => setJump('')}
+                placeholder={String(page)}
+                className="h-9 w-14 rounded-lg bg-white/10 text-center text-white placeholder:text-white focus:bg-white/10 focus:outline-none focus:placeholder:text-white/70"
+              />
+              <span className="text-white/70">of {last}</span>
+              {!preview && seenPages.has(page) && <Check size={15} aria-label="Opened" className="text-calm" />}
+            </form>
+            <button type="button" onClick={() => go(page + 1)} disabled={page >= last} aria-label="Next page" className="grid size-10 place-items-center rounded-full hover:bg-white/10 disabled:opacity-30">
+              <ChevronRight size={20} />
+            </button>
+            <span className="mx-1 h-6 w-px bg-white/10" aria-hidden />
+            <button type="button" onClick={() => setZoomSaved(zoom - 1)} disabled={zoom === 0} aria-label="Smaller" className="grid size-10 place-items-center rounded-full hover:bg-white/10 disabled:opacity-30">
+              <Minus size={18} />
+            </button>
+            <span className="w-12 text-center text-sm font-semibold tabular" aria-live="polite">
+              {ZOOMS[zoom].label}
+            </span>
+            <button type="button" onClick={() => setZoomSaved(zoom + 1)} disabled={zoom === ZOOMS.length - 1} aria-label="Bigger" className="grid size-10 place-items-center rounded-full hover:bg-white/10 disabled:opacity-30">
+              <Plus size={18} />
+            </button>
+          </nav>
+        </div>
+      </div>
 
       {check && <CheckModal overdue={overdue} left={checkLeft ?? 0} onAnswer={answer} />}
       {quizOpen && progress && (
