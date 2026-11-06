@@ -17,8 +17,8 @@ export function Approvals() {
         title="Approvals"
         intro="High-impact actions wait here for a second admin: restricting accounts, confirming large failures and changing penalty rules. You can’t approve your own request."
       />
-      {loading ? <div className="rounded-3xl bg-surface px-6 py-16 text-center ring-1 ring-line/70">Loading approvals…</div> : approvals.length === 0 ? (
-        <div className="rounded-3xl bg-surface px-6 py-16 text-center ring-1 ring-line/70">
+      {loading ? <div className="rounded-3xl bg-surface px-6 py-16 text-center">Loading approvals…</div> : approvals.length === 0 ? (
+        <div className="rounded-3xl bg-surface px-6 py-16 text-center">
           <KeyRound className="mx-auto text-slate" size={26} />
           <h2 className="mt-3 text-2xl font-bold">Nothing waiting</h2>
           <p className="mt-1 text-slate">Requests from other admins will appear here.</p>
@@ -28,7 +28,7 @@ export function Approvals() {
           {approvals.map((a) => {
             const mine = a.requestedById === session?.id
             return (
-              <li key={a.id} className="flex flex-col gap-4 rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:flex-row sm:items-center sm:p-6">
+              <li key={a.id} className="flex flex-col gap-4 rounded-3xl bg-surface p-5 sm:flex-row sm:items-center sm:p-6">
                 <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gold-soft text-gold-ink">
                   <KeyRound size={20} />
                 </span>

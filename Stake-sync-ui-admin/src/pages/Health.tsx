@@ -32,7 +32,7 @@ export function Health() {
         {providers.map((p) => {
           const st = statusStyle[p.status]
           return (
-            <li key={p.provider} className={cx('rounded-3xl bg-surface p-5 ring-1', p.status === 'operational' ? 'ring-line/70' : 'ring-gold/50')}>
+            <li key={p.provider} className={cx('rounded-3xl bg-surface p-5 ring-1', p.status === 'operational' ? 'ring-line' : 'ring-gold/40')}>
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-2.5 font-semibold">
                   <ProviderMark provider={p.provider} size={20} /> {p.provider}
@@ -62,7 +62,7 @@ export function Health() {
       </ul>
 
       <div className="mt-8 grid gap-5 xl:grid-cols-[1fr_1fr]">
-        <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7">
+        <section className="rounded-3xl bg-surface p-5 sm:p-7">
           <h2 className="text-xl font-bold">Declare an outage</h2>
           <p className="mt-1 text-[15px] text-slate">Every check from this source in the window becomes “provider down”. No strikes or penalties can apply to them.</p>
           <div className="mt-5 space-y-4">
@@ -97,7 +97,7 @@ export function Health() {
           </div>
         </section>
 
-        <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7">
+        <section className="rounded-3xl bg-surface p-5 sm:p-7">
           <h2 className="text-xl font-bold">Outage history</h2>
           <ul className="mt-4 divide-y divide-line">
             {outages.map((o) => (

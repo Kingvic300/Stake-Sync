@@ -87,7 +87,7 @@ export function Team() {
         </p>
       )}
 
-      {loading ? <PanelSkeleton className="mt-8" rows={5} /> : <div className="overflow-x-auto rounded-3xl bg-surface ring-1 ring-line/70">
+      {loading ? <PanelSkeleton className="mt-8" rows={5} /> : <div className="overflow-x-auto rounded-3xl bg-surface">
         <table className="w-full text-[15px]">
           <thead>
             <tr className="border-b border-line text-left text-sm text-slate">
@@ -128,7 +128,7 @@ export function Team() {
       </div>}
 
       <h2 className="mt-10 text-2xl font-bold">What each role can do</h2>
-      <div className="mt-4 overflow-x-auto rounded-3xl bg-surface ring-1 ring-line/70">
+      <div className="mt-4 overflow-x-auto rounded-3xl bg-surface">
         <table className="w-full text-[15px]">
           <thead>
             <tr className="border-b border-line text-left text-sm text-slate">
@@ -142,7 +142,7 @@ export function Team() {
           </thead>
           <tbody className="divide-y divide-line">
             {permissions.map((p) => (
-              <tr key={p.action} className={cx(p.roles.length === 0 && 'bg-ground/70')}>
+              <tr key={p.action} className={cx(p.roles.length === 0 && 'bg-ground')}>
                 <td className="px-5 py-3 font-medium">
                   {p.action}
                   {p.roles.length === 0 && <span className="block text-sm font-normal text-slate">Handled only by the escrow program</span>}
@@ -152,7 +152,7 @@ export function Team() {
                     {p.roles.includes(r) ? (
                       <Check size={17} strokeWidth={3} className="mx-auto text-calm" aria-label="Allowed" />
                     ) : (
-                      <X size={15} className="mx-auto text-slate/40" aria-label="Not allowed" />
+                      <X size={15} className="mx-auto text-slate" aria-label="Not allowed" />
                     )}
                   </td>
                 ))}

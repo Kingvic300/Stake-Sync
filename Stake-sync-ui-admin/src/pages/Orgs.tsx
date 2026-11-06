@@ -52,7 +52,7 @@ export function Orgs() {
         </section>
       )}
 
-      <div className="mt-8 overflow-x-auto rounded-3xl bg-surface ring-1 ring-line/70">
+      <div className="mt-8 overflow-x-auto rounded-3xl bg-surface">
         <table className="w-full text-[15px]">
           <thead>
             <tr className="border-b border-line text-left text-sm text-slate">

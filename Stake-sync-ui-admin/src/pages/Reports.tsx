@@ -18,15 +18,15 @@ export function Reports() {
   return (
     <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16">
       <PageHeader title="Reports" intro="Chat messages reported by members across all challenges. Organization moderators handle their own; these are platform-wide." />
-      {loading ? <div className="rounded-3xl bg-surface px-6 py-16 text-center ring-1 ring-line/70">Loading reports…</div> : list.length === 0 ? (
-        <div className="rounded-3xl bg-surface px-6 py-16 text-center ring-1 ring-line/70">
+      {loading ? <div className="rounded-3xl bg-surface px-6 py-16 text-center">Loading reports…</div> : list.length === 0 ? (
+        <div className="rounded-3xl bg-surface px-6 py-16 text-center">
           <Check className="mx-auto text-calm" size={28} />
           <h2 className="mt-3 text-2xl font-bold">No open reports</h2>
         </div>
       ) : (
         <ul className="space-y-3">
           {list.map((r) => (
-            <li key={r.id} className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-6">
+            <li key={r.id} className="rounded-3xl bg-surface p-5 sm:p-6">
               <div className="flex flex-wrap items-center gap-3">
                 <Avatar person={r.author} size={36} />
                 <div className="min-w-0 flex-1">

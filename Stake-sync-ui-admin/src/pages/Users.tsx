@@ -83,7 +83,7 @@ export function Users() {
               type="button"
               aria-pressed={filter === k}
               onClick={() => setFilter(k)}
-              className={cx('h-9 rounded-full px-4 text-sm font-semibold ring-1 ring-inset', filter === k ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate/40')}
+              className={cx('h-9 rounded-full px-4 text-sm font-semibold ring-1 ring-inset', filter === k ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate')}
             >
               {l}
               {chipCount(k) !== undefined && <span className="ml-1.5 tabular opacity-70">{chipCount(k)!.toLocaleString('en-US')}</span>}
@@ -92,7 +92,7 @@ export function Users() {
         </div>
       </div>
 
-      <div className="mt-5 overflow-x-auto rounded-3xl bg-surface ring-1 ring-line/70">
+      <div className="mt-5 overflow-x-auto rounded-3xl bg-surface">
         <table className="w-full text-[15px]">
           <thead>
             <tr className="border-b border-line text-left text-sm text-slate">
@@ -107,7 +107,7 @@ export function Users() {
           </thead>
           <tbody className="divide-y divide-line">
             {loading ? <tr><td colSpan={7} className="px-5 py-4"><PanelSkeleton rows={4} /></td></tr> : list.map((u) => (
-              <tr key={u.person.handle} className="cursor-pointer hover:bg-ground/60" onClick={() => setParams({ u: u.person.handle })}>
+              <tr key={u.person.handle} className="cursor-pointer hover:bg-ground" onClick={() => setParams({ u: u.person.handle })}>
                 <td className="px-5 py-3">
                   <button type="button" className="flex items-center gap-3 text-left" onClick={() => setParams({ u: u.person.handle })}>
                     <Avatar person={u.person} size={32} />
@@ -186,7 +186,7 @@ function UserSheet({ u, onClose, onAct }: { u: AdminUser; onClose: () => void; o
           </div>
         </div>
       </div>
-      <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line ring-1 ring-line sm:grid-cols-4">
+      <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line sm:grid-cols-4">
         {[
           ['Level', u.level],
           ['Active', String(u.active)],

@@ -11,8 +11,8 @@ export function Logo({ className, to = '/', invert, admin = true }: { className?
         <rect x="7" y="17" width="8" height="8" rx="2" className="fill-cobalt" />
         <rect x="17" y="17" width="8" height="8" rx="2" className="fill-gold" />
       </svg>
-      <span className="font-display text-[19px] font-bold tracking-tight">Stake-Sync</span>
-      {admin && <span className="rounded-md bg-ink px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-white">Admin</span>}
+      <span className="font-display text-[19px] font-bold">Stake-Sync</span>
+      {admin && <span className="rounded-md bg-ink px-1.5 py-0.5 text-[11px] font-bold text-white">Admin</span>}
     </Link>
   )
 }

@@ -67,7 +67,7 @@ export function ReasonSheet({
               key={p}
               type="button"
               onClick={() => setReason(p)}
-              className={cx('rounded-full px-3 py-1.5 text-sm font-semibold ring-1 ring-inset', reason === p ? 'bg-ink text-white ring-ink' : 'ring-line hover:ring-slate/40')}
+              className={cx('rounded-full px-3 py-1.5 text-sm font-semibold ring-1 ring-inset', reason === p ? 'bg-ink text-white ring-ink' : 'ring-line hover:ring-slate')}
             >
               {p}
             </button>

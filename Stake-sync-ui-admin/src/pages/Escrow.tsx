@@ -31,13 +31,13 @@ export function Escrow() {
 
       <div className="flex items-start gap-3 rounded-2xl bg-ink p-5 text-white">
         <Lock size={20} className="mt-0.5 shrink-0 text-gold" />
-        <p className="text-[15px] text-white/80">
+        <p className="text-[15px] text-white/70">
           <span className="font-semibold text-white">No admin role can move escrowed funds.</span> Stakes and sponsor pools are released by the program, using the rules
           locked when each challenge started. Admin authority and financial authority are kept separate.
         </p>
       </div>
 
-      <dl className="mt-6 grid grid-cols-2 overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70 lg:grid-cols-4">
+      <dl className="mt-6 grid grid-cols-2 overflow-hidden rounded-3xl bg-surface lg:grid-cols-4">
         {[
           ['Total held', usd(total)],
           ['Participant stakes', usd(Math.max(0, (overview?.escrow ?? 0) - (overview?.sponsorPools ?? 0)))],
@@ -54,7 +54,7 @@ export function Escrow() {
       <h2 className="mt-10 text-2xl font-bold">Settlement queue</h2>
       <ul className="mt-4 grid gap-4 lg:grid-cols-3">
         {settlements.map((s) => (
-          <li key={s.challenge} className="rounded-3xl bg-surface p-5 ring-1 ring-line/70">
+          <li key={s.challenge} className="rounded-3xl bg-surface p-5">
             <div className="flex items-start justify-between gap-3">
               <h3 className="font-sans text-lg font-semibold">{s.challenge}</h3>
               <Tag tone={s.status === 'Ready to settle' ? 'cobalt' : s.status === 'Settled' ? 'plain' : 'gold'}>{s.status}</Tag>
@@ -93,7 +93,7 @@ export function Escrow() {
       </ul>
 
       <div className="mt-10 grid gap-5 xl:grid-cols-[1.3fr_1fr]">
-        <section className="overflow-x-auto rounded-3xl bg-surface ring-1 ring-line/70">
+        <section className="overflow-x-auto rounded-3xl bg-surface">
           <h2 className="p-5 text-xl font-bold sm:px-6">Pools by challenge</h2>
           <table className="w-full text-[15px]">
             <thead>
@@ -121,7 +121,7 @@ export function Escrow() {
           </table>
         </section>
 
-        <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-6">
+        <section className="rounded-3xl bg-surface p-5 sm:p-6">
           <h2 className="text-xl font-bold">Transaction alerts</h2>
           <ul className="mt-4 space-y-3">
             {(data?.alerts ?? []).map((t) => (

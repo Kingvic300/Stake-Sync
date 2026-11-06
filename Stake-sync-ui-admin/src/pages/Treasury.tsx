@@ -134,7 +134,7 @@ export function Treasury() {
       />
       {!data ? (
         error ? (
-          <div className="rounded-3xl bg-surface px-5 py-12 text-center ring-1 ring-line/70">
+          <div className="rounded-3xl bg-surface px-5 py-12 text-center">
             <p className="font-semibold">The treasury didn’t load</p>
             <Button variant="secondary" className="mt-4" onClick={refresh}>
               Try again
@@ -152,7 +152,7 @@ export function Treasury() {
                   <Wallet size={20} />
                 </span>
                 <div>
-                  <p className="text-sm text-white/65">Treasury wallet · Solana {data.cluster}</p>
+                  <p className="text-sm text-white/70">Treasury wallet · Solana {data.cluster}</p>
                   {data.wallet ? (
                     <p className="mt-0.5 font-mono text-[15px] break-all">{data.wallet.address}</p>
                   ) : (
@@ -173,9 +173,9 @@ export function Treasury() {
             </div>
             <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="text-sm text-white/65">USDC in the treasury now</p>
+                <p className="text-sm text-white/70">USDC in the treasury now</p>
                 <p className="mt-1 font-display text-5xl font-bold tabular">{data.wallet?.usdc != null ? usd(data.wallet.usdc, { cents: true }) : '—'}</p>
-                {data.wallet && data.wallet.usdc == null && <p className="mt-1 text-sm text-white/65">Balance unavailable: the wallet has no USDC account yet, or the network didn’t answer.</p>}
+                {data.wallet && data.wallet.usdc == null && <p className="mt-1 text-sm text-white/70">Balance unavailable: the wallet has no USDC account yet, or the network didn’t answer.</p>}
               </div>
               {data.program?.matches && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-sm font-semibold">
@@ -186,7 +186,7 @@ export function Treasury() {
           </section>
           <WalletStatus t={data} />
 
-          <div className="mt-4 flex items-start gap-3 rounded-2xl bg-surface p-4 text-[15px] text-slate ring-1 ring-line/70">
+          <div className="mt-4 flex items-start gap-3 rounded-2xl bg-surface p-4 text-[15px] text-slate">
             <Lock size={18} className="mt-0.5 shrink-0 text-ink" />
             <p>
               <span className="font-semibold text-ink">Nobody can move this money from the admin app.</span> The treasury is a company wallet (a multisig such as Squads is
@@ -195,7 +195,7 @@ export function Treasury() {
           </div>
 
           <h2 className="mt-10 text-2xl font-bold">Paid to the treasury</h2>
-          <dl className="mt-4 grid grid-cols-2 overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70 lg:grid-cols-5">
+          <dl className="mt-4 grid grid-cols-2 overflow-hidden rounded-3xl bg-surface lg:grid-cols-5">
             {[
               ['Revenue, all time', usd(data.totals.allTime, { cents: true }), `${data.totals.challenges} settled challenge${data.totals.challenges === 1 ? '' : 's'}`],
               ['Last 30 days', usd(data.totals.last30, { cents: true }), null],
@@ -212,7 +212,7 @@ export function Treasury() {
           </dl>
 
           <section className="mt-10 grid gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
-            <div className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-6">
+            <div className="rounded-3xl bg-surface p-5 sm:p-6">
               <h2 className="text-2xl font-bold">Health checks</h2>
               <ul className="mt-4 divide-y divide-line">
                 {healthChecks(data).map((c) => (
@@ -237,7 +237,7 @@ export function Treasury() {
               </ul>
             </div>
 
-            <div className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-6">
+            <div className="rounded-3xl bg-surface p-5 sm:p-6">
               <h2 className="text-2xl font-bold">Platform hot wallet</h2>
               <p className="mt-1 text-sm text-slate">Pays network fees and holds organization sponsor fees until each challenge ends. Keep it lean: it signs automatically.</p>
               {data.liquidity.platformWallet ? (
@@ -277,9 +277,9 @@ export function Treasury() {
             <h2 className="text-2xl font-bold">Settled challenges</h2>
             <p className="mt-1 text-slate">What each challenge paid the treasury when it settled, read from the escrow program.</p>
             {data.recent.length === 0 ? (
-              <p className="mt-4 rounded-2xl bg-surface px-4 py-10 text-center text-slate ring-1 ring-line/70">Nothing yet.</p>
+              <p className="mt-4 rounded-2xl bg-surface px-4 py-10 text-center text-slate">Nothing yet.</p>
             ) : (
-              <ul className="mt-4 divide-y divide-line overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70">
+              <ul className="mt-4 divide-y divide-line overflow-hidden rounded-3xl bg-surface">
                 {data.recent.map((c) => (
                   <li key={c.id} className="grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-1 px-5 py-4 sm:grid-cols-[1fr_auto_auto]">
                     <div className="min-w-0">
@@ -300,7 +300,7 @@ export function Treasury() {
             )}
           </section>
 
-          <section className="mt-10 rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-6">
+          <section className="mt-10 rounded-3xl bg-surface p-5 sm:p-6">
             <h2 className="text-2xl font-bold">Changing the treasury</h2>
             <p className="mt-1 text-slate">
               This is deliberately not a button here. Each challenge records the treasury when it’s created and can only ever pay that wallet, so a change applies to new challenges;

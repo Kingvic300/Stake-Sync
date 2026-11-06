@@ -114,7 +114,7 @@ export function Disputes() {
       />
 
       {loading ? <div className="mt-6"><PanelSkeleton rows={6} /></div> : list.length === 0 ? (
-        <div className="mt-6 rounded-3xl bg-surface px-6 py-16 text-center ring-1 ring-line/70">
+        <div className="mt-6 rounded-3xl bg-surface px-6 py-16 text-center">
           <Check className="mx-auto text-calm" size={28} />
           <h2 className="mt-3 text-2xl font-bold">Nothing here</h2>
           <p className="mt-1 text-slate">{filter === 'open' ? 'Every dispute has been decided or is waiting on the user.' : 'No disputes in this list.'}</p>
@@ -133,13 +133,13 @@ export function Disputes() {
                     onClick={() => setSelected(d.id)}
                     className={cx(
                       'w-full rounded-2xl p-4 text-left ring-1 ring-inset transition-[background-color,box-shadow]',
-                      on ? 'bg-surface shadow-(--shadow-lift) ring-cobalt' : 'bg-surface/60 ring-line hover:bg-surface',
+                      on ? 'bg-surface shadow-(--shadow-lift) ring-cobalt' : 'bg-surface ring-line hover:bg-surface',
                     )}
                   >
                     <div className="flex items-center gap-2.5">
                       <Avatar person={d.user} size={28} />
                       <span className="min-w-0 flex-1 truncate font-semibold">{d.user.name}</span>
-                      {d.priority === 'High' && <span className="rounded-md bg-miss-soft px-1.5 py-0.5 text-xs font-bold text-miss">High</span>}
+                      {d.priority === 'High' && <span className="text-xs font-bold text-miss">High</span>}
                     </div>
                     <div className="mt-2 truncate text-sm text-slate">
                       {d.challenge}, day {d.day}
@@ -160,7 +160,7 @@ export function Disputes() {
 
           {current && (
             <div ref={detail}>
-              <article data-case className="space-y-5 rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7">
+              <article data-case className="space-y-5 rounded-3xl bg-surface p-5 sm:p-7">
                 <header className="flex flex-wrap items-start justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <Avatar person={current.user} size={44} />
@@ -207,7 +207,7 @@ export function Disputes() {
 
                 <section>
                   <h3 className="font-sans text-sm font-semibold text-slate">Verification data</h3>
-                  <ol className="mt-3 space-y-0 overflow-hidden rounded-2xl ring-1 ring-line">
+                  <ol className="mt-3 space-y-0 overflow-hidden rounded-2xl">
                     {current.events.map((e, i) => (
                       <li key={i} className="grid gap-1 border-b border-line bg-surface px-4 py-3 text-[15px] last:border-0 sm:grid-cols-[9.5rem_8rem_1fr] sm:gap-4">
                         <span className="text-sm text-slate tabular">{stamp(e.at)}</span>

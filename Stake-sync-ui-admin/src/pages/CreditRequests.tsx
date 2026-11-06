@@ -59,7 +59,7 @@ export function CreditRequests() {
             role="tab"
             aria-selected={status === k}
             onClick={() => setStatus(k)}
-            className={cx('h-9 rounded-full px-4 text-sm font-semibold ring-1 ring-inset', status === k ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate/40')}
+            className={cx('h-9 rounded-full px-4 text-sm font-semibold ring-1 ring-inset', status === k ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate')}
           >
             {l}
             {k === 'pending' && rows && status === 'pending' && <span className="ml-1.5 tabular opacity-70">{rows.length}</span>}
@@ -71,13 +71,13 @@ export function CreditRequests() {
         {loading ? (
           <PanelSkeleton rows={4} />
         ) : !rows?.length ? (
-          <p className="rounded-3xl bg-surface p-6 text-[15px] text-slate ring-1 ring-line/70">
+          <p className="rounded-3xl bg-surface p-6 text-[15px] text-slate">
             {status === 'pending' ? 'Nothing waiting. Requests appear here when a member taps “Ask for credits” in their Wallet.' : 'None yet.'}
           </p>
         ) : (
           <ul className="space-y-3">
             {rows.map((r) => (
-              <li key={r.id} className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-6">
+              <li key={r.id} className="rounded-3xl bg-surface p-5 sm:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="flex min-w-0 items-center gap-3">
                     {r.user && <Avatar person={r.user} size={40} />}
@@ -96,7 +96,7 @@ export function CreditRequests() {
 
                 <p className="mt-4 text-[15px]">“{r.reason}”</p>
 
-                <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line ring-1 ring-line sm:grid-cols-4">
+                <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line sm:grid-cols-4">
                   {[
                     ['Balance now', usd(r.balance, { cents: true })],
                     ['Granted, last 90 days', usd(r.granted90d)],
@@ -190,7 +190,7 @@ function DecideSheet({ row, approve, onClose, onDone }: { row: CreditRequestRow;
                   type="button"
                   aria-pressed={amount === a}
                   onClick={() => setAmount(a)}
-                  className={cx('h-11 rounded-xl font-semibold tabular ring-1 ring-inset', amount === a ? 'bg-cobalt-soft ring-2 ring-cobalt' : 'ring-line hover:ring-slate/40')}
+                  className={cx('h-11 rounded-xl font-semibold tabular ring-1 ring-inset', amount === a ? 'bg-cobalt-soft ring-2 ring-cobalt' : 'ring-line hover:ring-slate')}
                 >
                   {usd(a)}
                 </button>

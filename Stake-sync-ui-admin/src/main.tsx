@@ -4,7 +4,7 @@ import { createBrowserRouter, RouterProvider } from 'react-router'
 import { AdminAuthProvider } from './auth/AdminAuthProvider'
 import { RequireAdmin } from './auth/RequireAdmin'
 import { RequireRole } from './auth/RequireRole'
-import { LOG_ROLES, FINANCE_ROLES } from './auth/roles'
+import { LOG_ROLES, FINANCE_ROLES, RISK_ROLES } from './auth/roles'
 import { AppPageSkeleton, AuthSkeleton, ListPageSkeleton } from './components/Skeleton'
 import './index.css'
 import { AdminShell } from './layouts/AdminShell'
@@ -26,6 +26,9 @@ const router = createBrowserRouter([
           { path: 'disputes', element: lazyPage(() => import('./pages/Disputes'), 'Disputes', <ListPageSkeleton />) },
           { path: 'reviews', element: <RequireRole roles={['Super admin', 'Moderator', 'Support']}>{lazyPage(() => import('./pages/Reviews'), 'Reviews', <ListPageSkeleton />)}</RequireRole> },
           { path: 'risk', element: lazyPage(() => import('./pages/Risk'), 'Risk', <ListPageSkeleton />) },
+          { path: 'security', element: <RequireRole roles={LOG_ROLES}>{lazyPage(() => import('./pages/Security'), 'Security', <ListPageSkeleton />)}</RequireRole> },
+          { path: 'blocked-ips', element: <RequireRole roles={LOG_ROLES}>{lazyPage(() => import('./pages/BlockedIps'), 'BlockedIps', <ListPageSkeleton />)}</RequireRole> },
+          { path: 'appeals', element: <RequireRole roles={RISK_ROLES}>{lazyPage(() => import('./pages/Appeals'), 'Appeals', <ListPageSkeleton />)}</RequireRole> },
           { path: 'reports', element: <RequireRole roles={['Super admin', 'Moderator']}>{lazyPage(() => import('./pages/Reports'), 'Reports', <ListPageSkeleton />)}</RequireRole> },
           { path: 'approvals', element: lazyPage(() => import('./pages/Approvals'), 'Approvals', <ListPageSkeleton />) },
           { path: 'users', element: lazyPage(() => import('./pages/Users'), 'Users', <ListPageSkeleton />) },

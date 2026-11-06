@@ -67,7 +67,7 @@ export function Challenges() {
             type="button"
             aria-pressed={filter === k}
             onClick={() => setFilter(k)}
-            className={cx('h-9 rounded-full px-4 text-sm font-semibold ring-1 ring-inset', filter === k ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate/40')}
+            className={cx('h-9 rounded-full px-4 text-sm font-semibold ring-1 ring-inset', filter === k ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate')}
           >
             {l}
             {chipCount[k] !== undefined && <span className="ml-1.5 tabular opacity-70">{chipCount[k].toLocaleString('en-US')}</span>}
@@ -75,7 +75,7 @@ export function Challenges() {
         ))}
       </div>
 
-      <div className="mt-5 overflow-x-auto rounded-3xl bg-surface ring-1 ring-line/70">
+      <div className="mt-5 overflow-x-auto rounded-3xl bg-surface">
         <table className="w-full text-[15px]">
           <thead>
             <tr className="border-b border-line text-left text-sm text-slate">
@@ -90,7 +90,7 @@ export function Challenges() {
           </thead>
           <tbody className="divide-y divide-line">
             {loading ? <tr><td colSpan={7} className="px-5 py-4"><PanelSkeleton rows={5} /></td></tr> : list.map((c) => (
-              <tr key={c.id} className="cursor-pointer hover:bg-ground/60" onClick={() => setParams({ c: c.id })}>
+              <tr key={c.id} className="cursor-pointer hover:bg-ground" onClick={() => setParams({ c: c.id })}>
                 <td className="px-5 py-3">
                   <button type="button" className="text-left" onClick={() => setParams({ c: c.id })}>
                     <span className="flex items-center gap-2 font-semibold">
@@ -163,7 +163,7 @@ function ChallengeSheet({ c, paused, canCancel, onClose, onAct }: { c: AdminChal
           <AlertTriangle size={18} className="mt-0.5 shrink-0" /> {c.flagged}
         </p>
       )}
-      <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line ring-1 ring-line">
+      <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line">
         {[
           ['Participants', c.participants.toLocaleString('en-US')],
           ['In escrow', usd(c.escrow)],

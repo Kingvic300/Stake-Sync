@@ -6,7 +6,7 @@ import { Sheet } from '../components/Sheet'
 import { Bone } from '../components/Skeleton'
 import { Tabs } from '../components/Tabs'
 import { Button, PageHeader, Panel, Tag, Toggle } from '../components/ui'
-import { securityLabels, type LogDetail, type LogEntry, type LogLevel, type LogStats } from '../data/logs'
+import { securityLabel, type LogDetail, type LogEntry, type LogLevel, type LogStats } from '../data/logs'
 import { apiEnabled } from '../lib/api'
 import { compact, cx } from '../lib/format'
 import { inputClass } from '../lib/styles'
@@ -41,13 +41,13 @@ function securityDetail(l: LogEntry) {
   const parts = [typeof l.meta.email === 'string' ? l.meta.email : null, l.user ? `@${l.user.handle}` : null, l.path ? l.path.split('?')[0] : null]
   const extra = parts.filter(Boolean).join(' · ')
   if (extra) return extra
-  return l.message !== (securityLabels[l.context] ?? '') ? l.message : (l.ip ?? '')
+  return l.message !== securityLabel(l.context) ? l.message : (l.ip ?? '')
 }
 
 /** One line: what happened, in words people can scan. */
 function summary(l: LogEntry) {
   if (l.kind === 'request') return `${l.method} ${l.path?.split('?')[0]}`
-  if (l.kind === 'security') return securityLabels[l.context] ?? l.message
+  if (l.kind === 'security') return securityLabel(l.context)
   return l.message
 }
 
@@ -92,7 +92,7 @@ function Stats({ stats }: { stats: LogStats | null }) {
     { label: 'Requests, 24h', value: compact(stats.requests), sub: `${compact(stats.clientErrors)} were 4xx` },
     { label: 'Server error rate', value: `${stats.errorRate}%`, sub: `${stats.serverErrors} responses were 5xx`, bad: stats.errorRate >= 1 },
     { label: 'Response time', value: ms(stats.p95), sub: `p95 · median ${ms(stats.p50)}`, bad: stats.p95 >= 2000 },
-    { label: 'Security events', value: compact(stats.security), sub: stats.securityEvents[0] ? `Most: ${securityLabels[stats.securityEvents[0].event] ?? stats.securityEvents[0].event}` : 'None', warn: stats.security > 0 },
+    { label: 'Security events', value: compact(stats.security), sub: stats.securityEvents[0] ? `Most: ${securityLabel(stats.securityEvents[0].event)}` : 'None', warn: stats.security > 0 },
     { label: 'Open errors', value: stats.openErrors, sub: 'Grouped by cause', to: '/errors', bad: stats.openErrors > 0 },
   ]
   return (
@@ -107,7 +107,7 @@ function Stats({ stats }: { stats: LogStats | null }) {
             </>
           )
           return (
-            <li key={c.label} className={cx('rounded-3xl bg-surface p-4 ring-1 ring-line/70 sm:p-5', i === cards.length - 1 && 'col-span-2 xl:col-span-1')}>
+            <li key={c.label} className={cx('rounded-3xl bg-surface p-4 sm:p-5', i === cards.length - 1 && 'col-span-2 xl:col-span-1')}>
               {c.to ? (
                 <Link to={c.to} className="block rounded-xl">
                   {body}
@@ -149,7 +149,7 @@ function Stats({ stats }: { stats: LogStats | null }) {
                 {stats.securityEvents.length === 0 && <li className="text-slate">None in the last 24 hours</li>}
                 {stats.securityEvents.map((s) => (
                   <li key={s.event} className="flex justify-between gap-3">
-                    <span className="truncate text-slate">{securityLabels[s.event] ?? s.event}</span>
+                    <span className="truncate text-slate">{securityLabel(s.event)}</span>
                     <span className="shrink-0 font-semibold tabular">{compact(s.count)}</span>
                   </li>
                 ))}
@@ -198,7 +198,7 @@ function Detail({ entry, onClose, onTrace }: { entry: LogEntry; onClose: () => v
   const facts: [string, string | null | undefined][] = [
     ['When', stamp(entry.at)],
     ['Type', `${kindLabel[entry.kind]} · ${levelStyle[entry.level].label}`],
-    ['Source', entry.kind === 'security' ? `${securityLabels[entry.context] ?? entry.context} (${entry.context})` : entry.context],
+    ['Source', entry.kind === 'security' ? `${securityLabel(entry.context)} (${entry.context})` : entry.context],
     ['Request', entry.method ? `${entry.method} ${entry.path}` : null],
     ['Status', entry.status ? `${entry.status}${entry.durationMs !== null ? ` in ${ms(entry.durationMs)}` : ''}` : null],
     ['Person', entry.user ? `${entry.user.name} (@${entry.user.handle})` : null],
@@ -249,7 +249,7 @@ function Detail({ entry, onClose, onTrace }: { entry: LogEntry; onClose: () => v
               <Copy size={14} /> Copy
             </button>
           </div>
-          <pre className="mt-2 max-h-72 overflow-auto rounded-2xl bg-ink p-4 text-[12.5px] leading-relaxed text-white/90">{detail.stack}</pre>
+          <pre className="mt-2 max-h-72 overflow-auto rounded-2xl bg-ink p-4 text-[12.5px] leading-relaxed text-white/70">{detail.stack}</pre>
         </>
       )}
       {entry.errorGroupId && (
@@ -260,7 +260,7 @@ function Detail({ entry, onClose, onTrace }: { entry: LogEntry; onClose: () => v
       {detail && detail.related.length > 0 && (
         <>
           <p className="mt-6 text-sm font-semibold">Same request</p>
-          <ul className="mt-2 divide-y divide-line rounded-2xl ring-1 ring-line/70">
+          <ul className="mt-2 divide-y divide-line rounded-2xl">
             {detail.related.map((r) => (
               <li key={r.id} className="flex items-start gap-3 px-4 py-2.5 text-sm">
                 <span className={cx('mt-1.5 size-2 shrink-0 rounded-full', levelStyle[r.level].dot)} />
@@ -279,10 +279,10 @@ function Detail({ entry, onClose, onTrace }: { entry: LogEntry; onClose: () => v
  * Every request, app message and security event the API records. Searchable, filterable, and live.
  * IP addresses are personal data: this page is for Super admins and Risk analysts only.
  */
-export function ServerLog() {
+export function ServerLog({ only }: { only?: 'security' } = {}) {
   const toast = useToast()
   const [params, setParams] = useSearchParams()
-  const [kind, setKind] = useState<KindTab>((params.get('kind') as KindTab) ?? 'all')
+  const [kind, setKind] = useState<KindTab>(only ?? (params.get('kind') as KindTab) ?? 'all')
   const [level, setLevel] = useState(params.get('level') ?? 'any')
   const [status, setStatus] = useState(params.get('status') ?? 'any')
   const [q, setQ] = useState(params.get('q') ?? '')
@@ -331,8 +331,12 @@ export function ServerLog() {
   return (
     <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16">
       <PageHeader
-        title="Server log"
-        intro="Every request, app message and security event the API records. Passwords, tokens and codes are never stored."
+        title={only ? 'Security events' : 'Server log'}
+        intro={
+          only
+            ? 'Failed and blocked sign-ins, tampered requests, forged payments, scanner probes and attacks. Red ones mean an attack in progress, and accounts that tamper are flagged automatically.'
+            : 'Every request, app message and security event the API records. Passwords, tokens and codes are never stored.'
+        }
         actions={
           <>
             <label className="flex h-11 items-center gap-2.5 rounded-full px-3 text-sm font-semibold ring-1 ring-line">
@@ -347,7 +351,7 @@ export function ServerLog() {
       />
       <Stats stats={stats} />
 
-      <div className="mt-8">
+      <div className={cx('mt-8', only && 'hidden')}>
         <Tabs<KindTab>
           label="Log type"
           active={kind}
@@ -409,7 +413,7 @@ export function ServerLog() {
         </div>
       )}
 
-      <div className="mt-5 overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70">
+      <div className="mt-5 overflow-hidden rounded-3xl bg-surface">
         {error ? (
           <div className="px-5 py-12 text-center">
             <p className="font-semibold">The log didn’t load</p>
@@ -426,7 +430,7 @@ export function ServerLog() {
           <ul className="divide-y divide-line">
             {items.map((l) => (
               <li key={l.id}>
-                <button type="button" onClick={() => setOpen(l)} className="grid w-full grid-cols-[auto_1fr] items-start gap-x-4 gap-y-1 px-5 py-3 text-left text-[15px] hover:bg-ground/70 md:grid-cols-[8.5rem_6.5rem_1fr_auto_9rem]">
+                <button type="button" onClick={() => setOpen(l)} className="grid w-full grid-cols-[auto_1fr] items-start gap-x-4 gap-y-1 px-5 py-3 text-left text-[15px] hover:bg-ground md:grid-cols-[8.5rem_6.5rem_1fr_auto_9rem]">
                   <span className="text-sm whitespace-nowrap text-slate tabular">{stamp(l.at)}</span>
                   <span className="flex items-center gap-2 text-sm md:order-none">
                     <span className={cx('size-2.5 shrink-0 rounded-full', levelStyle[l.level].dot)} title={levelStyle[l.level].label} />

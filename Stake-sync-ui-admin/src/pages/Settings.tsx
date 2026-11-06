@@ -89,7 +89,7 @@ export function Settings() {
       <PageHeader title="Settings" intro="Platform rules that apply to every challenge. Changes are logged, and changes to money rules need a second admin." />
 
       <div className="grid gap-5 xl:grid-cols-2">
-        <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7">
+        <section className="rounded-3xl bg-surface p-5 sm:p-7">
           <h2 className="text-xl font-bold">Approved penalty structures</h2>
           <p className="mt-1 text-[15px] text-slate">Creators can only pick from these. Existing challenges keep the structure they started with.</p>
           <ul className="mt-5 divide-y divide-line">
@@ -111,7 +111,7 @@ export function Settings() {
           </ul>
         </section>
 
-        <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7">
+        <section className="rounded-3xl bg-surface p-5 sm:p-7">
           <h2 className="text-xl font-bold">Platform limits</h2>
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <Field label="Maximum stake" hint="USDC per participant">
@@ -131,7 +131,7 @@ export function Settings() {
           <Button className="mt-5" disabled={!data} onClick={() => setSaveLimits(true)}>Save limits</Button>
         </section>
 
-        <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7 xl:col-span-2">
+        <section className="rounded-3xl bg-surface p-5 sm:p-7 xl:col-span-2">
           <h2 className="flex items-center gap-2 text-xl font-bold"><Megaphone size={20} /> Incident banner</h2>
           <p className="mt-1 text-[15px] text-slate">Shows at the top of the member app for everyone. Use it for outages and anything that affects money.</p>
           {live && (

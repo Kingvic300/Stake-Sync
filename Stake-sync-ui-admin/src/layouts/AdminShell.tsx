@@ -1,7 +1,5 @@
 import {
-  Activity,
   BadgeCheck,
-  Bug,
   Building2,
   Camera,
   ClipboardList,
@@ -18,17 +16,15 @@ import {
   ShieldAlert,
   Trophy,
   Users,
-  Wallet as WalletIcon,
   X,
   type LucideIcon,
-  Lightbulb,
   HandCoins,
-  TrendingUp,
+  Plug,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useAdminAuth } from '../auth/context'
-import { FINANCE_ROLES, LOG_ROLES } from '../auth/roles'
+import { FINANCE_ROLES, LOG_ROLES, RISK_ROLES } from '../auth/roles'
 import { Logo } from '../components/Logo'
 import { ScrollToTop } from '../components/ScrollToTop'
 import { Avatar } from '../components/ui'
@@ -39,12 +35,26 @@ import { useAdminApi } from '../lib/useAdminApi'
 import { useAdmin } from '../state/context'
 import { useToast } from '../toast/context'
 
-interface NavItem {
+interface NavPage {
   to: string
   label: string
-  icon: LucideIcon
   count?: number
 }
+
+/** One sidebar entry. With `pages`, it's a section: the entry opens the first page, and a tab bar links the rest. */
+interface NavItem extends NavPage {
+  icon: LucideIcon
+  pages?: NavPage[]
+}
+
+/** A sidebar entry made from pages the person can open; dropped when there are none. */
+function section(label: string, icon: LucideIcon, pages: NavPage[]): NavItem[] {
+  if (!pages.length) return []
+  const count = pages.reduce((n, p) => n + (p.count ?? 0), 0)
+  return [{ to: pages[0].to, label, icon, count, pages }]
+}
+
+const inSection = (n: NavItem, pathname: string) => (n.pages ?? [n]).some((p) => (p.to === '/' ? pathname === '/' : pathname === p.to || pathname.startsWith(`${p.to}/`)))
 
 function useNav(): { title: string; items: NavItem[] }[] {
   const { disputes, reviews, risks, reports, approvals } = useAdmin()
@@ -54,8 +64,10 @@ function useNav(): { title: string; items: NavItem[] }[] {
   const seesReviews = Boolean(session && ['Super admin', 'Moderator', 'Support'].includes(session.role))
   const seesReports = Boolean(session && ['Super admin', 'Moderator'].includes(session.role))
   const seesTeam = session?.role === 'Super admin'
+  const seesAppeals = Boolean(session && RISK_ROLES.includes(session.role))
   const open = (s: string) => s !== 'Approved' && s !== 'Failure confirmed'
   const creditRequests = useAdminApi<{ id: string }[]>('/admin/credit-requests?status=pending').data
+  const appeals = useAdminApi<{ id: string }[]>(seesAppeals ? '/admin/appeals?status=pending' : null).data
   return [
     { title: '', items: [{ to: '/', label: 'Overview', icon: Gauge }] },
     {
@@ -63,7 +75,6 @@ function useNav(): { title: string; items: NavItem[] }[] {
       items: [
         { to: '/disputes', label: 'Disputes', icon: Scale, count: disputes.filter((d) => open(d.status)).length },
         ...(seesReviews ? [{ to: '/reviews', label: 'Proof reviews', icon: Camera, count: reviews.length }] : []),
-        { to: '/risk', label: 'Risk and Sybil', icon: ShieldAlert, count: risks.filter((r) => r.status === 'Open').length },
         ...(seesReports ? [{ to: '/reports', label: 'Reports', icon: Flag, count: reports.length }] : []),
         { to: '/approvals', label: 'Approvals', icon: KeyRound, count: approvals.length },
         { to: '/credit-requests', label: 'Credit requests', icon: HandCoins, count: creditRequests?.length ?? 0 },
@@ -75,27 +86,35 @@ function useNav(): { title: string; items: NavItem[] }[] {
         { to: '/users', label: 'Users', icon: Users },
         { to: '/challenges', label: 'Challenges', icon: Trophy },
         { to: '/organizations', label: 'Organizations', icon: Building2 },
-        { to: '/health', label: 'Verification health', icon: Activity },
-        { to: '/app-requests', label: 'App requests', icon: Lightbulb },
+        ...section('Integrations', Plug, [
+          { to: '/health', label: 'Verification health' },
+          { to: '/app-requests', label: 'App requests' },
+        ]),
       ],
     },
     {
-      title: 'Money',
+      title: 'Protect',
       items: [
-        ...(seesFinance ? [{ to: '/escrow', label: 'Escrow and settlements', icon: Landmark }, { to: '/revenue', label: 'Revenue', icon: TrendingUp }, { to: '/treasury', label: 'Treasury', icon: WalletIcon }] : []),
+        ...section('Security', ShieldAlert, [
+          ...(seesLogs ? [{ to: '/security', label: 'Events' }, { to: '/blocked-ips', label: 'Blocked IPs' }] : []),
+          ...(seesAppeals ? [{ to: '/appeals', label: 'Appeals', count: appeals?.length ?? 0 }] : []),
+          { to: '/risk', label: 'Risk and Sybil', count: risks.filter((r) => r.status === 'Open').length },
+        ]),
+        ...(seesFinance
+          ? section('Money', Landmark, [
+              { to: '/escrow', label: 'Escrow and settlements' },
+              { to: '/revenue', label: 'Revenue' },
+              { to: '/treasury', label: 'Treasury' },
+            ])
+          : []),
+        ...(seesLogs
+          ? section('Logs', ScrollText, [
+              { to: '/logs', label: 'Server log' },
+              { to: '/errors', label: 'Errors' },
+            ])
+          : []),
       ],
     },
-    ...(seesLogs
-      ? [
-          {
-            title: 'System',
-            items: [
-              { to: '/logs', label: 'Server log', icon: ScrollText },
-              { to: '/errors', label: 'Error log', icon: Bug },
-            ],
-          },
-        ]
-      : []),
     {
       title: 'Governance',
       items: [
@@ -106,8 +125,37 @@ function useNav(): { title: string; items: NavItem[] }[] {
   ]
 }
 
+/** The tab bar for a section's pages (Security, Money, Logs, Integrations), above the page. */
+function SectionTabs() {
+  const { pathname } = useLocation()
+  const current = useNav()
+    .flatMap((g) => g.items)
+    .find((n) => n.pages && n.pages.length > 1 && inSection(n, pathname))
+  if (!current?.pages) return null
+  return (
+    <nav aria-label={current.label} className="mx-auto max-w-[120rem] px-4 pt-6 sm:px-6 lg:px-12 2xl:px-16">
+      <ul className="flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none]">
+        {current.pages.map((p) => (
+          <li key={p.to}>
+            <NavLink
+              to={p.to}
+              className={({ isActive }) =>
+                cx('relative flex h-11 items-center gap-2 px-3 text-[15px] font-semibold whitespace-nowrap', isActive ? 'text-ink after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:bg-ink' : 'text-slate hover:text-ink')
+              }
+            >
+              {p.label}
+              {!!p.count && <span className="tabular text-sm text-gold-ink">{p.count}</span>}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}
+
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const groups = useNav()
+  const { pathname } = useLocation()
   return (
     <nav aria-label="Admin" className="flex flex-col gap-6 px-3 py-5">
       {groups.map((g) => (
@@ -123,11 +171,13 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                   className={({ isActive }) =>
                     cx(
                       'flex items-center gap-3 rounded-xl px-3 py-2 text-[15px] font-medium transition-colors',
-                      isActive ? 'bg-ink text-white' : 'text-ink/80 hover:bg-ink/5 hover:text-ink',
+                      isActive || (n.pages && inSection(n, pathname)) ? 'bg-ink text-white' : 'text-ink hover:bg-tile hover:text-ink',
                     )
                   }
                 >
-                  {({ isActive }) => (
+                  {({ isActive: exact }) => {
+                    const isActive = exact || Boolean(n.pages && inSection(n, pathname))
+                    return (
                     <>
                       <n.icon size={18} className={isActive ? 'text-white' : 'text-slate'} />
                       <span className="flex-1 truncate">{n.label}</span>
@@ -135,14 +185,15 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                         <span
                           className={cx(
                             'grid min-w-6 place-items-center rounded-full px-1.5 text-xs font-bold tabular',
-                            isActive ? 'bg-white/15 text-white' : 'bg-gold-soft text-gold-ink',
+                            isActive ? 'bg-white/10 text-white' : 'bg-gold-soft text-gold-ink',
                           )}
                         >
                           {n.count}
                         </span>
                       )}
                     </>
-                  )}
+                    )
+                  }}
                 </NavLink>
               </li>
             ))}
@@ -165,7 +216,7 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
   const { data: challenges } = useAdminApi<AdminChallenge[]>(q.trim().length >= 2 ? '/admin/challenges' : null)
 
   const items = [
-    ...groups.flatMap((g) => g.items.map((n) => ({ label: n.label, hint: 'Page', to: n.to }))),
+    ...groups.flatMap((g) => g.items.flatMap((n) => (n.pages ? n.pages.map((p) => ({ label: p.label, hint: n.label, to: p.to })) : [{ label: n.label, hint: 'Page', to: n.to }]))),
     ...(users ?? []).map((u) => ({ label: u.person.name, hint: `User @${u.person.handle}`, to: `/users?u=${u.person.handle}` })),
     ...(challenges ?? []).map((c) => ({ label: c.title, hint: `Challenge, ${c.host}`, to: `/challenges?c=${c.id}` })),
     ...reports.map((r) => ({ label: `Report on @${r.author.handle}`, hint: r.reason, to: '/reports' })),
@@ -186,7 +237,7 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div ref={root} className="fixed inset-0 z-[80] flex items-start justify-center bg-ink/40 p-4 pt-[12vh] backdrop-blur-[2px]" onMouseDown={onClose}>
+    <div ref={root} className="fixed inset-0 z-[80] flex items-start justify-center bg-ink/60 p-4 pt-[12vh]-[2px]" onMouseDown={onClose}>
       <div
         data-palette
         role="dialog"
@@ -280,11 +331,11 @@ export function AdminShell() {
 
       {drawer && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-label="Navigation">
-          <div className="absolute inset-0 bg-ink/40" onClick={() => setDrawer(false)} />
+          <div className="absolute inset-0 bg-ink/60" onClick={() => setDrawer(false)} />
           <div className="relative h-full w-72 overflow-y-auto bg-surface">
             <div className="flex h-16 items-center justify-between px-5">
               <Logo />
-              <button type="button" aria-label="Close menu" onClick={() => setDrawer(false)} className="grid size-9 place-items-center rounded-full hover:bg-ink/5">
+              <button type="button" aria-label="Close menu" onClick={() => setDrawer(false)} className="grid size-9 place-items-center rounded-full hover:bg-tile">
                 <X size={18} />
               </button>
             </div>
@@ -294,8 +345,8 @@ export function AdminShell() {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-line bg-surface/90 px-4 backdrop-blur-md sm:px-6 lg:px-12 2xl:px-16">
-          <button type="button" aria-label="Open menu" onClick={() => setDrawer(true)} className="grid size-10 place-items-center rounded-full hover:bg-ink/5 lg:hidden">
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-line bg-surface px-4 sm:px-6 lg:px-12 2xl:px-16">
+          <button type="button" aria-label="Open menu" onClick={() => setDrawer(true)} className="grid size-10 place-items-center rounded-full hover:bg-tile lg:hidden">
             <Menu size={20} />
           </button>
           <button
@@ -309,7 +360,7 @@ export function AdminShell() {
           </button>
           <div className="ml-auto flex items-center gap-3">
           <div className="relative">
-            <button type="button" aria-haspopup="menu" aria-expanded={menu} aria-label="Admin menu" onClick={() => setMenu((v) => !v)} className="flex items-center gap-2 rounded-full p-1 pr-3 hover:bg-ink/5">
+            <button type="button" aria-haspopup="menu" aria-expanded={menu} aria-label="Admin menu" onClick={() => setMenu((v) => !v)} className="flex items-center gap-2 rounded-full p-1 pr-3 hover:bg-tile">
               <Avatar person={me} size={32} />
               <span className="hidden text-left text-sm leading-tight md:block">
                 <span className="block font-semibold">{session?.name}</span>
@@ -317,7 +368,7 @@ export function AdminShell() {
               </span>
             </button>
             {menu && (
-              <div role="menu" className="absolute top-12 right-0 z-40 w-56 rounded-2xl bg-surface p-1.5 shadow-(--shadow-sheet) ring-1 ring-line">
+              <div role="menu" className="absolute top-12 right-0 z-40 w-56 rounded-2xl bg-surface p-1.5 shadow-(--shadow-sheet)">
                 <div className="px-3 py-2 text-sm">
                   <div className="font-semibold">{session?.email}</div>
                   <div className="text-slate">{session?.role}</div>
@@ -341,6 +392,7 @@ export function AdminShell() {
           </div>
         </header>
         <main id="main" key={pathname} className="min-w-0 flex-1 bg-ground">
+          <SectionTabs />
           <Outlet />
         </main>
       </div>

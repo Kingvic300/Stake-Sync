@@ -79,7 +79,7 @@ export function Risk() {
         onChange={setTab}
       />
       {loading ? <div className="mt-6"><PanelSkeleton rows={5} /></div> : list.length === 0 ? (
-        <div className="mt-6 rounded-3xl bg-surface px-6 py-16 text-center ring-1 ring-line/70">
+        <div className="mt-6 rounded-3xl bg-surface px-6 py-16 text-center">
           <ShieldAlert className="mx-auto text-slate" size={26} />
           <h2 className="mt-3 text-2xl font-bold">Nothing {tab.toLowerCase()}</h2>
         </div>
@@ -88,7 +88,7 @@ export function Risk() {
           {list.map((r) => {
             const t = scoreTone(r.score)
             return (
-              <li key={r.id} className="grid gap-6 rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-6 lg:grid-cols-[1fr_12rem_auto]">
+              <li key={r.id} className="grid gap-6 rounded-3xl bg-surface p-5 sm:p-6 lg:grid-cols-[1fr_12rem_auto]">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-3">
                     <Avatar person={r.user} size={40} />

@@ -77,7 +77,7 @@ export function Sheet({ title, onClose, children, footer, width = 520 }: Props) 
 
   return createPortal(
     <div ref={root} className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
-      <div className="sheet-scrim absolute inset-0 bg-ink/45 backdrop-blur-[2px]" onClick={close} />
+      <div className="sheet-scrim absolute inset-0 bg-ink/60-[2px]" onClick={close} />
       <div
         ref={panel}
         role="dialog"
@@ -94,7 +94,7 @@ export function Sheet({ title, onClose, children, footer, width = 520 }: Props) 
             type="button"
             onClick={close}
             aria-label="Close"
-            className="grid size-9 place-items-center rounded-full text-slate transition-colors hover:bg-ink/5 hover:text-ink"
+            className="grid size-9 place-items-center rounded-full text-slate transition-colors hover:bg-tile hover:text-ink"
           >
             <X size={18} />
           </button>

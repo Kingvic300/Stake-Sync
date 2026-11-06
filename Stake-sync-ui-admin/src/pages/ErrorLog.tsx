@@ -20,7 +20,7 @@ function CardsSkeleton() {
   return (
     <ul className="space-y-3">
       {Array.from({ length: 4 }, (_, i) => (
-        <li key={i} className="rounded-3xl bg-surface p-5 ring-1 ring-line/70">
+        <li key={i} className="rounded-3xl bg-surface p-5">
           <Bone className="h-5 w-2/3" />
           <Bone className="mt-3 h-4 w-1/3" />
           <div className="mt-4 flex gap-6">
@@ -124,14 +124,14 @@ function Detail({ row, onClose, onChanged }: { row: ErrorGroupRow; onClose: () =
                   <Copy size={14} /> Copy
                 </button>
               </div>
-              <pre className="mt-2 max-h-80 overflow-auto rounded-2xl bg-ink p-4 text-[12.5px] leading-relaxed text-white/90">{detail.stack}</pre>
+              <pre className="mt-2 max-h-80 overflow-auto rounded-2xl bg-ink p-4 text-[12.5px] leading-relaxed text-white/70">{detail.stack}</pre>
             </>
           )
         )}
         {detail && detail.occurrences.length > 0 && (
           <>
             <p className="mt-6 text-sm font-semibold">Recent occurrences</p>
-            <ul className="mt-2 divide-y divide-line rounded-2xl ring-1 ring-line/70">
+            <ul className="mt-2 divide-y divide-line rounded-2xl">
               {detail.occurrences.slice(0, 20).map((o) => (
                 <li key={o.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm">
                   <span className="text-slate tabular">{stamp(o.at)}</span>
@@ -221,7 +221,7 @@ export function ErrorLog() {
 
       <div className="mt-5">
         {error ? (
-          <div className="rounded-3xl bg-surface px-5 py-12 text-center ring-1 ring-line/70">
+          <div className="rounded-3xl bg-surface px-5 py-12 text-center">
             <p className="font-semibold">Errors didn’t load</p>
             <p className="mt-1 text-slate">{error}</p>
             <Button variant="secondary" className="mt-4" onClick={refresh}>
@@ -231,7 +231,7 @@ export function ErrorLog() {
         ) : !items ? (
           <CardsSkeleton />
         ) : items.length === 0 ? (
-          <div className="rounded-3xl bg-surface px-5 py-12 text-center ring-1 ring-line/70">
+          <div className="rounded-3xl bg-surface px-5 py-12 text-center">
             <CheckCircle2 size={28} className="mx-auto text-calm" />
             <p className="mt-2 font-semibold">{tab === 'open' ? 'No open errors' : 'Nothing here'}</p>
             <p className="mt-1 text-slate">{tab === 'open' ? 'Everything that went wrong has been dealt with.' : 'Try a different search.'}</p>
@@ -240,7 +240,7 @@ export function ErrorLog() {
           <ul className="space-y-3">
             {items.map((g) => (
               <li key={g.id}>
-                <button type="button" onClick={() => setOpen(g)} className="block w-full rounded-3xl bg-surface p-5 text-left ring-1 ring-line/70 hover:ring-cobalt/40">
+                <button type="button" onClick={() => setOpen(g)} className="block w-full rounded-3xl bg-surface p-5 text-left ring-1 ring-line hover:ring-cobalt/40">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <p className="font-mono text-[15px] font-semibold break-words">{g.message}</p>

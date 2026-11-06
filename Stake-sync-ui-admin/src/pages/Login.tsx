@@ -133,11 +133,11 @@ export function Login() {
                 </Field>
               )}
               {step === 'enroll' && enroll && (
-                <div className="flex flex-col items-center gap-3 rounded-2xl bg-surface p-5 ring-1 ring-line/70">
+                <div className="flex flex-col items-center gap-3 rounded-2xl bg-surface p-5">
                   <img src={enroll.qr} alt="QR code for your authenticator app" width={180} height={180} className="rounded-lg" />
                   <p className="text-center text-sm text-slate">
                     Can’t scan? Enter this key:
-                    <span className="mt-1 block font-mono text-[13px] font-semibold tracking-wider break-all text-ink select-all">{enroll.secret}</span>
+                    <span className="mt-1 block font-mono text-[13px] font-semiboldr break-all text-ink select-all">{enroll.secret}</span>
                   </p>
                 </div>
               )}
@@ -149,7 +149,7 @@ export function Login() {
                   value={code}
                   onChange={(e) => setCode(sixDigits(e.target.value))}
                   placeholder="000000"
-                  className={cx(inputBase, 'h-14 text-center font-display text-3xl font-bold tracking-[0.4em] tabular')}
+                  className={cx(inputBase, 'h-14 text-center font-display text-3xl font-bold tabular')}
                 />
               </Field>
               {error && (

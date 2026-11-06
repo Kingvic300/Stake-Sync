@@ -113,7 +113,7 @@ function ToastItem({ t, onDismiss }: { t: Toast; onDismiss: () => void }) {
             </button>
           )}
         </div>
-        <button type="button" onClick={leave} aria-label="Dismiss" className="grid size-7 shrink-0 place-items-center rounded-full text-white/60 hover:bg-white/10 hover:text-white">
+        <button type="button" onClick={leave} aria-label="Dismiss" className="grid size-7 shrink-0 place-items-center rounded-full text-white/70 hover:bg-white/10 hover:text-white">
           <X size={16} />
         </button>
       </div>

@@ -10,8 +10,8 @@ const variants: Record<Variant, string> = {
   primary: 'bg-cobalt text-white hover:bg-cobalt-deep active:bg-cobalt-deep',
   ink: 'bg-ink text-white hover:bg-ink/90',
   gold: 'bg-gold text-ink hover:brightness-95',
-  secondary: 'bg-surface text-ink ring-1 ring-inset ring-line hover:ring-slate/40',
-  ghost: 'text-ink hover:bg-ink/5',
+  secondary: 'bg-surface text-ink ring-1 ring-inset ring-line hover:ring-slate',
+  ghost: 'text-ink hover:bg-tile',
 }
 
 const sizes: Record<Size, string> = {
@@ -49,7 +49,7 @@ export const tileClass: Record<ProofState, string> = {
   pending: 'tile-pending',
   unavailable: 'tile-hatch',
   disputed: 'bg-gold',
-  frozen: 'bg-cobalt-soft ring-1 ring-inset ring-cobalt/30',
+  frozen: 'bg-cobalt-soft ring-1 ring-inset ring-cobalt/40',
   upcoming: 'bg-tile',
 }
 
@@ -61,10 +61,10 @@ export function stakeLabel(c: Challenge) {
 
 /** Input chrome without a font size, for inputs that set their own. */
 export const inputBase =
-  'w-full rounded-xl bg-surface px-4 py-3 ring-1 ring-inset ring-line placeholder:text-slate/70 transition-shadow focus:outline-none focus:ring-2 focus:ring-cobalt'
+  'w-full rounded-xl bg-surface px-4 py-3 ring-1 ring-inset ring-line placeholder:text-slate transition-shadow focus:outline-none focus:ring-2 focus:ring-cobalt'
 
 export const inputClass =
-  'w-full rounded-xl bg-surface px-4 py-3 text-[15px] ring-1 ring-inset ring-line placeholder:text-slate/70 transition-shadow focus:outline-none focus:ring-2 focus:ring-cobalt'
+  'w-full rounded-xl bg-surface px-4 py-3 text-[15px] ring-1 ring-inset ring-line placeholder:text-slate transition-shadow focus:outline-none focus:ring-2 focus:ring-cobalt'
 
 const providerNames: Record<Provider, string> = {
   GitHub: 'GitHub',

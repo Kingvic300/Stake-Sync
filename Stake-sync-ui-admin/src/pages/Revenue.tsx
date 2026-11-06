@@ -61,7 +61,7 @@ function StackedBars({ months, series, unit }: { months: string[]; series: Serie
     <div>
       <div className="relative h-64 pl-16">
         {[3, 2, 1].map((k) => (
-          <div key={k} className="absolute right-0 left-16 border-t border-line/70" style={{ bottom: `${((step * k) / top) * 100}%` }}>
+          <div key={k} className="absolute right-0 left-16 border-t border-line" style={{ bottom: `${((step * k) / top) * 100}%` }}>
             <span className="absolute -top-2.5 -left-16 w-14 text-right text-xs text-slate tabular">{money(step * k, unit, { compact: true })}</span>
           </div>
         ))}
@@ -102,7 +102,7 @@ function StackedBars({ months, series, unit }: { months: string[]; series: Serie
                   <p className="font-semibold">{m}</p>
                   {series.map((s) => (
                     <p key={s.key} className="mt-1 flex items-center justify-between gap-3">
-                      <span className="flex items-center gap-1.5 text-white/75">
+                      <span className="flex items-center gap-1.5 text-white/70">
                         <span className={cx('size-2.5 rounded-sm', s.swatch)} />
                         {s.label}
                       </span>
@@ -110,7 +110,7 @@ function StackedBars({ months, series, unit }: { months: string[]; series: Serie
                     </p>
                   ))}
                   {series.length > 1 && (
-                    <p className="mt-1.5 flex justify-between border-t border-white/15 pt-1.5 font-semibold">
+                    <p className="mt-1.5 flex justify-between border-t border-white/10 pt-1.5 font-semibold">
                       <span>Total</span>
                       <span className="tabular">{money(totals[i], unit)}</span>
                     </p>
@@ -182,7 +182,7 @@ export function Revenue() {
       />
       {!data ? (
         error ? (
-          <div className="rounded-3xl bg-surface px-5 py-12 text-center ring-1 ring-line/70">
+          <div className="rounded-3xl bg-surface px-5 py-12 text-center">
             <p className="font-semibold">Revenue didn’t load</p>
             <Button variant="secondary" className="mt-4" onClick={refresh}>
               Try again
@@ -208,7 +208,7 @@ export function Revenue() {
                   onClick={() => setUnit(t.unit)}
                   className={cx(
                     'rounded-3xl p-6 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt',
-                    on ? 'bg-ink text-white' : 'bg-surface ring-1 ring-line/70 hover:ring-ink/30',
+                    on ? 'bg-ink text-white' : 'bg-surface ring-1 ring-line hover:ring-ink/30',
                   )}
                 >
                   <div className="flex items-center justify-between gap-3">
@@ -218,7 +218,7 @@ export function Revenue() {
                       </span>
                       {meta.title}
                     </span>
-                    <span className={cx('text-xs font-semibold', on ? 'text-white/65' : 'text-slate')}>{t.unit}</span>
+                    <span className={cx('text-xs font-semibold', on ? 'text-white/70' : 'text-slate')}>{t.unit}</span>
                   </div>
                   <p className="mt-5 font-display text-4xl font-bold tabular">{money(t.allTime, t.unit)}</p>
                   <p className={cx('mt-1 text-sm', on ? 'text-white/70' : 'text-slate')}>
@@ -242,7 +242,7 @@ export function Revenue() {
           )}
 
           <section className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
-            <div className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-6">
+            <div className="rounded-3xl bg-surface p-5 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-2xl font-bold">By month</h2>
                 <div className="flex rounded-xl bg-ground p-1 text-sm font-semibold" role="group" aria-label="Show as">
@@ -290,7 +290,7 @@ export function Revenue() {
                       </thead>
                       <tbody>
                         {months.map((m, i) => (
-                          <tr key={m} className="border-b border-line/60">
+                          <tr key={m} className="border-b border-line">
                             <td className="py-2">{m}</td>
                             {series.map((s) => (
                               <td key={s.key} className="py-2 text-right tabular">
@@ -307,7 +307,7 @@ export function Revenue() {
               </div>
             </div>
 
-            <div className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-6">
+            <div className="rounded-3xl bg-surface p-5 sm:p-6">
               <h2 className="text-2xl font-bold">Where it comes from</h2>
               <ul className="mt-4 space-y-5">
                 {streams.map((s, i) => {
@@ -356,9 +356,9 @@ export function Revenue() {
               </div>
             </div>
             {recent.length === 0 ? (
-              <p className="mt-4 rounded-3xl bg-surface px-4 py-12 text-center text-slate ring-1 ring-line/70">Nothing here yet.</p>
+              <p className="mt-4 rounded-3xl bg-surface px-4 py-12 text-center text-slate">Nothing here yet.</p>
             ) : (
-              <ul className="mt-4 divide-y divide-line overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70">
+              <ul className="mt-4 divide-y divide-line overflow-hidden rounded-3xl bg-surface">
                 {recent.map((r, i) => (
                   <li key={`${r.kind}-${r.at}-${i}`} className="grid grid-cols-[1fr_auto] items-center gap-x-6 px-5 py-4">
                     <div className="min-w-0">

@@ -84,7 +84,7 @@ export function Overview() {
       </h1>
 
       {troubled.length > 0 && (
-        <div role="status" className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl bg-gold-soft px-5 py-4 ring-1 ring-gold/30">
+        <div role="status" className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl bg-gold-soft px-5 py-4 ring-1 ring-gold/40">
           <AlertTriangle size={20} className="text-gold-ink" />
           <p className="min-w-0 flex-1 text-[15px] text-gold-ink">
             <span className="font-semibold">{troubled.map((t) => t.provider).join(', ')} {troubled.length === 1 ? 'is' : 'are'} having trouble.</span>{' '}
@@ -96,7 +96,7 @@ export function Overview() {
         </div>
       )}
 
-      <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-3xl bg-line ring-1 ring-line/70 md:grid-cols-3 xl:grid-cols-6">
+      <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-3xl bg-line md:grid-cols-3 xl:grid-cols-6">
         {metrics.map((m) => {
           const body = (
             <>
@@ -114,7 +114,7 @@ export function Overview() {
             </>
           )
           return m.to ? (
-            <Link key={m.label} to={m.to} className="block bg-surface p-5 transition-colors hover:bg-ground/60">
+            <Link key={m.label} to={m.to} className="block bg-surface p-5 transition-colors hover:bg-ground">
               {body}
             </Link>
           ) : (
@@ -129,7 +129,7 @@ export function Overview() {
       <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
         {queues.map((q) => (
           <li key={q.to}>
-            <Link to={q.to} className="group flex h-full flex-col rounded-3xl bg-surface p-5 ring-1 ring-line/70 transition-shadow hover:shadow-(--shadow-lift)">
+            <Link to={q.to} className="group flex h-full flex-col rounded-3xl bg-surface p-5 ring-1 ring-line transition-shadow hover:shadow-(--shadow-lift)">
               <div className="flex items-center justify-between">
                 <span className={cx('grid size-10 place-items-center rounded-xl', q.urgent ? 'bg-miss-soft text-miss' : 'bg-ground text-ink')}>
                   <q.icon size={18} />
@@ -145,7 +145,7 @@ export function Overview() {
       </ul>
 
       <div className="mt-6 grid gap-5 xl:grid-cols-[1.3fr_1fr]">
-        <section className="rounded-3xl bg-surface ring-1 ring-line/70">
+        <section className="rounded-3xl bg-surface">
           <div className="flex items-center justify-between p-5 sm:px-6">
             <h2 className="text-xl font-bold">Verification providers</h2>
             <Link to="/health" className="text-sm font-semibold text-cobalt hover:underline">
@@ -175,7 +175,7 @@ export function Overview() {
         </section>
 
         <div className="grid gap-5">
-          <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-6">
+          <section className="rounded-3xl bg-surface p-5 sm:p-6">
             <div className="flex items-baseline justify-between">
               <h2 className="text-xl font-bold">Active participants</h2>
               <span className="text-sm text-slate">Last 6 weeks</span>
@@ -193,7 +193,7 @@ export function Overview() {
               ))}
             </div>
           </section>
-          <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-6">
+          <section className="rounded-3xl bg-surface p-5 sm:p-6">
             <div className="flex items-center justify-between">
               <h2 className="text-xl font-bold">Latest admin actions</h2>
               <Link to="/audit" className="text-sm font-semibold text-cobalt hover:underline">

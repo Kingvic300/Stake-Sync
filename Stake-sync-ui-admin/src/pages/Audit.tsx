@@ -54,7 +54,7 @@ export function Audit() {
           options={[{ value: 'all', label: 'All admins' }, ...actors.map((a) => ({ value: a, label: a }))]}
         />
       </div>
-      <div className="mt-5 overflow-x-auto rounded-3xl bg-surface ring-1 ring-line/70">
+      <div className="mt-5 overflow-x-auto rounded-3xl bg-surface">
         <table className="w-full text-[15px]">
           <thead>
             <tr className="border-b border-line text-left text-sm text-slate">

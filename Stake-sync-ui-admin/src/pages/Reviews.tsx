@@ -60,7 +60,7 @@ export function Reviews() {
         title="Proof reviews"
         intro="Photo proof and camera sets that need a person to check them. Pending reviews never count as a miss for the user."
         actions={
-          <div className="flex gap-1 rounded-xl bg-surface p-1 ring-1 ring-line" role="group" aria-label="Filter">
+          <div className="flex gap-1 rounded-xl bg-surface p-1" role="group" aria-label="Filter">
             {(
               [
                 ['all', `All (${reviews.length})`],
@@ -82,7 +82,7 @@ export function Reviews() {
       />
 
       {list.length === 0 ? (
-        <div className="rounded-3xl bg-surface px-6 py-16 text-center ring-1 ring-line/70">
+        <div className="rounded-3xl bg-surface px-6 py-16 text-center">
           <Check className="mx-auto text-calm" size={28} />
           <h2 className="mt-3 text-2xl font-bold">All caught up</h2>
           <p className="mt-1 text-slate">New photo and camera proof will appear here.</p>
@@ -90,7 +90,7 @@ export function Reviews() {
       ) : (
         <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {list.map((r) => (
-            <li key={r.id} className={cx('flex flex-col rounded-3xl bg-surface p-5 ring-1', r.flags.length ? 'ring-miss/40' : 'ring-line/70')}>
+            <li key={r.id} className={cx('flex flex-col rounded-3xl bg-surface p-5 ring-1', r.flags.length ? 'ring-miss/40' : 'ring-line')}>
               <div className="flex items-center gap-3">
                 <Avatar person={r.user} size={36} />
                 <div className="min-w-0 flex-1">

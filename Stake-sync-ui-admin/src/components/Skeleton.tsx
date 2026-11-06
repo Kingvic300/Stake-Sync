@@ -26,7 +26,7 @@ export function TextLines({ lines = 3, className }: { lines?: number; className?
 
 export function PanelSkeleton({ className, rows = 3 }: { className?: string; rows?: number }) {
   return (
-    <div className={cx('rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7', className)}>
+    <div className={cx('rounded-3xl bg-surface p-5 sm:p-7', className)}>
       <Bone className="h-6 w-40" />
       <div className="mt-6 space-y-4">
         {Array.from({ length: rows }, (_, i) => (
@@ -60,7 +60,7 @@ export function AppPageSkeleton() {
       <Bone className="h-10 w-72 max-w-full" />
       <Bone className="mt-3 h-4 w-56" />
       <div className="mt-8 grid gap-5 lg:grid-cols-[1.6fr_1fr]">
-        <div className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7">
+        <div className="rounded-3xl bg-surface p-5 sm:p-7">
           <Bone className="h-6 w-48" />
           <GridSkeleton className="mt-6" />
           <div className="mt-6 grid grid-cols-3 gap-4">
@@ -148,7 +148,7 @@ export function DetailPageSkeleton() {
           </div>
           <TextLines className="mt-6" lines={5} />
         </div>
-        <div className="hidden h-80 rounded-3xl bg-surface p-6 ring-1 ring-line/70 lg:block">
+        <div className="hidden h-80 rounded-3xl bg-surface p-6 lg:block">
           <Bone className="h-4 w-20" />
           <Bone className="mt-3 h-10 w-28" />
           <TextLines className="mt-6" lines={4} />
@@ -165,7 +165,7 @@ export function FormPageSkeleton({ preview = true }: { preview?: boolean }) {
     <Loading label="Loading form" className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
       <Bone className="h-10 w-72 max-w-full" />
       <div className={cx('mt-8 grid gap-8', preview && 'lg:grid-cols-[1fr_24rem]')}>
-        <div className="rounded-3xl bg-surface p-6 ring-1 ring-line/70 sm:p-8">
+        <div className="rounded-3xl bg-surface p-6 sm:p-8">
           <Bone className="h-1.5 w-full rounded-full" />
           <Bone className="mt-8 h-8 w-64" />
           {Array.from({ length: 3 }, (_, i) => (
