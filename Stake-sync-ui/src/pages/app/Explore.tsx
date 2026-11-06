@@ -115,7 +115,7 @@ export function Explore() {
         </Button>
       </header>
 
-      <div className="sticky top-16 z-20 -mx-4 mt-8 bg-ground/90 px-4 py-3 backdrop-blur-md sm:mx-0 sm:px-0">
+      <div className="sticky top-16 z-20 -mx-4 mt-8 bg-ground px-4 py-3 sm:mx-0 sm:px-0">
         <div className="flex gap-2">
           <label className="relative flex-1">
             <span className="sr-only">Search challenges</span>
@@ -192,7 +192,7 @@ export function Explore() {
               </ul>
             </div>
           ) : (
-            <div className="mt-6 rounded-3xl bg-surface px-6 py-14 text-center ring-1 ring-line/70">
+            <div className="mt-6 rounded-3xl bg-surface px-6 py-14 text-center">
               <h2 className="text-2xl font-bold">No challenges match yet</h2>
               <p className="mx-auto mt-2 max-w-md text-slate">Try fewer filters, or start the challenge you were looking for.</p>
               <div className="mt-6 flex justify-center gap-2">
@@ -258,7 +258,7 @@ export function Explore() {
           )}
 
           {!sponsored.length && !soon.length && !trending.length && !live.length && !finished.length && (
-            <p className="mt-12 rounded-3xl bg-surface p-8 text-center text-slate ring-1 ring-line/70">No open challenges yet. Create the first one.</p>
+            <p className="mt-12 rounded-3xl bg-surface p-8 text-center text-slate">No open challenges yet. Create the first one.</p>
           )}
         </>
       )}
@@ -303,7 +303,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
       onClick={onClick}
       className={cx(
         'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold ring-1 ring-inset transition-colors',
-        on ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate/40',
+        on ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate',
       )}
     >
       {children}

@@ -346,7 +346,7 @@ export function ConnectProviderSheet({
                     setPlatform(p.key)
                     setStep('username')
                   }}
-                  className="flex w-full items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3.5 text-left ring-1 ring-line transition-shadow hover:ring-slate/40 active:scale-[0.99] disabled:hover:ring-line"
+                  className="flex w-full items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3.5 text-left ring-1 ring-line transition-shadow hover:ring-slate active:scale-[0.99] disabled:hover:ring-line"
                 >
                   <span className="font-semibold">{p.label}</span>
                   {on ? <ConnectedBadge /> : soon ? <ComingSoonTag /> : <span className="text-sm font-semibold text-cobalt">Connect</span>}
@@ -401,7 +401,7 @@ export function ConnectProviderSheet({
                 check.
               </p>
               <div className="mt-4 flex items-center justify-between rounded-2xl bg-ground p-2 pl-4">
-                <span className="font-display text-xl font-bold tracking-wider">{code}</span>
+                <span className="font-display text-xl font-boldr">{code}</span>
                 <Button
                   size="sm"
                   variant="secondary"

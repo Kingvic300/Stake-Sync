@@ -63,7 +63,7 @@ export function ShareSheet({
         <div className="mt-2 flex items-center gap-2 rounded-2xl bg-ground p-2 pl-4">
           <span className="flex-1 text-[15px] text-slate">
             Invite code
-            <span className="ml-3 font-display text-xl font-bold tracking-wider text-ink">{code}</span>
+            <span className="ml-3 font-display text-xl font-boldr text-ink">{code}</span>
           </span>
           <Button size="sm" variant="secondary" onClick={() => copy('code', code)}>
             {copied === 'code' ? <Check size={15} strokeWidth={3} /> : <Copy size={15} />}
@@ -87,7 +87,7 @@ export function ShareSheet({
           <button
             type="button"
             onClick={() => void navigator.share({ title, text: message, url: link }).catch(() => undefined)}
-            className="flex h-11 items-center justify-center gap-2 rounded-xl bg-surface text-sm font-semibold ring-1 ring-line hover:ring-slate/40"
+            className="flex h-11 items-center justify-center gap-2 rounded-xl bg-surface text-sm font-semibold ring-1 ring-line hover:ring-slate"
           >
             <Share2 size={16} /> Share
           </button>
@@ -98,14 +98,14 @@ export function ShareSheet({
             href={c.href(link, message)}
             target="_blank"
             rel="noreferrer"
-            className="flex h-11 items-center justify-center rounded-xl bg-surface text-sm font-semibold ring-1 ring-line hover:ring-slate/40"
+            className="flex h-11 items-center justify-center rounded-xl bg-surface text-sm font-semibold ring-1 ring-line hover:ring-slate"
           >
             {c.name}
           </a>
         ))}
         <a
           href={`mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(`${message}\n\n${link}`)}`}
-          className="flex h-11 items-center justify-center gap-2 rounded-xl bg-surface text-sm font-semibold ring-1 ring-line hover:ring-slate/40"
+          className="flex h-11 items-center justify-center gap-2 rounded-xl bg-surface text-sm font-semibold ring-1 ring-line hover:ring-slate"
         >
           <Mail size={16} /> Email
         </a>

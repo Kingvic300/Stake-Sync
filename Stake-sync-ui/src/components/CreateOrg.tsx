@@ -62,7 +62,7 @@ export function CreateOrgSheet({ onClose }: { onClose: () => void }) {
                 type="button"
                 aria-pressed={kind === k}
                 onClick={() => setKind(k)}
-                className={cx('rounded-xl p-3 text-left text-[15px] font-semibold ring-1 ring-inset', kind === k ? 'bg-cobalt-soft ring-2 ring-cobalt' : 'ring-line hover:ring-slate/40')}
+                className={cx('rounded-xl p-3 text-left text-[15px] font-semibold ring-1 ring-inset', kind === k ? 'bg-cobalt-soft ring-2 ring-cobalt' : 'ring-line hover:ring-slate')}
               >
                 {k}
               </button>

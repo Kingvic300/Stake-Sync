@@ -80,7 +80,7 @@ export function EditProfileSheet({ onClose }: { onClose: () => void }) {
             aria-label="Change profile photo"
           >
             <Avatar person={{ name: name || 'You', handle: '', hue: 230 }} src={avatar} size={72} />
-            <span className="absolute inset-0 grid place-items-center rounded-full bg-ink/45 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+            <span className="absolute inset-0 grid place-items-center rounded-full bg-ink/60 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
               <Camera size={20} />
             </span>
           </button>
@@ -156,7 +156,7 @@ export function EditProfileSheet({ onClose }: { onClose: () => void }) {
                 type="button"
                 onClick={() => setTheme(k)}
                 aria-pressed={theme === k}
-                className={cx('rounded-2xl p-1.5 text-center ring-1 transition-shadow', theme === k ? 'ring-2 ring-cobalt' : 'ring-line hover:ring-slate/40')}
+                className={cx('rounded-2xl p-1.5 text-center ring-1 transition-shadow', theme === k ? 'ring-2 ring-cobalt' : 'ring-line hover:ring-slate')}
               >
                 <span className="relative block h-10 rounded-xl" style={{ background: THEMES[k].bg }}>
                   <span className="absolute bottom-1.5 left-1.5 h-1 w-6 rounded-full" style={{ background: THEMES[k].accent }} />

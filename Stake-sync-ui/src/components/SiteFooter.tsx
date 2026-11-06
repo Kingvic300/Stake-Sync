@@ -42,7 +42,7 @@ export function SiteFooter() {
         <div className="grid grid-cols-[minmax(0,1fr)] gap-12 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)]">
           <div className="max-w-sm">
             <Logo invert className="[&_span]:text-white" />
-            <p className="mt-5 text-[15px] text-white/65">
+            <p className="mt-5 text-[15px] text-white/70">
               Put money behind your goals, prove you followed through with the tools you already use, and earn for
               finishing.
             </p>
@@ -51,7 +51,7 @@ export function SiteFooter() {
                 <Button to="/signup" size="sm">
                   Get started
                 </Button>
-                <Button to="/login" size="sm" variant="ghost" className="text-white ring-1 ring-white/20 hover:bg-white/10">
+                <Button to="/login" size="sm" variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10">
                   Log in
                 </Button>
               </div>
@@ -61,11 +61,11 @@ export function SiteFooter() {
           <nav aria-label="Footer" className="grid grid-cols-2 gap-8 sm:grid-cols-3">
             {columns.map((col) => (
               <div key={col.title}>
-                <h2 className="font-sans text-sm font-semibold text-white/50">{col.title}</h2>
+                <h2 className="font-sans text-sm font-semibold text-white/70">{col.title}</h2>
                 <ul className="mt-4 space-y-3">
                   {col.links.map(([to, label]) => (
                     <li key={to}>
-                      <Link to={to} className="text-[15px] text-white/85 transition-colors hover:text-white">
+                      <Link to={to} className="text-[15px] text-white/70 transition-colors hover:text-white">
                         {label}
                       </Link>
                     </li>
@@ -82,7 +82,7 @@ export function SiteFooter() {
           ))}
         </div>
 
-        <div className="mt-6 flex flex-col gap-4 text-sm text-white/55 md:flex-row md:items-center md:justify-between">
+        <div className="mt-6 flex flex-col gap-4 text-sm text-white/70 md:flex-row md:items-center md:justify-between">
           <p>© 2026 Stake-Sync. All rights reserved.</p>
           <p className="flex items-center gap-2">
             <ShieldCheck size={16} className="text-calm" />

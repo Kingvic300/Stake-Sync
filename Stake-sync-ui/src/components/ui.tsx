@@ -265,13 +265,13 @@ export function ProofChip({ state }: { state: ProofState }) {
 
 export function Tag({ children, tone = 'plain' }: { children: ReactNode; tone?: 'plain' | 'gold' | 'cobalt' | 'ink' }) {
   const tones = {
-    plain: 'bg-ink/[0.06] text-ink',
-    gold: 'bg-gold-soft text-gold-ink',
-    cobalt: 'bg-cobalt-soft text-cobalt-deep',
-    ink: 'bg-ink text-white',
+    plain: 'text-slate',
+    gold: 'text-gold-ink',
+    cobalt: 'text-cobalt-deep',
+    ink: 'text-ink',
   }
   return (
-    <span className={cx('inline-flex h-6 items-center gap-1 rounded-md px-2 text-xs font-semibold whitespace-nowrap', tones[tone])}>
+    <span className={cx('inline-flex items-center gap-1 text-sm font-semibold whitespace-nowrap', tones[tone])}>
       {children}
     </span>
   )
@@ -299,7 +299,7 @@ export function Panel({
   /** No inner padding, for panels whose rows run edge to edge */
   flush?: boolean
 }) {
-  return <As className={cx('rounded-3xl bg-surface ring-1 ring-line/70', !flush && 'p-5 sm:p-7', className)}>{children}</As>
+  return <As className={cx('rounded-3xl bg-surface', !flush && 'p-5 sm:p-7', className)}>{children}</As>
 }
 
 export function PageHeader({ title, intro, actions }: { title: string; intro?: ReactNode; actions?: ReactNode }) {

@@ -131,10 +131,10 @@ export function ImageDrop({
           onDrop={onDrop}
           className={cx(
             'mt-2.5 flex w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-6 text-center transition-colors',
-            over ? 'border-cobalt bg-cobalt-soft' : error ? 'border-miss bg-ground' : 'border-line bg-ground hover:border-slate/40',
+            over ? 'border-cobalt bg-cobalt-soft' : error ? 'border-miss bg-ground' : 'border-line bg-ground hover:border-slate',
           )}
         >
-          <span className={cx('grid size-10 place-items-center rounded-xl', over ? 'bg-cobalt text-white' : 'bg-surface text-slate ring-1 ring-line')}>
+          <span className={cx('grid size-10 place-items-center rounded-xl', over ? 'bg-cobalt text-white' : 'bg-surface text-slate')}>
             <ImagePlus size={20} />
           </span>
           <span className="text-[15px] font-semibold">{over ? 'Drop to add' : 'Add screenshots'}</span>
@@ -157,7 +157,7 @@ export function ImageDrop({
       {value.length > 0 && (
         <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {value.map((img) => (
-            <li key={img.id} data-thumb className="group relative overflow-hidden rounded-xl bg-ground ring-1 ring-line">
+            <li key={img.id} data-thumb className="group relative overflow-hidden rounded-xl bg-ground">
               <img src={img.url} alt={img.name} className="aspect-[4/3] w-full object-cover" />
               <span className="block truncate px-2 py-1.5 text-xs text-slate">
                 {img.name}, {kb(img.size)}
@@ -166,7 +166,7 @@ export function ImageDrop({
                 type="button"
                 onClick={() => remove(img)}
                 aria-label={`Remove ${img.name}`}
-                className="absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-full bg-ink/75 text-white backdrop-blur-sm transition-colors hover:bg-ink"
+                className="absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-full bg-ink/60 text-white transition-colors hover:bg-ink"
               >
                 <X size={14} />
               </button>

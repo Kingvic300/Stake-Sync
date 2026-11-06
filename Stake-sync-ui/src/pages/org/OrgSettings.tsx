@@ -48,7 +48,7 @@ export function OrgSponsorshipPage() {
           </Button>
         }
       />
-      <dl className="grid grid-cols-2 overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70 lg:grid-cols-3">
+      <dl className="grid grid-cols-2 overflow-hidden rounded-3xl bg-surface lg:grid-cols-3">
         {[
           ['Sponsored to date', usd(o.sponsored)],
           ['Open pools', String(pools.length)],
@@ -61,7 +61,7 @@ export function OrgSponsorshipPage() {
         ))}
       </dl>
 
-      <section className="mt-5 rounded-3xl bg-surface ring-1 ring-line/70">
+      <section className="mt-5 rounded-3xl bg-surface">
         <h2 className="p-5 text-xl font-bold sm:px-7">Contributions</h2>
         {!src.data ? (
           src.error ? (
@@ -161,7 +161,7 @@ function Profile({ o }: { o: ApiOrg }) {
   }
 
   return (
-    <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7 lg:self-start">
+    <section className="rounded-3xl bg-surface p-5 sm:p-7 lg:self-start">
       <h2 className="text-xl font-bold">Profile</h2>
       <div className="mt-5 flex items-center gap-4">
         <Avatar person={o.person} size={64} />
@@ -224,8 +224,8 @@ function InviteCode({ o }: { o: ApiOrg }) {
   return (
     <section className="rounded-3xl bg-ink p-5 text-white sm:p-7">
       <h2 className="text-xl font-bold">Invite code</h2>
-      <p className="mt-1 text-sm text-white/65">Anyone with this code or link can join as a member.</p>
-      <div className="mt-5 font-display text-3xl font-bold tracking-wider">{code}</div>
+      <p className="mt-1 text-sm text-white/70">Anyone with this code or link can join as a member.</p>
+      <div className="mt-5 font-display text-3xl font-boldr">{code}</div>
       <div className="mt-5 flex flex-wrap gap-2">
         <Button
           size="sm"
@@ -265,7 +265,7 @@ function Leave({ o }: { o: ApiOrg }) {
   }
 
   return (
-    <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7">
+    <section className="rounded-3xl bg-surface p-5 sm:p-7">
       <h2 className="text-xl font-bold">Leave organization</h2>
       <p className="mt-1 text-sm text-slate">You’ll lose access to this workspace. Challenges you joined keep running.</p>
       <Button variant="secondary" className="mt-4" onClick={() => setConfirm(true)}>

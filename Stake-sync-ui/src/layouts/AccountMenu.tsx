@@ -82,7 +82,7 @@ export function AccountMenu() {
         aria-expanded={open}
         aria-label="Account menu"
         onClick={() => setOpen((v) => !v)}
-        className={cx('grid size-10 place-items-center rounded-full transition-shadow hover:ring-4 hover:ring-ink/5', open && 'ring-4 ring-cobalt/20')}
+        className={cx('grid size-10 place-items-center rounded-full transition-shadow hover:ring-4 hover:ring-line', open && 'ring-4 ring-cobalt/40')}
       >
         <Avatar person={me} size={34} src={session?.avatar} />
       </button>
@@ -108,7 +108,7 @@ export function AccountMenu() {
               <span className="block truncate text-sm text-slate">{session?.email}</span>
             </span>
             {score !== undefined && (
-              <span className="rounded-full bg-cobalt-soft px-2.5 py-1 font-display text-sm font-bold text-cobalt-deep tabular" title="Commitment score">
+              <span className="font-display text-sm font-bold text-cobalt-deep tabular" title="Commitment score">
                 {score}
               </span>
             )}

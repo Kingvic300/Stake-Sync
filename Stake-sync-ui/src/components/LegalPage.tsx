@@ -53,7 +53,7 @@ export function LegalPage({
     <div ref={root} className="mx-auto max-w-[120rem] px-4 pt-12 pb-24 sm:px-6 lg:px-12 2xl:px-16 md:pt-20">
       <header className="max-w-3xl">
         <p className="text-slate">Last updated {updated}</p>
-        <h1 className="mt-2 text-[clamp(2.5rem,6vw,4rem)] leading-[1.02] font-extrabold tracking-[-0.03em]">{title}</h1>
+        <h1 className="mt-2 text-[clamp(2.5rem,6vw,4rem)] leading-[1.02] font-extrabold">{title}</h1>
         <div className="mt-5 text-lg text-slate">{summary}</div>
       </header>
 
@@ -98,10 +98,10 @@ export function LegalPage({
           {sections.map((s, i) => (
             <section key={s.id} id={s.id} className="scroll-mt-24 border-t border-line py-10 first:border-t-0 first:pt-0">
               <h2 className="text-2xl font-bold">
-                <span className="mr-2 text-slate/50 tabular">{i + 1}.</span>
+                <span className="mr-2 text-slate tabular">{i + 1}.</span>
                 {s.title}
               </h2>
-              <div className="legal mt-4 space-y-4 text-[17px] leading-relaxed text-ink/90">{s.body}</div>
+              <div className="legal mt-4 space-y-4 text-[17px] leading-relaxed text-ink">{s.body}</div>
             </section>
           ))}
           <div className="border-t border-line pt-8 text-[15px] text-slate">

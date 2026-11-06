@@ -43,7 +43,7 @@ export function PublicLayout() {
       >
         Skip to content
       </a>
-      <header ref={menu} className="sticky top-0 z-30 border-b border-line/80 bg-ground/85 backdrop-blur-md">
+      <header ref={menu} className="sticky top-0 z-30 border-b border-line bg-ground">
         <div className="mx-auto flex h-16 max-w-[120rem] items-center gap-8 px-4 sm:px-6 lg:px-12 2xl:px-16">
           <Logo />
           <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
@@ -54,7 +54,7 @@ export function PublicLayout() {
                 className={({ isActive }) =>
                   cx(
                     'rounded-lg px-3 py-2 text-[15px] font-semibold transition-colors',
-                    isActive ? 'bg-ink/[0.06] text-ink' : 'text-slate hover:text-ink',
+                    isActive ? 'bg-tile text-ink' : 'text-slate hover:text-ink',
                   )
                 }
               >
@@ -84,7 +84,7 @@ export function PublicLayout() {
               aria-expanded={open}
               aria-controls="site-menu"
               aria-label={open ? 'Close menu' : 'Open menu'}
-              className="grid size-10 place-items-center rounded-full hover:bg-ink/5 md:hidden"
+              className="grid size-10 place-items-center rounded-full hover:bg-tile md:hidden"
             >
               {open ? <X size={20} /> : <Menu size={20} />}
             </button>

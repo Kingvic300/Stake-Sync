@@ -86,7 +86,7 @@ export function PhotoProofSheet({ c, onClose, onSubmitted }: { c: Challenge; onC
           </p>
           {code && (
             <div className="flex items-center gap-4 rounded-2xl bg-cobalt-soft p-4">
-              <span className="font-display text-3xl font-bold tracking-[0.2em] text-cobalt-deep tabular">{code}</span>
+              <span className="font-display text-3xl font-bold text-cobalt-deep tabular">{code}</span>
               <span className="text-sm text-cobalt-deep">
                 Today’s code. Write it on paper, or show it on another screen, so it’s in the {media === 'photo' ? 'photo' : 'video'}. Without it the day isn’t approved.
               </span>
@@ -176,7 +176,7 @@ function VideoPick({ value, onChange }: { value: Clip | null; onChange: (c: Clip
     )
   }
   return (
-    <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line px-4 py-8 text-center hover:border-slate/50">
+    <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line px-4 py-8 text-center hover:border-slate">
       <Video size={26} className="text-slate" />
       <span className="font-semibold">Record or choose a video</span>
       <span className="text-sm text-slate">Up to {MAX_SECONDS} seconds and 30 MB. Recorded today.</span>
@@ -402,7 +402,7 @@ export function FriendsSheet({ c, onClose }: { c: Challenge; onClose: () => void
       ) : rows === null ? (
         <ul className="mt-5 space-y-2">
           {[0, 1, 2].map((i) => (
-            <li key={i} className="rounded-2xl bg-surface p-4 ring-1 ring-line">
+            <li key={i} className="rounded-2xl bg-surface p-4">
               <Bone className="h-4 w-1/3" />
               <Bone className="mt-2 h-4 w-full" />
             </li>
@@ -413,7 +413,7 @@ export function FriendsSheet({ c, onClose }: { c: Challenge; onClose: () => void
       ) : (
         <ul className="mt-5 space-y-2">
           {others.map((r) => (
-            <li key={r.id} className="rounded-2xl bg-surface p-4 ring-1 ring-line">
+            <li key={r.id} className="rounded-2xl bg-surface p-4">
               <p className="text-sm font-semibold">
                 {r.person.name} <span className="font-normal text-slate">· day {r.day}</span>
               </p>

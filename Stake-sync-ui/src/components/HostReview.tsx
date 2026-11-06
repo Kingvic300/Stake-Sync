@@ -131,7 +131,7 @@ export function HostReview({ challengeId }: { challengeId: string }) {
           </div>
 
           {list.length === 0 ? (
-            <p className="mt-4 rounded-3xl bg-surface p-6 text-center text-slate ring-1 ring-line/70">
+            <p className="mt-4 rounded-3xl bg-surface p-6 text-center text-slate">
               {filter === 'waiting' ? 'You’re all caught up. New photos and flagged sets show up here.' : 'No submissions yet.'}
             </p>
           ) : (
@@ -140,7 +140,7 @@ export function HostReview({ challengeId }: { challengeId: string }) {
                 const st = STATUS[s.status]
                 const open = s.status === 'pending_review' && !s.mine
                 return (
-                  <li key={s.id} className="flex flex-col overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70">
+                  <li key={s.id} className="flex flex-col overflow-hidden rounded-3xl bg-surface">
                     {s.media === 'video' ? (
                       <Clip id={s.id} part="main" has={s.hasFile} />
                     ) : s.kind === 'photo' ? (
@@ -162,7 +162,7 @@ export function HostReview({ challengeId }: { challengeId: string }) {
                       {s.note && <p className="mt-3 text-[15px]">“{s.note}”</p>}
                       {s.code && (
                         <p className="mt-3 inline-flex items-center gap-2 rounded-xl bg-cobalt-soft px-3 py-1.5 text-sm text-cobalt-deep">
-                          Look for today’s code in it: <span className="font-display text-base font-bold tracking-widest tabular">{s.code}</span>
+                          Look for today’s code in it: <span className="font-display text-base font-boldst tabular">{s.code}</span>
                         </p>
                       )}
                       {s.flags.length > 0 && (
@@ -211,11 +211,11 @@ export function HostReview({ challengeId }: { challengeId: string }) {
           Results read from each person’s connected accounts. Days that look like a big paste or copied code wait for you to confirm. Any other result you think is gamed, report it and Stake-Sync will look into it.
         </p>
         {checks.length === 0 ? (
-          <p className="mt-4 rounded-3xl bg-surface p-6 text-center text-slate ring-1 ring-line/70">
+          <p className="mt-4 rounded-3xl bg-surface p-6 text-center text-slate">
             {proofs.length ? 'This challenge is checked from uploads only.' : 'No days have been checked yet. Results show up here after each day ends.'}
           </p>
         ) : (
-          <ul className="mt-4 divide-y divide-line overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70">
+          <ul className="mt-4 divide-y divide-line overflow-hidden rounded-3xl bg-surface">
             {checks.map((v) => (
               <li key={v.id} className="flex flex-wrap items-start gap-3 px-4 py-4 sm:px-6">
                 <Avatar person={v.user} size={32} />
@@ -274,7 +274,7 @@ function RejectSheet({ s, busy, onClose, onReject }: { s: Submission; busy: bool
             key={r}
             type="button"
             onClick={() => setReason(r)}
-            className={cx('rounded-full px-3 py-1.5 text-sm ring-1 ring-inset', reason === r ? 'bg-cobalt-soft ring-cobalt' : 'ring-line hover:ring-slate/40')}
+            className={cx('rounded-full px-3 py-1.5 text-sm ring-1 ring-inset', reason === r ? 'bg-cobalt-soft ring-cobalt' : 'ring-line hover:ring-slate')}
           >
             {r}
           </button>
@@ -349,7 +349,7 @@ function Clip({ id, part, has, cover }: { id: string; part: 'main' | 'clip'; has
       className="group relative flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 bg-ink text-white"
     >
       {cover}
-      <span className={cx('grid size-14 place-items-center rounded-full bg-white/15 transition-colors group-hover:bg-white/25', play && 'is-busy')}>
+      <span className={cx('grid size-14 place-items-center rounded-full bg-white/10 transition-colors group-hover:bg-white/25', play && 'is-busy')}>
         <Play size={24} className="translate-x-0.5" fill="currentColor" />
       </span>
       <span className="text-sm text-white/70">{play ? 'Loading the video' : 'Watch the video'}</span>
@@ -361,25 +361,25 @@ function RepsTile({ s }: { s: Submission }) {
   if (s.kind === 'reading') {
     return (
       <div className="flex aspect-[4/3] flex-col items-center justify-center gap-1 bg-ink text-white">
-        <BookOpen size={22} className="text-white/60" />
+        <BookOpen size={22} className="text-white/70" />
         <span className="font-display text-4xl font-bold tabular">{s.value ?? 0}%</span>
-        <span className="text-sm text-white/60">quiz score</span>
+        <span className="text-sm text-white/70">quiz score</span>
       </div>
     )
   }
   const count = (
     <span className="flex items-center gap-2">
-      <Camera size={18} className="text-white/60" />
+      <Camera size={18} className="text-white/70" />
       <span className="font-display text-3xl font-bold tabular">{s.reps ?? s.value ?? 0}</span>
-      <span className="text-sm text-white/60">reps counted</span>
+      <span className="text-sm text-white/70">reps counted</span>
     </span>
   )
   if (s.hasClip) return <Clip id={s.id} part="clip" has cover={count} />
   return (
     <div className="flex aspect-[4/3] flex-col items-center justify-center gap-1 bg-ink text-white">
-      <Camera size={22} className="text-white/60" />
+      <Camera size={22} className="text-white/70" />
       <span className="font-display text-4xl font-bold tabular">{s.reps ?? s.value ?? 0}</span>
-      <span className="text-sm text-white/60">{s.kind === 'camera' ? 'reps counted, no video' : 'recorded'}</span>
+      <span className="text-sm text-white/70">{s.kind === 'camera' ? 'reps counted, no video' : 'recorded'}</span>
     </div>
   )
 }
@@ -492,8 +492,8 @@ function HeldCheck({ v, onDone }: { v: Check; onDone: () => void }) {
   return (
     <div className="mt-3 rounded-2xl bg-gold-soft p-3">
       <p className="text-sm font-semibold text-gold-ink">Waiting for you: {v.review!.reason}</p>
-      {v.review!.by && <p className="text-sm text-gold-ink/80">Counts automatically after {new Date(v.review!.by).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })} if you don’t decide.</p>}
-      <input value={why} onChange={(e) => setWhy(e.target.value)} maxLength={300} placeholder="Reason, if you reject it (they see this)" className="mt-2 h-10 w-full rounded-xl bg-surface px-3 text-base outline-none ring-1 ring-line focus:ring-cobalt/50 sm:text-sm" />
+      {v.review!.by && <p className="text-sm text-gold-ink">Counts automatically after {new Date(v.review!.by).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })} if you don’t decide.</p>}
+      <input value={why} onChange={(e) => setWhy(e.target.value)} maxLength={300} placeholder="Reason, if you reject it (they see this)" className="mt-2 h-10 w-full rounded-xl bg-surface px-3 text-base outline-none ring-1 ring-line focus:ring-cobalt/40 sm:text-sm" />
       <div className="mt-2 flex flex-wrap gap-2">
         <Button size="sm" busy={busy === 'yes'} disabled={Boolean(busy)} onClick={() => void decide(true)}>
           It counts

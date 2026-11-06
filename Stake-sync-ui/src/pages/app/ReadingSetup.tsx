@@ -54,7 +54,7 @@ export function ReadingSetup({ r, duration, onChange }: { r: ReadingDraft; durat
         <p className="text-sm font-semibold">The book</p>
         <input ref={file} type="file" accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown" className="sr-only" onChange={(e) => void upload(e.target.files?.[0])} />
         {r.book ? (
-          <div className="mt-2.5 flex items-center gap-4 rounded-2xl bg-surface p-4 ring-1 ring-line">
+          <div className="mt-2.5 flex items-center gap-4 rounded-2xl bg-surface p-4">
             <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-cobalt-soft text-cobalt">
               <BookOpen size={22} />
             </span>
@@ -217,7 +217,7 @@ function QuestionEditor({ r, plan, duration, onChange }: { r: ReadingDraft; plan
       </div>
       <ol className="mt-4 space-y-3">
         {qs.map((q, i) => (
-          <li key={i} className="rounded-2xl bg-surface p-4 ring-1 ring-line">
+          <li key={i} className="rounded-2xl bg-surface p-4">
             <div className="flex items-start gap-2">
               <span className="mt-3 text-sm font-semibold text-slate">{i + 1}.</span>
               <input value={q.q} maxLength={300} onChange={(e) => edit(i, { q: e.target.value })} placeholder="Question" aria-label={`Question ${i + 1}`} className={inputClass} />

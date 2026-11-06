@@ -136,7 +136,7 @@ function Profile({ o, onLeft }: { o: ApiOrg; onLeft: () => void }) {
             {!challenges.data ? (
               challenges.error ? <RetryPanel className="mt-4" onRetry={challenges.refresh} /> : <ChallengeRowsSkeleton className="mt-4" rows={3} />
             ) : active.length === 0 ? (
-              <p className="mt-4 rounded-3xl bg-surface p-6 text-slate ring-1 ring-line/70">
+              <p className="mt-4 rounded-3xl bg-surface p-6 text-slate">
                 {role ? 'Nothing running right now.' : `${o.name} has no open challenges right now. Members can see private ones.`}
               </p>
             ) : (
@@ -171,11 +171,11 @@ function Profile({ o, onLeft }: { o: ApiOrg; onLeft: () => void }) {
             {!news.data ? (
               news.error ? <RetryPanel className="mt-4" onRetry={news.refresh} /> : <PanelSkeleton className="mt-4" rows={2} />
             ) : pinned.length === 0 ? (
-              <p className="mt-4 rounded-3xl bg-surface p-6 text-slate ring-1 ring-line/70">No announcements yet.</p>
+              <p className="mt-4 rounded-3xl bg-surface p-6 text-slate">No announcements yet.</p>
             ) : (
               <ul className="mt-4 space-y-3">
                 {pinned.map((a) => (
-                  <li key={a.id} className="rounded-3xl bg-surface p-5 ring-1 ring-line/70">
+                  <li key={a.id} className="rounded-3xl bg-surface p-5">
                     <div className="flex flex-wrap items-center gap-2 text-sm text-slate">
                       <span className="font-semibold text-ink">{title(a.challengeId)}</span>
                       {a.pinned && (

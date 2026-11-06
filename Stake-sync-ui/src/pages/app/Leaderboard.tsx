@@ -77,7 +77,7 @@ export function Leaderboard() {
       />
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-1 rounded-xl bg-surface p-1 ring-1 ring-line" role="group" aria-label="Time period">
+        <div className="flex gap-1 rounded-xl bg-surface p-1" role="group" aria-label="Time period">
           {(
             [
               ['month', 'Last 30 days'],
@@ -117,12 +117,12 @@ export function Leaderboard() {
           <PanelSkeleton className="mt-6" rows={6} />
         )
       ) : tab === 'people' ? (
-        ranked.length ? <People rows={ranked} /> : <p className="mt-6 rounded-3xl bg-surface px-6 py-12 text-center text-slate ring-1 ring-line/70">People appear here as soon as they verify their first day.</p>
+        ranked.length ? <People rows={ranked} /> : <p className="mt-6 rounded-3xl bg-surface px-6 py-12 text-center text-slate">People appear here as soon as they verify their first day.</p>
       ) : (
         <Orgs rows={orgs.data ?? []} />
       )}
 
-      <aside className="mt-10 flex items-start gap-3 rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-6">
+      <aside className="mt-10 flex items-start gap-3 rounded-3xl bg-surface p-5 sm:p-6">
         <Info size={20} className="mt-0.5 shrink-0 text-cobalt" />
         <div className="text-[15px]">
           <h2 className="font-sans font-semibold">How rankings work</h2>
@@ -139,16 +139,16 @@ export function Leaderboard() {
 
 // Medal steps, in rank order. Dark text on every step in both themes.
 const STEPS = [
-  { place: '1st', step: 'h-32 sm:h-44', fill: 'bg-gradient-to-b from-[oklch(84%_0.15_86)] to-[oklch(70%_0.15_74)]', ring: 'ring-[oklch(78%_0.16_80)]', avatar: 84 },
-  { place: '2nd', step: 'h-24 sm:h-32', fill: 'bg-gradient-to-b from-[oklch(90%_0.01_265)] to-[oklch(76%_0.016_265)]', ring: 'ring-[oklch(82%_0.012_265)]', avatar: 64 },
-  { place: '3rd', step: 'h-16 sm:h-24', fill: 'bg-gradient-to-b from-[oklch(78%_0.09_58)] to-[oklch(64%_0.11_50)]', ring: 'ring-[oklch(72%_0.1_55)]', avatar: 64 },
+  { place: '1st', step: 'h-32 sm:h-44', fill: 'bg-[oklch(78%_0.15_82)]', ring: 'ring-[oklch(78%_0.16_80)]', avatar: 84 },
+  { place: '2nd', step: 'h-24 sm:h-32', fill: 'bg-[oklch(84%_0.013_265)]', ring: 'ring-[oklch(82%_0.012_265)]', avatar: 64 },
+  { place: '3rd', step: 'h-16 sm:h-24', fill: 'bg-[oklch(71%_0.1_55)]', ring: 'ring-[oklch(72%_0.1_55)]', avatar: 64 },
 ]
 const STEP_TEXT = 'text-[oklch(21.3%_0.028_274.5)]'
 
 /** Top three on a podium: 2nd, 1st, 3rd, with open spots until three people have shown up. */
 function Podium({ rows, me }: { rows: PersonRank[]; me?: string }) {
   return (
-    <section aria-label="Top three" className="mt-6 overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70">
+    <section aria-label="Top three" className="mt-6 overflow-hidden rounded-3xl bg-surface">
       <ol data-podium className="grid grid-cols-3 items-end gap-2 px-3 pt-10 sm:gap-6 sm:px-10">
         {[1, 0, 2].map((i) => {
           const r = rows[i]
@@ -199,7 +199,7 @@ function People({ rows }: { rows: PersonRank[] }) {
   const me = useMe()
   if (!rows.length) {
     return (
-      <div className="mt-6 rounded-3xl bg-surface px-6 py-14 text-center ring-1 ring-line/70">
+      <div className="mt-6 rounded-3xl bg-surface px-6 py-14 text-center">
         <h2 className="text-2xl font-bold">No one ranked here yet</h2>
         <p className="mt-1 text-slate">Verify a day in this category to be the first.</p>
       </div>
@@ -213,7 +213,7 @@ function People({ rows }: { rows: PersonRank[] }) {
     <>
       <Podium rows={podium} me={me} />
 
-      <div className="mt-6 overflow-x-auto rounded-3xl bg-surface ring-1 ring-line/70">
+      <div className="mt-6 overflow-x-auto rounded-3xl bg-surface">
         <table className="w-full text-[15px]">
           <thead>
             <tr className="border-b border-line text-left text-sm text-slate">
@@ -276,7 +276,7 @@ function PersonRow({ r, rank }: { r: PersonRank; rank: number }) {
 function Orgs({ rows }: { rows: OrgRank[] }) {
   const joined = new Set(useMyOrgs().map((m) => m.slug))
   return (
-    <div className="mt-6 overflow-x-auto rounded-3xl bg-surface ring-1 ring-line/70">
+    <div className="mt-6 overflow-x-auto rounded-3xl bg-surface">
       <table className="w-full text-[15px]">
         <thead>
           <tr className="border-b border-line text-left text-sm text-slate">

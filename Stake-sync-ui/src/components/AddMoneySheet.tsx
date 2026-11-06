@@ -22,7 +22,7 @@ export function AddMoneySheet({ onClose, onAdded, need }: { onClose: () => void;
 function BuyCreditsSoon({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Buy credits" onClose={onClose}>
-      <span className="inline-flex rounded-full bg-gold-soft px-3 py-1 text-sm font-semibold text-gold-ink">Coming soon</span>
+      <span className="inline-flex text-sm font-semibold text-gold-ink">Coming soon</span>
       <p className="mt-4 text-[15px]">Soon you’ll be able to top up your credits with a card, or by paying from your crypto wallet. Your wallet is only used to buy credits. Joining a challenge never charges it.</p>
       <ul className="mt-5 space-y-3 text-[15px]">
         <li className="flex items-center gap-3">

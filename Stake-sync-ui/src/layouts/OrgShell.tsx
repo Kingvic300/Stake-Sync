@@ -52,15 +52,15 @@ export function OrgShell() {
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-30 border-b border-line/80 bg-ground/85 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-line bg-ground">
         <div className="mx-auto flex h-16 max-w-[120rem] items-center gap-3 px-4 sm:gap-4 sm:px-6 lg:px-12 2xl:px-16">
           <Logo to="/overview" />
           <span className="hidden h-6 w-px bg-line sm:block" aria-hidden />
-          <span className="hidden text-sm font-semibold tracking-wide text-slate uppercase sm:block">Organization</span>
+          <span className="hidden text-sm font-semibold text-slate sm:block">Organization</span>
           <div className="ml-auto flex items-center gap-2">
             <Link
               to="/overview"
-              className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold whitespace-nowrap text-slate transition-colors hover:bg-ink/5 hover:text-ink"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold whitespace-nowrap text-slate transition-colors hover:bg-tile hover:text-ink"
             >
               <ArrowLeft size={16} />
               <span className="hidden sm:inline">Back to personal</span>
@@ -72,7 +72,7 @@ export function OrgShell() {
           </div>
         </div>
         {!denied && (
-          <div className="border-t border-line/80 lg:hidden">
+          <div className="border-t border-line lg:hidden">
             <div className="flex items-center gap-3 px-4 pt-3 sm:px-6">
               <Identity org={org} managed={managed} />
             </div>
@@ -159,7 +159,7 @@ function Sidebar({ org, managed, base, challenges, onInvite }: { org: ApiOrg | n
             <n.icon size={18} className={isActive ? 'text-white' : 'text-slate group-hover:text-ink'} />
             <span className="flex-1">{n.label}</span>
             {count !== undefined && count > 0 && (
-              <span className={cx('rounded-full px-2 py-0.5 text-xs font-semibold tabular', isActive ? 'bg-white/15 text-white' : 'bg-ground text-slate')}>
+              <span className={cx('rounded-full px-2 py-0.5 text-xs font-semibold tabular', isActive ? 'bg-white/10 text-white' : 'bg-ground text-slate')}>
                 {count.toLocaleString('en-US')}
               </span>
             )}
@@ -171,7 +171,7 @@ function Sidebar({ org, managed, base, challenges, onInvite }: { org: ApiOrg | n
 
   return (
     <div className="sticky top-24 flex max-h-[calc(100dvh-7rem)] flex-col gap-4 overflow-y-auto py-8 [scrollbar-width:thin]">
-      <section className="rounded-3xl bg-surface p-4 ring-1 ring-line/70">
+      <section className="rounded-3xl bg-surface p-4">
         <Identity org={org} managed={managed} />
         {org && (
           <Link to={`/orgs/${org.slug}`} className="mt-4 flex items-center justify-between rounded-xl bg-ground px-3 py-2 text-sm font-semibold text-slate transition-colors hover:text-ink">
@@ -180,10 +180,10 @@ function Sidebar({ org, managed, base, challenges, onInvite }: { org: ApiOrg | n
         )}
       </section>
 
-      <nav aria-label="Organization" className="rounded-3xl bg-surface p-2 ring-1 ring-line/70">
+      <nav aria-label="Organization" className="rounded-3xl bg-surface p-2">
         {groups.map((g) => (
           <div key={g.label} className="pb-1 not-first:mt-2 not-first:border-t not-first:border-line not-first:pt-2">
-            <p className="px-3 pt-1 pb-1.5 text-xs font-semibold tracking-wide text-slate/80 uppercase">{g.label}</p>
+            <p className="px-3 pt-1 pb-1.5 text-xs font-semibold text-slate">{g.label}</p>
             <div className="space-y-0.5">{g.items.map(item)}</div>
           </div>
         ))}
@@ -192,8 +192,8 @@ function Sidebar({ org, managed, base, challenges, onInvite }: { org: ApiOrg | n
 
       {org?.inviteCode && (
         <section className="rounded-3xl bg-ink p-4 text-white">
-          <p className="text-xs font-semibold tracking-wide text-white/60 uppercase">Invite code</p>
-          <p className="mt-1.5 font-display text-2xl font-bold tracking-[0.12em]">{org.inviteCode}</p>
+          <p className="text-xs font-semibold text-white/70">Invite code</p>
+          <p className="mt-1.5 font-display text-2xl font-bold">{org.inviteCode}</p>
           <div className="mt-4 grid grid-cols-2 gap-2">
             <button
               type="button"

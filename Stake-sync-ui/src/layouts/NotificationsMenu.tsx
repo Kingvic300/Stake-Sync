@@ -90,8 +90,8 @@ export function NotificationsMenu() {
         aria-expanded={open}
         aria-label={`Notifications, ${unread} unread`}
         className={cx(
-          'relative grid size-10 place-items-center rounded-full text-ink transition-colors hover:bg-ink/5',
-          open && 'bg-ink/[0.06]',
+          'relative grid size-10 place-items-center rounded-full text-ink transition-colors hover:bg-tile',
+          open && 'bg-tile',
         )}
       >
         <Bell size={20} />
@@ -135,7 +135,7 @@ export function NotificationsMenu() {
                 onClick={() => setTab(id)}
                 className={cx(
                   'h-8 rounded-full px-3 text-sm font-semibold transition-colors',
-                  tab === id ? 'bg-ink text-white' : 'text-slate hover:bg-ink/5 hover:text-ink',
+                  tab === id ? 'bg-ink text-white' : 'text-slate hover:bg-tile hover:text-ink',
                 )}
               >
                 {label}

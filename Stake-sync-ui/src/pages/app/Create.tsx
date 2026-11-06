@@ -813,7 +813,7 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
       </ol>
 
       <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-8">
+        <div className="rounded-3xl bg-surface p-5 sm:p-8">
           <div data-create-step key={step}>
             {step === 'Basics' && (
               <Basics
@@ -844,7 +844,7 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
             {step === 'Rewards' && <Rewards d={d} set={set} available={ledger.available} onAddMoney={() => setTopUp(true)} realMoney={ledger.realMoney} />}
             {step === 'Review' && <Review d={d} available={ledger.available} agreed={agreed} onAgree={setAgreed} />}
           </div>
-          <div className="sticky bottom-16 z-10 -mx-5 mt-10 flex items-center justify-between gap-3 rounded-b-3xl border-t border-line bg-surface/95 px-5 py-4 backdrop-blur-sm sm:-mx-8 sm:px-8 md:bottom-0">
+          <div className="sticky bottom-16 z-10 -mx-5 mt-10 flex items-center justify-between gap-3 rounded-b-3xl border-t border-line bg-surface px-5 py-4 sm:-mx-8 sm:px-8 md:bottom-0">
             <Button variant="ghost" onClick={() => go(i - 1)} disabled={i === 0}>
               Back
             </Button>
@@ -895,7 +895,7 @@ function Choice({ on, onClick, children, className }: { on: boolean; onClick: ()
       onClick={onClick}
       className={cx(
         'rounded-2xl p-4 text-left ring-1 ring-inset transition-[background-color,box-shadow]',
-        on ? 'bg-cobalt-soft ring-2 ring-cobalt' : 'bg-surface ring-line hover:ring-slate/40',
+        on ? 'bg-cobalt-soft ring-2 ring-cobalt' : 'bg-surface ring-line hover:ring-slate',
         className,
       )}
     >
@@ -975,7 +975,7 @@ function Basics({
                   onClick={() => onIdea(idea.draft)}
                   className={cx(
                     'flex snap-start items-center gap-3 rounded-2xl p-3 text-left ring-1 ring-inset transition-[background-color,box-shadow] active:scale-[0.99]',
-                    on ? 'bg-cobalt-soft ring-2 ring-cobalt' : 'bg-surface ring-line hover:ring-slate/40',
+                    on ? 'bg-cobalt-soft ring-2 ring-cobalt' : 'bg-surface ring-line hover:ring-slate',
                   )}
                 >
                   <span className={cx('grid size-10 shrink-0 place-items-center rounded-xl', on ? 'bg-surface' : 'bg-ground')}>
@@ -1046,7 +1046,7 @@ function Basics({
       </Field>
       <Field label="Banner image" hint="Optional. Shown at the top of the challenge. A wide image works best (PNG, JPG or WebP, up to 8 MB).">
         {banner ? (
-          <div className="relative overflow-hidden rounded-2xl ring-1 ring-line">
+          <div className="relative overflow-hidden rounded-2xl">
             <img src={banner.url} alt="" className="aspect-[3/1] w-full object-cover" />
             <Button
               size="sm"
@@ -1061,7 +1061,7 @@ function Basics({
             </Button>
           </div>
         ) : (
-          <label className="flex aspect-[3/1] cursor-pointer items-center justify-center rounded-2xl border-2 border-dashed border-line bg-ground text-[15px] font-semibold text-slate hover:border-slate/40">
+          <label className="flex aspect-[3/1] cursor-pointer items-center justify-center rounded-2xl border-2 border-dashed border-line bg-ground text-[15px] font-semibold text-slate hover:border-slate">
             Choose an image
             <input
               type="file"
@@ -1086,7 +1086,7 @@ function Basics({
               onClick={() => set('category', c)}
               className={cx(
                 'h-9 rounded-full px-4 text-sm font-semibold ring-1 ring-inset transition-colors',
-                d.category === c ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate/40',
+                d.category === c ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate',
               )}
             >
               {c}
@@ -1292,7 +1292,7 @@ function ProviderChoice({ p, d, set, soon }: { p: Provider; d: Draft; set: SetFn
     )
   if (soon)
     return (
-      <div aria-disabled="true" className="flex items-start gap-3 rounded-2xl bg-surface p-4 opacity-70 ring-1 ring-line ring-inset">
+      <div aria-disabled="true" className="flex items-start gap-3 rounded-2xl bg-surface p-4 opacity-70">
         <ProviderMark provider={p} size={22} />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2 font-semibold">
@@ -1388,7 +1388,7 @@ function ProviderPicker({ d, set }: { d: Draft; set: SetFn }) {
       {!words.length &&
         groups.map((g) => (
           <div key={g.title} className="mt-5">
-            <h3 className="font-sans text-xs font-semibold tracking-wide text-slate uppercase">{g.title}</h3>
+            <h3 className="font-sans text-xs font-semibold text-slate">{g.title}</h3>
             <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
               {g.providers.map((p) => (
                 <ProviderChoice key={p} p={p} d={d} set={set} soon={comingSoon(p)} />
@@ -1397,7 +1397,7 @@ function ProviderPicker({ d, set }: { d: Draft; set: SetFn }) {
           </div>
         ))}
       {name.length >= 2 && !exact && (
-        <div className={cx('rounded-2xl bg-surface p-4 ring-1 ring-line', shown.length ? 'mt-3' : 'mt-2.5')}>
+        <div className={cx('rounded-2xl bg-surface p-4', shown.length ? 'mt-3' : 'mt-2.5')}>
           <p className="text-[15px] font-semibold">{usable ? `Looking for ${name} itself?` : `${name} isn’t checked automatically yet`}</p>
           <p className="mt-1 text-sm text-slate">
             {usable
@@ -1446,7 +1446,7 @@ function NameSuggestion({ d, set }: { d: Draft; set: SetFn }) {
     s.duration && `${s.duration} days`,
   ].filter(Boolean)
   return (
-    <div className="-mt-3 flex flex-col gap-3 rounded-2xl bg-cobalt-soft p-3 pl-4 ring-1 ring-cobalt/30 sm:flex-row sm:items-center">
+    <div className="-mt-3 flex flex-col gap-3 rounded-2xl bg-cobalt-soft p-3 pl-4 ring-1 ring-cobalt/40 sm:flex-row sm:items-center">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         {s.provider && (
           <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface">
@@ -1571,9 +1571,9 @@ function StakeStep({ d, set, realMoney }: { d: Draft; set: SetFn; realMoney: boo
                 <span className="text-sm text-slate">Real money, held in escrow</span>
               </Choice>
             ) : (
-              <div aria-disabled className="rounded-2xl p-4 opacity-60 ring-1 ring-line ring-inset">
+              <div aria-disabled className="rounded-2xl p-4 opacity-60">
                 <span className="block font-semibold">
-                  Real money <span className="ml-1 rounded-full bg-gold-soft px-2 py-0.5 text-xs text-gold-ink">Coming soon</span>
+                  Real money <span className="ml-1 text-xs text-gold-ink">Coming soon</span>
                 </span>
                 <span className="text-sm text-slate">USDC stakes, held in escrow</span>
               </div>
@@ -1597,7 +1597,7 @@ function StakeStep({ d, set, realMoney }: { d: Draft; set: SetFn; realMoney: boo
                 onClick={() => set('stake', n)}
                 className={cx(
                   'h-12 min-w-20 rounded-xl px-4 font-display text-lg font-semibold tabular ring-1 ring-inset',
-                  d.stake === n ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate/40',
+                  d.stake === n ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate',
                 )}
               >
                 {usd(n)}
@@ -1780,7 +1780,7 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
         intro="Spell out exactly what’s checked. Participants see this before they stake, and it’s locked for everyone once people join."
       />
 
-      <div className="flex items-start justify-between gap-4 rounded-3xl bg-surface p-5 ring-1 ring-line/70">
+      <div className="flex items-start justify-between gap-4 rounded-3xl bg-surface p-5">
         <span>
           <span className="flex items-center gap-2 font-semibold">
             <ShieldCheck size={18} className="text-calm" /> Fair-play checks
@@ -1792,7 +1792,7 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
         <Toggle checked={d.strict} onChange={(v) => set('strict', v)} label="Fair-play checks" />
       </div>
 
-      <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-6">
+      <section className="rounded-3xl bg-surface p-5 sm:p-6">
         <h3 className="flex items-center gap-2 font-sans font-semibold">
           <ProviderMark provider={d.provider} size={18} /> Checked automatically by {d.provider}
         </h3>
@@ -1817,7 +1817,7 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
                       aria-pressed={on}
                       disabled={!on && gh.languages.length >= 5}
                       onClick={() => setGh({ languages: on ? gh.languages.filter((x) => x !== l) : [...gh.languages, l] })}
-                      className={cx('rounded-full px-3 py-1 text-sm font-semibold ring-1 ring-inset disabled:opacity-40', on ? 'bg-cobalt-soft text-cobalt-deep ring-cobalt' : 'ring-line hover:ring-slate/40')}
+                      className={cx('rounded-full px-3 py-1 text-sm font-semibold ring-1 ring-inset disabled:opacity-40', on ? 'bg-cobalt-soft text-cobalt-deep ring-cobalt' : 'ring-line hover:ring-slate')}
                     >
                       {l}
                     </button>
@@ -2012,7 +2012,7 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
                   const on = d.post.platforms.includes(p.key)
                   if (postSoon(p.key))
                     return (
-                      <span key={p.key} aria-disabled="true" className="inline-flex h-10 items-center gap-2 rounded-full bg-surface px-4 text-sm font-semibold opacity-70 ring-1 ring-line ring-inset">
+                      <span key={p.key} aria-disabled="true" className="inline-flex h-10 items-center gap-2 rounded-full bg-surface px-4 text-sm font-semibold opacity-70">
                         {p.label} <ComingSoonTag />
                       </span>
                     )
@@ -2028,7 +2028,7 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
                       }}
                       className={cx(
                         'inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold ring-1 ring-inset transition-colors',
-                        on ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate/40',
+                        on ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate',
                       )}
                     >
                       {on && <Check size={14} strokeWidth={3} />}
@@ -2043,7 +2043,7 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
                 <input value={d.post.tag} maxLength={60} onChange={(e) => set('post', { ...d.post, tag: e.target.value })} placeholder="#100DaysOfCode" className={inputClass} />
               </Field>
             </div>
-            <div className="flex items-center justify-between gap-4 rounded-2xl bg-surface p-4 ring-1 ring-line">
+            <div className="flex items-center justify-between gap-4 rounded-2xl bg-surface p-4">
               <span>
                 <span className="block text-sm font-semibold">The post says which day it is</span>
                 <span className="text-sm text-slate">“Day 12”, “day 12/100” or “#Day12” all count</span>
@@ -2061,14 +2061,14 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
                 </Field>
               </div>
             )}
-            <div className="flex items-center justify-between gap-4 rounded-2xl bg-surface p-4 ring-1 ring-line">
+            <div className="flex items-center justify-between gap-4 rounded-2xl bg-surface p-4">
               <span>
                 <span className="block text-sm font-semibold">Rated games only</span>
                 <span className="text-sm text-slate">Casual and unrated games don’t count</span>
               </span>
               <Toggle checked={!!d.chess.ratedOnly} onChange={(v) => set('chess', { ...d.chess, ratedOnly: v })} label="Rated games only" />
             </div>
-            <div className="flex items-center justify-between gap-4 rounded-2xl bg-surface p-4 ring-1 ring-line">
+            <div className="flex items-center justify-between gap-4 rounded-2xl bg-surface p-4">
               <span>
                 <span className="block text-sm font-semibold">Wins only</span>
                 <span className="text-sm text-slate">Losses and draws don’t count</span>
@@ -2112,7 +2112,7 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
         )}
       </section>
 
-      <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-6">
+      <section className="rounded-3xl bg-surface p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h3 className="font-sans font-semibold">Extra rules</h3>
@@ -2181,7 +2181,7 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
           <p className="text-sm font-semibold text-slate">Ideas for {d.category.toLowerCase()}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {RULE_IDEAS[d.category].map((idea) => (
-              <button key={idea} type="button" disabled={criteria.length >= 10 || criteria.some((r) => r.text === idea)} onClick={() => addRule(idea)} className="rounded-full px-3 py-1 text-sm ring-1 ring-line ring-inset hover:ring-slate/40 disabled:opacity-40">
+              <button key={idea} type="button" disabled={criteria.length >= 10 || criteria.some((r) => r.text === idea)} onClick={() => addRule(idea)} className="rounded-full px-3 py-1 text-sm ring-1 ring-line ring-inset hover:ring-slate disabled:opacity-40">
                 + {idea}
               </button>
             ))}
@@ -2397,7 +2397,7 @@ function Preview({ d, hosts }: { d: Draft; hosts: MyOrg[] }) {
   return (
     <aside className="lg:sticky lg:top-24 lg:self-start">
       <div className="text-sm font-semibold text-slate">Preview</div>
-      <div className="mt-3 rounded-3xl bg-surface p-5 ring-1 ring-line/70">
+      <div className="mt-3 rounded-3xl bg-surface p-5">
         <div className="flex items-center justify-between gap-2 text-sm text-slate">
           <span className="inline-flex items-center gap-1.5">
             <ProviderMark provider={d.provider} size={14} /> {d.category}
@@ -2408,7 +2408,7 @@ function Preview({ d, hosts }: { d: Draft; hosts: MyOrg[] }) {
             </Tag>
           )}
         </div>
-        <h3 className={cx('mt-2 text-xl font-semibold', !d.title && 'text-slate/50')}>{d.title || 'Your challenge name'}</h3>
+        <h3 className={cx('mt-2 text-xl font-semibold', !d.title && 'text-slate')}>{d.title || 'Your challenge name'}</h3>
         <p className="mt-1 flex items-center gap-1.5 text-sm text-slate">
           <Avatar person={host?.person ?? me} size={18} /> by {host?.name ?? 'you'}
         </p>
@@ -2419,7 +2419,7 @@ function Preview({ d, hosts }: { d: Draft; hosts: MyOrg[] }) {
             .slice(0, 4)
             .map((r) => (
               <li key={r.key} className="flex items-start gap-2">
-                <Check size={14} strokeWidth={3} className={cx('mt-0.5 shrink-0', r.required ? 'text-cobalt' : 'text-slate/50')} />
+                <Check size={14} strokeWidth={3} className={cx('mt-0.5 shrink-0', r.required ? 'text-cobalt' : 'text-slate')} />
                 <span className={cx(!r.required && 'text-slate')}>
                   {r.rule}
                   {!r.required && ' (optional)'}
@@ -2483,7 +2483,7 @@ function Published({ d, root, created }: { d: Draft; root: RefObject<HTMLDivElem
         </p>
         {created && d.pool > 0 && <FundPool id={created.id} amount={d.pool} org={d.host === 'me' ? undefined : d.host} />}
         <div className="mt-8 space-y-2 text-left">
-          <div className="flex items-center gap-2 rounded-2xl bg-surface p-2 pl-4 ring-1 ring-line">
+          <div className="flex items-center gap-2 rounded-2xl bg-surface p-2 pl-4">
             <span className="min-w-0 flex-1 truncate text-[15px]">{link}</span>
             <Button
               size="sm"
@@ -2497,16 +2497,16 @@ function Published({ d, root, created }: { d: Draft; root: RefObject<HTMLDivElem
             </Button>
           </div>
           {d.privacy !== 'public' && code && (
-            <div className="flex items-center justify-between rounded-2xl bg-surface p-4 ring-1 ring-line">
+            <div className="flex items-center justify-between rounded-2xl bg-surface p-4">
               <span className="text-[15px] text-slate">Invite code</span>
-              <span className="font-display text-xl font-bold tracking-wider">{code}</span>
+              <span className="font-display text-xl font-boldr">{code}</span>
             </div>
           )}
         </div>
         {created && (
           <div className="mt-6 rounded-2xl bg-cobalt-soft p-4 text-left">
             <p className="font-semibold text-cobalt-deep">Taking part yourself?</p>
-            <p className="mt-1 text-[15px] text-cobalt-deep/80">
+            <p className="mt-1 text-[15px] text-cobalt-deep">
               Hosting doesn’t add you as a member. Join now to accept the rules{d.stakeMode !== 'none' ? ' and stake' : ''}, or later. It stays in My challenges under Hosting either way.
             </p>
             <Button to={`/c/${created.id}?join=1`} className="mt-3">

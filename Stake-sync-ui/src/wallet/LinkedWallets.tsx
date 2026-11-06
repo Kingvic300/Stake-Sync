@@ -45,14 +45,14 @@ export function LinkedWallets({ onAdd }: { onAdd: () => void }) {
         </Button>
       </div>
       {wallets.length === 0 ? (
-        <p className="mt-4 rounded-3xl bg-surface p-6 text-center text-slate ring-1 ring-line/70">No wallet linked yet. Connect one to add money and join challenges.</p>
+        <p className="mt-4 rounded-3xl bg-surface p-6 text-center text-slate">No wallet linked yet. Connect one to add money and join challenges.</p>
       ) : (
-        <ul className="mt-4 divide-y divide-line rounded-3xl bg-surface ring-1 ring-line/70">
+        <ul className="mt-4 divide-y divide-line rounded-3xl bg-surface">
           {wallets.map((a, i) => (
             <li key={a} className="flex flex-wrap items-center gap-3 px-5 py-4 sm:px-6">
               <CopyAddress address={a} className="font-mono text-[15px] text-ink" />
               {i === 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-cobalt-soft px-2.5 py-0.5 text-xs font-semibold text-cobalt-deep">
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-cobalt-deep">
                   <Star size={12} /> Main
                 </span>
               )}

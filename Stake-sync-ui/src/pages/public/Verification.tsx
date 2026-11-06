@@ -58,7 +58,7 @@ export function Verification() {
     <div ref={root}>
       <section className="mx-auto grid max-w-[120rem] grid-cols-[minmax(0,1fr)] gap-12 px-4 pt-14 pb-20 sm:px-6 md:pt-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:px-12 2xl:px-16">
         <div>
-          <h1 className="text-[clamp(2.6rem,6.4vw,4.75rem)] leading-[0.98] font-extrabold tracking-[-0.035em]">Proof, not promises</h1>
+          <h1 className="text-[clamp(2.6rem,6.4vw,4.75rem)] leading-[0.98] font-extrabold">Proof, not promises</h1>
           <p className="mt-6 max-w-xl text-lg text-slate sm:text-xl">
             Stake-Sync reads your progress from the tools you already use, or counts it with your phone. Only real work
             counts, and someone else’s outage never counts against you. Photos are the last resort, and always reviewed.
@@ -74,7 +74,7 @@ export function Verification() {
           </div>
         </div>
 
-        <figure className="rounded-3xl bg-surface ring-1 ring-line/70">
+        <figure className="rounded-3xl bg-surface">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
             <div className="flex items-center gap-3">
               <ProviderMark provider="GitHub" size={22} />
@@ -228,10 +228,10 @@ export function Verification() {
               </span>
               <div>
                 <h3 className="text-xl font-semibold">An outage, as you’d see it</h3>
-                <p className="text-sm text-white/60">30 Days of Code, day 16</p>
+                <p className="text-sm text-white/70">30 Days of Code, day 16</p>
               </div>
             </div>
-            <ol data-reveal-group className="relative mt-7 space-y-6 border-l border-white/15 pl-6">
+            <ol data-reveal-group className="relative mt-7 space-y-6 border-l border-white/10 pl-6">
               {outage.map((o, i) => (
                 <li key={i} className="relative">
                   <span
@@ -241,10 +241,10 @@ export function Verification() {
                     )}
                   />
                   <div className="flex flex-wrap items-center gap-3">
-                    <span className="text-sm text-white/55 tabular">{o.time}</span>
+                    <span className="text-sm text-white/70 tabular">{o.time}</span>
                     <ProofChip state={o.state} />
                   </div>
-                  <p className="mt-1.5 text-[15px] text-white/85">{o.text}</p>
+                  <p className="mt-1.5 text-[15px] text-white/70">{o.text}</p>
                 </li>
               ))}
             </ol>
@@ -299,7 +299,7 @@ export function Verification() {
               ['Verified user', 'Most staked challenges', 'Phone, wallet and an established provider account', 2],
               ['Enhanced verification', 'High-value sponsored competitions', 'Everything above, plus identity checks where required', 3],
             ].map(([t, when, needs, level]) => (
-              <div key={t as string} className="rounded-3xl bg-surface p-6 ring-1 ring-line/70">
+              <div key={t as string} className="rounded-3xl bg-surface p-6">
                 <div className="flex items-center justify-between gap-4">
                   <h3 className="font-sans text-lg font-semibold">{t as string}</h3>
                   <span className="flex gap-1" aria-label={`Level ${level} of 3`}>
@@ -323,7 +323,7 @@ export function Verification() {
             title="Read-only, always"
             intro="We ask for the narrowest access each provider offers. We can see your activity; we can’t act on your behalf."
           />
-          <dl data-reveal-group className="grid grid-cols-[minmax(0,1fr)] gap-px overflow-hidden rounded-3xl bg-line ring-1 ring-line sm:grid-cols-2">
+          <dl data-reveal-group className="grid grid-cols-[minmax(0,1fr)] gap-px overflow-hidden rounded-3xl bg-line sm:grid-cols-2">
             <div className="bg-surface p-6">
               <dt className="font-semibold text-calm">We can</dt>
               <dd className="mt-2 space-y-1.5 text-[15px] text-slate">

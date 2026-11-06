@@ -83,7 +83,7 @@ export function InviteByUsername({ challengeId }: { challengeId: string }) {
           Invite{picked.length > 1 ? ` ${picked.length}` : ''}
         </Button>
         {suggestions.length > 0 && (
-          <ul className="absolute top-full right-24 left-0 z-10 mt-1 overflow-hidden rounded-xl bg-surface shadow-(--shadow-sheet) ring-1 ring-line">
+          <ul className="absolute top-full right-24 left-0 z-10 mt-1 overflow-hidden rounded-xl bg-surface shadow-(--shadow-sheet)">
             {suggestions.map((p) => (
               <li key={p.handle}>
                 <button type="button" onClick={() => add(p)} className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-ground">

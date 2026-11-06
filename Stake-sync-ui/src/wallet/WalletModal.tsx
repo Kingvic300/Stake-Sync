@@ -109,7 +109,7 @@ export function WalletModal({ onClose }: { onClose: () => void }) {
                       disabled={waiting}
                       className={cx(
                         'flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left ring-1 ring-inset transition-shadow disabled:cursor-default',
-                        busy ? 'is-busy bg-cobalt-soft ring-cobalt' : 'bg-surface ring-line hover:ring-slate/40',
+                        busy ? 'is-busy bg-cobalt-soft ring-cobalt' : 'bg-surface ring-line hover:ring-slate',
                       )}
                     >
                       <img src={w.adapter.icon} alt="" className="size-9 rounded-xl" />
@@ -141,7 +141,7 @@ export function WalletModal({ onClose }: { onClose: () => void }) {
                       href={href}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3.5 ring-1 ring-inset ring-line transition-shadow hover:ring-slate/40"
+                      className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3.5 ring-1 ring-inset ring-line transition-shadow hover:ring-slate"
                     >
                       <span
                         aria-hidden

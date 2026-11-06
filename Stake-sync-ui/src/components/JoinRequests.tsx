@@ -94,12 +94,12 @@ export function RequestsPanel({ path, kind, onDecided }: { path: string; kind: '
   if (!src.data) return src.error ? <RetryPanel onRetry={src.refresh} /> : <PanelSkeleton rows={2} />
   if (!src.data.length)
     return (
-      <p className="rounded-3xl bg-surface p-6 text-center text-[15px] text-slate ring-1 ring-line/70">
+      <p className="rounded-3xl bg-surface p-6 text-center text-[15px] text-slate">
         No requests right now. People who ask to join show up here, and you get a notification for each one.
       </p>
     )
   return (
-    <ul className="divide-y divide-line overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70">
+    <ul className="divide-y divide-line overflow-hidden rounded-3xl bg-surface">
       {src.data.map((r) => (
         <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-6">
           <Avatar person={r.person} size={40} />

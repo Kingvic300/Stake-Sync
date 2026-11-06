@@ -13,11 +13,11 @@ export interface Option<T extends string> {
 
 const looks = {
   /** Full-width form field, same chrome as text inputs */
-  field: 'h-12 w-full rounded-xl bg-surface px-4 text-[15px] ring-1 ring-inset ring-line hover:ring-slate/40',
+  field: 'h-12 w-full rounded-xl bg-surface px-4 text-[15px] ring-1 ring-inset ring-line hover:ring-slate',
   /** Compact control for toolbars and table cells */
-  compact: 'h-9 rounded-lg bg-surface px-3 text-sm font-semibold ring-1 ring-line hover:ring-slate/40',
+  compact: 'h-9 rounded-lg bg-surface px-3 text-sm font-semibold ring-1 ring-line hover:ring-slate',
   /** Big heading-style switcher, e.g. the organization name */
-  title: 'max-w-full rounded-xl px-1 py-1 font-display text-2xl font-bold tracking-tight hover:bg-ink/5 sm:text-4xl',
+  title: 'max-w-full rounded-xl px-1 py-1 font-display text-2xl font-bold hover:bg-tile sm:text-4xl',
 }
 
 /**

@@ -128,12 +128,12 @@ function Steps({ icon, title, intro, steps, shaded }: { icon: ReactNode; title: 
     <section className={shaded ? 'mt-20 border-y border-line bg-surface' : 'mt-20'}>
       <div className={shaded ? 'mx-auto max-w-[120rem] px-4 py-20 sm:px-6 lg:px-12 2xl:px-16' : 'mx-auto max-w-[120rem] px-4 sm:px-6 lg:px-12 2xl:px-16'}>
         <div className="flex items-start gap-4">
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-ground ring-1 ring-line">{icon}</span>
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-ground">{icon}</span>
           <SectionHead title={title} intro={intro} />
         </div>
         <ol data-reveal-group className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2 xl:grid-cols-3">
           {steps.map(([t, body], i) => (
-            <li key={t} className={cx('rounded-3xl p-6 ring-1 ring-line/70', shaded ? 'bg-ground' : 'bg-surface')}>
+            <li key={t} className={cx('rounded-3xl p-6', shaded ? 'bg-ground' : 'bg-surface')}>
               <span className="font-display text-sm font-semibold text-cobalt tabular">Step {i + 1}</span>
               <h3 className="mt-1 font-sans text-lg font-semibold">{t}</h3>
               <p className="mt-1 text-[15px] text-slate">{body}</p>

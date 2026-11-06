@@ -183,7 +183,7 @@ function RulesSection() {
         </ul>
       </div>
       {c && (
-        <div className="rounded-3xl bg-surface p-6 shadow-(--shadow-lift) ring-1 ring-line/70 sm:p-8">
+        <div className="rounded-3xl bg-surface p-6 shadow-(--shadow-lift) sm:p-8">
           <div className="flex items-center justify-between">
             <h3 className="text-2xl font-bold">{c.title}</h3>
             <span className="inline-flex items-center gap-1.5 text-sm text-slate">
@@ -265,11 +265,11 @@ function StrikesSection() {
   return (
     <section className="mx-auto max-w-[120rem] px-4 py-20 sm:px-6 lg:px-12 2xl:px-16">
       <SectionHead
-        title="Life happens. The rules allow for it."
+        title="Life happens, and the rules allow for it"
         intro="Strikes absorb your first misses. Emergency freezes pause a challenge for a few days when something serious comes up."
       />
       <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2">
-        <div className="rounded-3xl bg-surface p-6 ring-1 ring-line/70 sm:p-8">
+        <div className="rounded-3xl bg-surface p-6 sm:p-8">
           <div className="flex items-center justify-between">
             <h3 className="text-xl font-semibold">Strikes before penalties</h3>
             <Strikes total={3} used={2} size={22} />
@@ -305,7 +305,7 @@ function StrikesSection() {
           <p className="mt-2 text-white/70">
             A freeze pauses your requirements for a set number of days, like days 20 and 21 above. To keep it fair:
           </p>
-          <ul data-reveal-group className="mt-5 space-y-3 text-[15px] text-white/85">
+          <ul data-reveal-group className="mt-5 space-y-3 text-[15px] text-white/70">
             {[
               'One freeze per challenge',
               'A fixed number of days, set by the creator',
@@ -340,7 +340,7 @@ function DisputeSection() {
         <ol data-reveal-group className="space-y-4">
           {steps.map(([t, b, s], i) => (
             <li key={t} className="flex gap-5 rounded-3xl bg-ground p-5 sm:p-6">
-              <span className="font-display text-3xl font-bold text-slate/40 tabular">{i + 1}</span>
+              <span className="font-display text-3xl font-bold text-slate tabular">{i + 1}</span>
               <div className="flex-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-lg font-semibold">{t}</h3>
@@ -380,7 +380,7 @@ function RewardsSection() {
           title="And a reputation you can point to"
           intro="Your commitment score reflects how you follow through. It’s earned, never bought: the size of your stake has no effect on it."
         />
-        <div className="mt-8 rounded-3xl bg-surface p-6 ring-1 ring-line/70">
+        <div className="mt-8 rounded-3xl bg-surface p-6">
           <div className="flex items-baseline justify-between">
             <span className="text-slate">Commitment score</span>
             <span className="font-display text-5xl font-bold text-cobalt tabular" data-count="941">
@@ -426,7 +426,7 @@ function AddMoneySection() {
               We set up your balance behind the scenes. Buy USDC on any exchange and send it to your balance on the
               Solana network.
             </p>
-            <div className="mt-6 flex items-center justify-between rounded-2xl bg-surface p-4 ring-1 ring-line">
+            <div className="mt-6 flex items-center justify-between rounded-2xl bg-surface p-4">
               <span className="font-display text-xl font-semibold tabular">20 USDC</span>
               <span className="text-slate">arrives as</span>
               <span className="font-display text-xl font-semibold tabular">$20.00</span>
@@ -438,7 +438,7 @@ function AddMoneySection() {
               Connect Phantom, Solflare or Backpack and top up from it. Your wallet also unlocks on-chain
               challenges.
             </p>
-            <div className="mt-6 flex items-center gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line">
+            <div className="mt-6 flex items-center gap-3 rounded-2xl bg-surface p-4">
               <ProviderMark provider="Solana" size={20} />
               <span className="font-semibold">Phantom connected</span>
               <span className="ml-auto text-slate tabular">7Gk3…q9Xa</span>

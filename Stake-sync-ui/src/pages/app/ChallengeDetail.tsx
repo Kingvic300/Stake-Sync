@@ -1,4 +1,4 @@
-import { ArrowLeft, BookOpen, CalendarPlus, Check, ClipboardCheck, Lock, MessageCircle, MessageCircleOff, ScrollText, Settings2, Sparkles, TrendingUp, Trophy, UserPlus, Users } from 'lucide-react'
+import { ArrowLeft, BookOpen, CalendarPlus, Check, ClipboardCheck, Lock, MessageCircle, MessageCircleOff, ScrollText, Settings2, TrendingUp, Trophy, UserPlus, Users } from 'lucide-react'
 import { TodayProblems } from '../../components/TodayProblems'
 import { ChallengeChat } from '../../components/ChallengeChat'
 import { AskSheet, RequestsPanel } from '../../components/JoinRequests'
@@ -78,8 +78,8 @@ function Locked({ c, onChanged }: { c: LockedChallenge; onChanged: () => void })
   const navigate = useNavigate()
   return (
     <div className="mx-auto max-w-xl px-4 py-16 sm:py-24">
-      <div className="rounded-3xl bg-surface p-6 ring-1 ring-line/70 sm:p-8">
-        <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-surface px-3 text-sm font-semibold text-slate ring-1 ring-line ring-inset">
+      <div className="rounded-3xl bg-surface p-6 sm:p-8">
+        <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-surface px-3 text-sm font-semibold text-slate">
           <Lock size={13} /> Private challenge
         </span>
         <h1 className="mt-4 text-3xl font-bold sm:text-4xl">{c.title}</h1>
@@ -130,7 +130,7 @@ function Locked({ c, onChanged }: { c: LockedChallenge; onChanged: () => void })
             Have an invite code?
           </label>
           <div className="mt-2 flex gap-2">
-            <input id="locked-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="ABC123" autoCapitalize="characters" className="h-11 min-w-0 flex-1 rounded-xl bg-ground px-4 text-base uppercase outline-none focus:ring-2 focus:ring-cobalt/40 sm:text-[15px]" />
+            <input id="locked-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="ABC123" autoCapitalize="characters" className="h-11 min-w-0 flex-1 rounded-xl bg-ground px-4 text-base outline-none focus:ring-2 focus:ring-cobalt/40 sm:text-[15px]" />
             <Button type="submit" variant="secondary" disabled={!code.trim()}>
               Open
             </Button>
@@ -168,7 +168,7 @@ function NotAvailable() {
 /** The chat tab with chat switched off: the host can turn it back on; members just see that it's off. */
 function ChatOff({ host, busy, onTurnOn }: { host: boolean; busy: boolean; onTurnOn: () => void }) {
   return (
-    <div className="flex flex-col items-center rounded-3xl bg-surface px-6 py-12 text-center ring-1 ring-line/70">
+    <div className="flex flex-col items-center rounded-3xl bg-surface px-6 py-12 text-center">
       <span className="grid size-12 place-items-center rounded-full bg-ground text-slate">
         <MessageCircleOff size={22} />
       </span>
@@ -222,38 +222,38 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
   const status = { open: 'Open for joining', live: 'In progress', settling: 'Settling', ended: 'Ended' }[c.status]
   // Open and live challenges get a pulsing dot; ended ones sit quiet.
   const statusTone = {
-    open: { pill: 'bg-cobalt-soft text-cobalt-deep ring-cobalt/25', dot: 'bg-cobalt', live: true },
-    live: { pill: 'bg-calm-soft text-calm ring-calm/25', dot: 'bg-calm', live: true },
-    settling: { pill: 'bg-gold-soft text-gold-ink ring-gold/30', dot: 'bg-gold', live: false },
-    ended: { pill: 'bg-surface text-slate ring-line', dot: 'bg-slate/60', live: false },
+    open: { dot: 'bg-cobalt' },
+    live: { dot: 'bg-calm' },
+    settling: { dot: 'bg-gold' },
+    ended: { dot: 'bg-slate' },
   }[c.status]
 
   return (
     <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/explore"
-          className="group inline-flex h-10 items-center gap-2 rounded-full bg-surface pr-4 pl-1 text-[15px] font-semibold text-slate ring-1 ring-line/70 transition-colors hover:text-ink hover:ring-slate/30"
+          className="group inline-flex h-10 items-center gap-2 rounded-full bg-surface pr-4 pl-1 text-[15px] font-semibold text-slate ring-1 ring-line transition-colors hover:text-ink hover:ring-slate"
         >
           <span className="grid size-8 place-items-center rounded-full bg-ground transition-transform group-hover:-translate-x-0.5">
             <ArrowLeft size={16} />
           </span>
           Explore
         </Link>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {c.canManage && c.status === 'open' && c.participants === 0 && (
             <Button size="sm" variant="ghost" to={`/create?edit=${encodeURIComponent(c.id)}`}>
-              <Settings2 size={16} /> Edit settings
+              <Settings2 size={16} /> Edit<span className="hidden sm:inline"> settings</span>
             </Button>
           )}
           {c.canManage && c.providers.includes('Reading') && (
             <Button size="sm" variant="ghost" to={`/read/${c.id}`}>
-              <BookOpen size={16} /> Preview the book
+              <BookOpen size={16} /> Preview<span className="hidden sm:inline"> the book</span>
             </Button>
           )}
           {c.status !== 'ended' && (
             <Button size="sm" variant="secondary" onClick={() => setSharing(true)}>
-              <UserPlus size={16} /> Invite people
+              <UserPlus size={16} /> Invite<span className="hidden sm:inline"> people</span>
             </Button>
           )}
         </div>
@@ -261,26 +261,19 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
 
       <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={cx('inline-flex h-8 items-center gap-2 rounded-full px-3 text-sm font-semibold ring-1 ring-inset', statusTone.pill)}>
-              <span className="relative flex size-2">
-                {statusTone.live && <span className={cx('absolute inline-flex size-full animate-ping rounded-full opacity-60 motion-reduce:hidden', statusTone.dot)} />}
-                <span className={cx('relative inline-flex size-2 rounded-full', statusTone.dot)} />
-              </span>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-slate">
+            <span className="inline-flex items-center gap-2 font-semibold text-ink">
+              <span className={cx('size-2 rounded-full', statusTone.dot)} />
               {status}
             </span>
-            {c.sponsorPool > 0 && (
-              <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-gold-soft px-3 text-sm font-semibold text-gold-ink ring-1 ring-gold/30 ring-inset">
-                <Sparkles size={14} /> Sponsored
-              </span>
-            )}
+            {c.sponsorPool > 0 && <span className="font-semibold text-gold-ink">Sponsored</span>}
             {c.privacy !== 'public' && (
-              <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-surface px-3 text-sm font-semibold text-slate ring-1 ring-line ring-inset">
+              <span className="inline-flex items-center gap-1.5">
                 <Lock size={13} /> {c.privacy === 'org' ? 'Members only' : 'Invite only'}
               </span>
             )}
-            <span className="inline-flex h-8 items-center rounded-full bg-surface px-3 text-sm font-semibold text-slate ring-1 ring-line ring-inset">{c.category}</span>
-          </div>
+            <span>{c.category}</span>
+          </p>
           <h1 className="mt-3 text-4xl font-bold sm:text-5xl">{c.title}</h1>
           <div className="mt-4 flex items-center gap-2.5 text-[15px]">
             <Avatar person={c.org ? { ...c.creator, name: c.org.name } : c.creator} size={28} />
@@ -291,7 +284,7 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
           </div>
           <p className="mt-4 max-w-2xl text-lg text-slate">{c.summary}</p>
 
-          <dl className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line ring-1 ring-line sm:grid-cols-4">
+          <dl className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line sm:grid-cols-4">
             {[
               ['Stake', stakeLabel(c), ''],
               ['Sponsor pool', c.sponsorPool ? usd(c.sponsorPool) : 'None', c.sponsorPool ? 'text-gold-ink' : ''],
@@ -352,7 +345,7 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
 
       {!joined && c.status !== 'ended' && <div aria-hidden className="h-20 lg:hidden" />}
       {!joined && c.status !== 'ended' && (
-        <div className="fixed inset-x-0 bottom-16 z-20 border-t border-line bg-surface/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden">
+        <div className="fixed inset-x-0 bottom-16 z-20 border-t border-line bg-surface px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0">
               <div className="text-sm text-slate">Stake</div>
@@ -437,14 +430,14 @@ function Rules({ c }: { c: RulesChallenge }) {
             <h2 className="text-xl font-semibold">If you finish</h2>
           </div>
           <div>
-            <div className="text-sm text-white/60">Your stake back</div>
+            <div className="text-sm text-white/70">Your stake back</div>
             <div className="font-display text-3xl font-bold tabular">{usd(c.stake)}</div>
           </div>
           <div>
-            <div className="text-sm text-white/60">Estimated reward</div>
+            <div className="text-sm text-white/70">Estimated reward</div>
             <div className="font-display text-3xl font-bold text-gold tabular">{c.sponsorPool ? `+${usd(share, { cents: true })}` : '+ share of forfeits'}</div>
           </div>
-          <p className="text-sm text-white/60 sm:self-end">
+          <p className="text-sm text-white/70 sm:self-end">
             Estimate assumes about {finishers.toLocaleString('en-US')} finishers, plus{' '}
             {100 - (c.fees?.platformSharePercent ?? FEES.platformSharePct)}% of forfeited {c.currency === 'credits' ? 'credits' : 'stakes'} shared at settlement.
           </p>
@@ -543,7 +536,7 @@ function Progress({ id }: { id: string }) {
   return (
     <ul className="space-y-3">
       {src.data.map((f) => (
-        <li key={f.id} className="flex items-center gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line/70">
+        <li key={f.id} className="flex items-center gap-3 rounded-2xl bg-surface p-4">
           <span className={cx('size-2.5 rounded-full', f.kind === 'milestone' ? 'bg-gold' : f.kind === 'rank' ? 'bg-calm' : 'bg-cobalt')} />
           <span className="flex-1 text-[15px]">
             {f.text}
@@ -577,7 +570,7 @@ function JoinCard({ c, onJoin }: { c: Challenge; onJoin: () => void }) {
   const credits = c.currency === 'credits'
 
   return (
-    <div className="hidden rounded-3xl bg-surface p-6 shadow-(--shadow-lift) ring-1 ring-line/70 lg:block">
+    <div className="hidden rounded-3xl bg-surface p-6 shadow-(--shadow-lift) lg:block">
       <div className="text-sm text-slate">Stake to join</div>
       <div className="mt-0.5 font-display text-4xl font-bold tabular">{stakeLabel(c)}</div>
       <p className="mt-1 text-sm text-slate">
@@ -634,7 +627,7 @@ function InCard({ c }: { c: Challenge }) {
         <div className="flex items-center gap-2 text-sm font-semibold text-white/70">
           <span className="size-2 rounded-full bg-white/40" /> You left on {shortDate(p.leftAt)}
         </div>
-        <p className="mt-3 text-white/80">
+        <p className="mt-3 text-white/70">
           {p.stake > 0 ? `Your ${usd(p.stake)} stake${c.currency === 'credits' ? ' in credits' : ''} was forfeited.` : 'Your checks have stopped.'} You’re listed as not finished.
         </p>
         <Button to="/explore" variant="gold" className="mt-6 w-full">
@@ -654,18 +647,18 @@ function InCard({ c }: { c: Challenge }) {
             {c.mode === 'count' ? `${p.count} / ${c.targetCount}` : `Day ${p.today} / ${c.durationDays}`}
           </div>
           <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4">
-            <span className="text-sm text-white/60">Strikes left</span>
-            <Strikes total={c.freeStrikes} used={p.strikesUsed} size={18} className="[&_.heart.text-line]:text-white/25" />
+            <span className="text-sm text-white/70">Strikes left</span>
+            <Strikes total={c.freeStrikes} used={p.strikesUsed} size={18} className="[&_.heart.text-line]:text-white/70" />
           </div>
           <div className="mt-3 flex items-center justify-between">
-            <span className="text-sm text-white/60">Your stake</span>
+            <span className="text-sm text-white/70">Your stake</span>
             <span className="font-semibold tabular">
               {usd(p.stake)}
               {c.currency === 'credits' && ' credits'}
             </span>
           </div>
           <div className="mt-3 flex items-center justify-between">
-            <span className="text-sm text-white/60">Position</span>
+            <span className="text-sm text-white/70">Position</span>
             <span className="font-semibold tabular">{p.position ? `#${p.position}` : '—'}</span>
           </div>
         </>
@@ -714,7 +707,7 @@ function InCard({ c }: { c: Challenge }) {
         <CalendarPlus size={17} /> Daily calendar reminder
       </Button>
       {canLeave && (
-        <button type="button" onClick={() => setLeaving(true)} className="mt-4 w-full rounded-lg py-2 text-sm font-semibold text-white/55 hover:text-white focus-visible:outline-2 focus-visible:outline-white">
+        <button type="button" onClick={() => setLeaving(true)} className="mt-4 w-full rounded-lg py-2 text-sm font-semibold text-white/70 hover:text-white focus-visible:outline-2 focus-visible:outline-white">
           Leave challenge
         </button>
       )}
@@ -944,7 +937,7 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
                 const on = isLinked(p, linked, c.verification)
                 const needs = CONNECTABLE.includes(p)
                 return (
-                  <li key={p} className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3.5 ring-1 ring-line">
+                  <li key={p} className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3.5">
                     <ProviderMark provider={p} size={22} />
                     <span className="flex-1">
                       <span className="block font-semibold">{p === 'Post' ? `A public post on ${postPlatformLabels(c.verification).join(', ').replace(/, ([^,]*)$/, ' or $1')}` : p}</span>
@@ -969,7 +962,7 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
                 <span className="block text-sm text-slate">
                   Each member pushes to their own. Only commits to this one count, and it must be on your connected GitHub account.
                 </span>
-                <span className="mt-3 flex items-center rounded-xl bg-ground ring-1 ring-transparent focus-within:ring-cobalt/50">
+                <span className="mt-3 flex items-center rounded-xl bg-ground ring-1 ring-transparent focus-within:ring-cobalt/40">
                   <span className="pl-3 text-[15px] text-slate">github.com/</span>
                   <input
                     id="join-repo"

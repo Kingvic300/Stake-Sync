@@ -35,7 +35,7 @@ function MissingDay({ state = 'upcoming' }: { state?: 'upcoming' | 'failed' }) {
           <span
             key={i}
             data-gap
-            className={cx('size-9 rounded-lg sm:size-11', state === 'failed' ? tileClass.failed : 'border-2 border-dashed border-slate/40')}
+            className={cx('size-9 rounded-lg sm:size-11', state === 'failed' ? tileClass.failed : 'border-2 border-dashed border-slate')}
           />
         ) : (
           <span key={i} data-tile className="size-9 rounded-lg bg-cobalt sm:size-11" />
@@ -143,7 +143,7 @@ export function EnterCode() {
         Enter the invite code you were given for a challenge or an organization. You’ll see what you’re joining before
         anything happens.
       </p>
-      <div className="mt-8 rounded-3xl bg-surface p-6 ring-1 ring-line/70">
+      <div className="mt-8 rounded-3xl bg-surface p-6">
         <JoinCodeForm autoFocus />
       </div>
     </div>

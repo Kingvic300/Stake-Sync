@@ -68,7 +68,7 @@ export function Wallet() {
       {!ledger.realMoney ? (
         <section className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
           <div className="rounded-3xl bg-ink p-6 text-white sm:p-8">
-            <div className="text-sm text-white/60">Credits</div>
+            <div className="text-sm text-white/70">Credits</div>
             {ledger.ready ? (
               <div className="mt-1 font-display text-5xl font-bold tabular sm:text-6xl" data-credits>
                 {usd(ledger.credits, { cents: true })}
@@ -76,26 +76,26 @@ export function Wallet() {
             ) : (
               <Bone dark className="mt-2 h-14 w-56" />
             )}
-            <div className="text-sm text-white/50">Ready to stake. Only credits you buy can be cashed out; welcome credits and winnings stay credits.</div>
+            <div className="text-sm text-white/70">Ready to stake. Only credits you buy can be cashed out; welcome credits and winnings stay credits.</div>
             <div className="mt-8 flex flex-wrap gap-2">
               <Button variant="gold" to="/explore">
                 Find a challenge
               </Button>
-              <Button variant="ghost" className="text-white ring-1 ring-white/20 hover:bg-white/10" onClick={() => setSheet('add')}>
+              <Button variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10" onClick={() => setSheet('add')}>
                 <Plus size={18} /> Buy credits
-                <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs">Soon</span>
+                <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs">Soon</span>
               </Button>
-              <Button variant="ghost" className="text-white ring-1 ring-white/20 hover:bg-white/10" onClick={() => setSheet('request')}>
+              <Button variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10" onClick={() => setSheet('request')}>
                 <HandCoins size={18} /> Ask for credits
               </Button>
-              <Button variant="ghost" className="text-white ring-1 ring-white/20" disabled title="Cash out bought credits to your bank: coming soon">
+              <Button variant="ghost" className="text-white ring-1 ring-white/10" disabled title="Cash out bought credits to your bank: coming soon">
                 <ArrowUpRight size={18} /> Cash out
-                <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs">Soon</span>
+                <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs">Soon</span>
               </Button>
             </div>
             <CreditRequestStatus mine={creditRequests.data} dark />
           </div>
-          <dl className="grid grid-cols-[minmax(0,1fr)] gap-px overflow-hidden rounded-3xl bg-line ring-1 ring-line">
+          <dl className="grid grid-cols-[minmax(0,1fr)] gap-px overflow-hidden rounded-3xl bg-line">
             <Tile icon={<Lock size={16} />} label="In challenges" value={ledger.creditsLocked} sub="Staked credits, back when you finish (less any penalties)" />
             <div className="bg-surface p-5">
               <dt className="flex items-center gap-2 text-sm text-slate">
@@ -110,17 +110,17 @@ export function Wallet() {
       ) : (
       <section className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div className="rounded-3xl bg-ink p-6 text-white sm:p-8">
-          <div className="text-sm text-white/60">Available balance</div>
+          <div className="text-sm text-white/70">Available balance</div>
           {ledger.ready ? (
             <div className="mt-1 font-display text-5xl font-bold tabular sm:text-6xl" data-available>
               {usdShort(ledger.available)}
             </div>
           ) : ledger.failed ? (
-            <div className="mt-1 font-display text-5xl font-bold text-white/40 sm:text-6xl">—</div>
+            <div className="mt-1 font-display text-5xl font-bold text-white/70 sm:text-6xl">—</div>
           ) : (
             <Bone dark className="mt-2 h-14 w-56" />
           )}
-          <div className="text-sm text-white/50">Ready to stake or withdraw.</div>
+          <div className="text-sm text-white/70">Ready to stake or withdraw.</div>
           {elsewhere > 0 && (
             <p className="mt-2 text-sm text-gold">
               {usd(elsewhere, { cents: true })} is in your other {otherCount === 1 ? 'wallet' : 'wallets'}. Make {otherCount === 1 ? 'it' : 'one'} your main wallet below to use it.
@@ -130,13 +130,13 @@ export function Wallet() {
             <Button variant="gold" onClick={() => setSheet('add')}>
               <Plus size={18} /> Add money
             </Button>
-            <Button variant="ghost" className="text-white ring-1 ring-white/20 hover:bg-white/10" onClick={() => setSheet('withdraw')}>
+            <Button variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10" onClick={() => setSheet('withdraw')}>
               <ArrowUpRight size={18} /> Withdraw
             </Button>
           </div>
         </div>
 
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-3xl bg-line ring-1 ring-line">
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-3xl bg-line">
           <Tile icon={<Lock size={16} />} label="In challenges" value={ledger.locked} sub="Locked in escrow until settlement" />
           <div data-claim-tile className="flex flex-col bg-surface p-5">
             <dt className="flex items-center gap-2 text-sm text-slate">
@@ -163,7 +163,7 @@ export function Wallet() {
 
       <section className="mt-10">
         <h2 className="text-2xl font-bold">Stakes by challenge</h2>
-        <div className="mt-4 overflow-x-auto rounded-3xl bg-surface ring-1 ring-line/70">
+        <div className="mt-4 overflow-x-auto rounded-3xl bg-surface">
           <table className="w-full text-[15px]">
             <thead>
               <tr className="border-b border-line text-left text-sm text-slate">
@@ -219,7 +219,7 @@ export function Wallet() {
         <section id="claims" className="mt-10 scroll-mt-24">
           <h2 className="text-2xl font-bold">Ready to claim</h2>
           <p className="mt-1 text-slate">Your wallet signs each payout from the challenge’s escrow. Stake-Sync pays the network fee.</p>
-          <ul className="mt-4 divide-y divide-line rounded-3xl bg-surface ring-1 ring-line/70">
+          <ul className="mt-4 divide-y divide-line rounded-3xl bg-surface">
             {claims.map((cl) => (
               <ClaimRow
                 key={cl.challengeId}
@@ -274,7 +274,7 @@ export function Wallet() {
                   type="button"
                   aria-pressed={filter === k}
                   onClick={() => setFilter(k)}
-                  className={cx('h-8 rounded-full px-3 text-sm font-semibold', filter === k ? 'bg-ink text-white' : 'text-slate hover:bg-ink/5')}
+                  className={cx('h-8 rounded-full px-3 text-sm font-semibold', filter === k ? 'bg-ink text-white' : 'text-slate hover:bg-tile')}
                 >
                   {l}
                 </button>
@@ -284,13 +284,13 @@ export function Wallet() {
           {!history.data ? (
             <div className="mt-4 h-40 animate-pulse rounded-3xl bg-tile" />
           ) : txns.length ? (
-            <ul className="mt-4 divide-y divide-line rounded-3xl bg-surface ring-1 ring-line/70">
+            <ul className="mt-4 divide-y divide-line rounded-3xl bg-surface">
               {txns.map((t) => (
                 <TxnRow key={t.id} t={t} />
               ))}
             </ul>
           ) : (
-            <p className="mt-4 rounded-3xl bg-surface px-5 py-10 text-center text-slate ring-1 ring-line/70">Money in and out shows up here.</p>
+            <p className="mt-4 rounded-3xl bg-surface px-5 py-10 text-center text-slate">Money in and out shows up here.</p>
           )}
         </div>
       </section>
@@ -359,13 +359,13 @@ function Tile({ icon, label, value, sub }: { icon: ReactNode; label: string; val
 
 function PayMethod({ icon, title, body, active }: { icon: ReactNode; title: string; body: string; active: boolean }) {
   return (
-    <li className="flex items-center gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line/70">
+    <li className="flex items-center gap-3 rounded-2xl bg-surface p-4">
       <span className="grid size-10 place-items-center rounded-xl bg-ground">{icon}</span>
       <span className="flex-1">
         <span className="block font-semibold">{title}</span>
         <span className="text-sm text-slate">{body}</span>
       </span>
-      {active && <span className="rounded-full bg-calm-soft px-2.5 py-1 text-xs font-semibold text-calm">Default</span>}
+      {active && <span className="text-xs font-semibold text-calm">Default</span>}
     </li>
   )
 }

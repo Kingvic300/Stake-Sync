@@ -63,14 +63,14 @@ export function AuthLayout() {
       >
         <div className="max-w-sm">
           <DayGrid days={grid} columns={7} size="lg" className="[&>li[data-state=upcoming]]:before:bg-white/20" />
-          <div className="mt-5 flex items-center justify-between text-sm text-white/60">
+          <div className="mt-5 flex items-center justify-between text-sm text-white/70">
             <span>Day 30 of 42</span>
-            <Strikes total={3} used={1} size={18} className="[&_.heart.text-line]:text-white/25" />
+            <Strikes total={3} used={1} size={18} className="[&_.heart.text-line]:text-white/70" />
           </div>
         </div>
         <div data-art-copy>
           <p className="font-display text-4xl leading-tight font-bold">Join. Commit. Complete. Earn.</p>
-          <p className="mt-3 max-w-md text-white/65">
+          <p className="mt-3 max-w-md text-white/70">
             Your progress is verified by the tools you already use, and your stake comes back when you follow through.
           </p>
         </div>

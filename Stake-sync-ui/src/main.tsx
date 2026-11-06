@@ -1,3 +1,4 @@
+import { AppealPage } from './components/AccountStanding'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
@@ -87,6 +88,7 @@ const router = createBrowserRouter([
           { path: 'wallet', element: lazyPage(() => import('./pages/app/Wallet'), 'Wallet', <AppPageSkeleton />) },
           { path: 'u/:handle', element: lazyPage(() => import('./pages/app/Profile'), 'Profile', <ProfilePageSkeleton />) },
           { path: 'disputes', element: lazyPage(() => import('./pages/app/Disputes'), 'Disputes', <ListPageSkeleton />) },
+          { path: 'appeal', element: <AppealPage /> },
           { path: 'home', element: <Navigate to="/overview" replace /> },
           // Notifications (e.g. "Reconnect GitHub") link here: your own settings, where accounts are connected.
           { path: 'profile', element: <MySettings /> },

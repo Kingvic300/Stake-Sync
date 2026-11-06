@@ -37,7 +37,7 @@ export function ChallengeRow({ c }: { c: Challenge }) {
               </span>
             )}
           </div>
-          <h3 className="mt-1 truncate text-lg font-semibold tracking-tight group-hover:text-cobalt sm:text-xl">{c.title}</h3>
+          <h3 className="mt-1 truncate text-lg font-semibold group-hover:text-cobalt sm:text-xl">{c.title}</h3>
           <p className="truncate text-[15px] text-slate">{c.summary}</p>
         </div>
         <RowStat label="Stake" value={stakeLabel(c)} />
@@ -94,15 +94,15 @@ export function SponsoredBlock({ c }: { c: Challenge }) {
       </div>
       <dl className="relative mt-8 grid grid-cols-3 gap-4">
         <div>
-          <dt className="text-sm text-white/60">Pool</dt>
+          <dt className="text-sm text-white/70">Pool</dt>
           <dd className="font-display text-2xl font-semibold text-gold tabular">{usd(c.sponsorPool)}</dd>
         </div>
         <div>
-          <dt className="text-sm text-white/60">Stake</dt>
+          <dt className="text-sm text-white/70">Stake</dt>
           <dd className="font-display text-2xl font-semibold tabular">{stakeLabel(c)}</dd>
         </div>
         <div>
-          <dt className="text-sm text-white/60">Joined</dt>
+          <dt className="text-sm text-white/70">Joined</dt>
           <dd className="font-display text-2xl font-semibold tabular">{compact(c.participants)}</dd>
         </div>
       </dl>

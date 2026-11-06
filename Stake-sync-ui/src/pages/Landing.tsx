@@ -191,10 +191,10 @@ function Hero() {
     <section ref={root} className="relative overflow-hidden">
       <div className="mx-auto grid grid-cols-[minmax(0,1fr)] max-w-[120rem] items-center gap-12 px-4 pt-12 pb-16 sm:px-6 lg:px-12 2xl:px-16 md:pt-20 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-16 lg:pb-24">
         <div>
-          <h1 className="text-[clamp(2.75rem,7vw,5.25rem)] leading-[0.98] font-extrabold tracking-[-0.035em]">
-            <span data-hero-line className="block">Lock in.</span>
-            <span data-hero-line className="block">Prove it.</span>
-            <span data-hero-line className="block">Get paid for it.</span>
+          <h1 className="text-[clamp(2.75rem,7vw,5.25rem)] leading-[0.98] font-extrabold">
+            <span data-hero-line className="block">Lock in</span>
+            <span data-hero-line className="block">Prove it</span>
+            <span data-hero-line className="block">Get paid for it</span>
           </h1>
           <p className="mt-6 max-w-[34rem] text-lg text-slate sm:text-xl">
             Bet on yourself. Duolingo streaks, chess grinds, 10k steps, daily posts, shipping code: pick a challenge, put money
@@ -216,7 +216,7 @@ function Hero() {
         </div>
 
         <figure data-demo className="relative">
-          <div className="rounded-[28px] bg-surface p-5 shadow-(--shadow-lift) ring-1 ring-line/70 sm:p-7">
+          <div className="rounded-[28px] bg-surface p-5 shadow-(--shadow-lift) sm:p-7">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2 text-sm text-slate">
@@ -225,7 +225,7 @@ function Hero() {
                 </div>
                 <div className="mt-1 font-display text-3xl font-bold tabular sm:text-4xl">
                   Day <span data-counter="day">30</span>
-                  <span className="text-slate/60"> / 30</span>
+                  <span className="text-slate"> / 30</span>
                 </div>
               </div>
               <div className="text-right">
@@ -261,10 +261,10 @@ function Hero() {
             className="relative z-10 mx-4 -mt-5 flex items-center justify-between gap-4 rounded-2xl bg-ink px-5 py-4 text-white shadow-(--shadow-sheet) sm:mx-8"
           >
             <div>
-              <div className="text-sm text-white/65">Challenge complete. Ready to claim</div>
+              <div className="text-sm text-white/70">Challenge complete. Ready to claim</div>
               <div className="font-display text-2xl font-bold tabular">
                 <span data-payout>$25.94</span>
-                <span className="block text-sm font-medium text-white/60 sm:ml-2 sm:inline sm:text-base">
+                <span className="block text-sm font-medium text-white/70 sm:ml-2 sm:inline sm:text-base">
                   $20 stake + $5.94 reward
                 </span>
               </div>
@@ -309,14 +309,14 @@ const VIBES: { title: string; how: string; provider: Provider }[] = [
 function Anything() {
   return (
     <section className="mx-auto max-w-[120rem] px-4 pb-20 sm:px-6 lg:px-12 2xl:px-16">
-      <h2 className="text-3xl font-bold sm:text-4xl">Challenge anything. Challenge anyone.</h2>
+      <h2 className="text-3xl font-bold sm:text-4xl">Challenge anything, challenge anyone</h2>
       <p className="mt-3 max-w-[44rem] text-lg text-slate">
         Start your own challenge for anything, share the code with your friends, and see who actually stays consistent.
         Not about the money? Play for free, climb the leaderboard and build a commitment score people respect.
       </p>
       <ul className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {VIBES.map((v) => (
-          <li key={v.title} className="flex items-center gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line/70">
+          <li key={v.title} className="flex items-center gap-3 rounded-2xl bg-surface p-4">
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-ground">
               <ProviderMark provider={v.provider} size={18} />
             </span>
@@ -417,7 +417,7 @@ function MoneyPath() {
             </li>
           ))}
         </ol>
-        <dl data-money-terms className="mt-14 grid grid-cols-[minmax(0,1fr)] gap-px overflow-hidden rounded-2xl bg-line ring-1 ring-line sm:grid-cols-4">
+        <dl data-money-terms className="mt-14 grid grid-cols-[minmax(0,1fr)] gap-px overflow-hidden rounded-2xl bg-line sm:grid-cols-4">
           {[
             ['Your stake', 'What you put in. Shown on every screen.'],
             ['Sponsor pool', 'Prize money added by organizations and brands.'],
@@ -448,7 +448,7 @@ function Forgiveness() {
   ]
   return (
     <section className="mx-auto grid grid-cols-[minmax(0,1fr)] max-w-[120rem] gap-6 px-4 py-20 sm:px-6 lg:px-12 2xl:px-16 lg:grid-cols-2">
-      <div data-reveal="ladder" className="rounded-3xl bg-surface p-6 ring-1 ring-line/70 sm:p-8">
+      <div data-reveal="ladder" className="rounded-3xl bg-surface p-6 sm:p-8">
         <Strikes total={3} used={0} size={30} />
         <h2 className="mt-5 text-3xl font-bold">One bad day won’t cost you</h2>
         <p className="mt-3 text-slate">
@@ -496,7 +496,7 @@ function Forgiveness() {
               <span className="w-56 shrink-0">
                 <ProofChip state={state} />
               </span>
-              <span className="text-[15px] text-white/75">{text}</span>
+              <span className="text-[15px] text-white/70">{text}</span>
             </li>
           ))}
         </ul>
@@ -572,7 +572,7 @@ function Verification() {
                   onKeyDown={(e) => onKey(e, i)}
                   className={cx(
                     'flex shrink-0 items-center justify-between gap-4 rounded-xl px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt lg:w-full',
-                    on ? 'bg-cobalt-soft text-ink ring-2 ring-cobalt ring-inset' : 'bg-ground text-ink hover:bg-ink/[0.06] lg:bg-transparent',
+                    on ? 'bg-cobalt-soft text-ink ring-2 ring-cobalt ring-inset' : 'bg-ground text-ink hover:bg-tile lg:bg-transparent',
                   )}
                 >
                   <span className="font-semibold whitespace-nowrap">{g.title}</span>
@@ -656,7 +656,7 @@ function Organizations() {
               Universities, companies, developer ecosystems and brands use Stake-Sync to run public competitions and
               private team challenges, with or without a stake.
             </p>
-            <ul className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-2 text-[15px] text-white/85 sm:grid-cols-2">
+            <ul className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-2 text-[15px] text-white/70 sm:grid-cols-2">
               {[
                 'Sponsor a reward pool',
                 'Invite members by link or code',
@@ -682,12 +682,12 @@ function Organizations() {
           </div>
 
           {top && (
-            <div className="rounded-3xl bg-white/[0.06] p-6 ring-1 ring-white/10">
+            <div className="rounded-3xl bg-white/10 p-6">
               <div className="flex items-center gap-3">
                 <Avatar person={top.person} size={40} />
                 <div>
                   <div className="font-semibold">{top.name}</div>
-                  <div className="text-sm text-white/60">Top organization this month</div>
+                  <div className="text-sm text-white/70">Top organization this month</div>
                 </div>
               </div>
               <dl className="mt-6 grid grid-cols-3 gap-3">
@@ -699,13 +699,13 @@ function Organizations() {
                   ] as const
                 ).map(([k, v, f]) => (
                   <div key={k}>
-                    <dt className="text-sm text-white/55">{k}</dt>
+                    <dt className="text-sm text-white/70">{k}</dt>
                     <dd className="font-display text-xl font-semibold tabular sm:text-2xl">{f === 'usd' ? usd(v) : v.toLocaleString('en-US')}</dd>
                   </div>
                 ))}
               </dl>
               <div className="mt-6">
-                <div className="flex justify-between text-sm text-white/60">
+                <div className="flex justify-between text-sm text-white/70">
                   <span>Completion rate</span>
                   <span className="tabular">{Math.round(top.rate)}%</span>
                 </div>
@@ -737,7 +737,7 @@ function Reputation() {
       </div>
 
       {top && (
-        <div className="rounded-3xl bg-surface p-6 ring-1 ring-line/70 sm:p-8">
+        <div className="rounded-3xl bg-surface p-6 sm:p-8">
           <div className="flex flex-wrap items-center gap-4">
             <Avatar person={top.person} size={56} />
             <div className="min-w-0 flex-1">

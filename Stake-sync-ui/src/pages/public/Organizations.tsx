@@ -59,7 +59,7 @@ export function Organizations() {
           <SectionHead title="Leading organizations this month" />
           <ul className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-3">
             {top.map((o) => (
-              <li key={o.slug} className="rounded-3xl bg-surface p-6 ring-1 ring-line/70">
+              <li key={o.slug} className="rounded-3xl bg-surface p-6">
                 <div className="flex items-center gap-3">
                   <Avatar person={o.person} size={44} />
                   <div className="min-w-0">
@@ -102,7 +102,7 @@ export function Organizations() {
                 <p className="mt-2 text-slate">{u.example}</p>
                 <div className="mt-5 flex gap-2">
                   {u.tags.map((t) => (
-                    <span key={t} className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-sm ring-1 ring-line">
+                    <span key={t} className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-sm">
                       <ProviderMark provider={t} size={13} /> {t}
                     </span>
                   ))}
@@ -173,7 +173,7 @@ export function Organizations() {
               >
                 <h3 className="text-xl font-semibold">{p.name}</h3>
                 <div className="mt-4 font-display text-3xl font-bold">{p.price}</div>
-                <p className={cx('mt-1 text-[15px]', p.featured ? 'text-white/65' : 'text-slate')}>{p.note}</p>
+                <p className={cx('mt-1 text-[15px]', p.featured ? 'text-white/70' : 'text-slate')}>{p.note}</p>
                 <ul className="mt-6 flex-1 space-y-2.5 text-[15px]">
                   {p.items.map((i) => (
                     <li key={i} className="flex items-start gap-2.5">

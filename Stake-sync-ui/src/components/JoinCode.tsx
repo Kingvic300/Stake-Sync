@@ -51,7 +51,7 @@ export function JoinCodeForm({ autoFocus, onDone }: { autoFocus?: boolean; onDon
           }}
           placeholder="e.g. CODE-30"
           aria-invalid={!!error}
-          className={cx(inputBase, 'h-14 pr-11 font-display text-2xl font-semibold tracking-wider uppercase', error && 'ring-miss')}
+          className={cx(inputBase, 'h-14 pr-11 font-display text-2xl font-semiboldr', error && 'ring-miss')}
         />
         {code && (
           <button

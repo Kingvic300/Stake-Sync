@@ -39,7 +39,7 @@ export function NetworkSwitcher() {
         className={cx(
           // Phones: just the coloured dot, the size of the other header buttons.
           'inline-flex size-10 shrink-0 items-center justify-center gap-1.5 rounded-full text-sm font-semibold ring-1 transition-shadow sm:w-auto sm:px-3',
-          network.test ? 'bg-gold-soft text-gold-ink ring-gold/30 hover:ring-gold/60' : 'bg-surface ring-line hover:ring-slate/40',
+          network.test ? 'bg-gold-soft text-gold-ink ring-gold/40 hover:ring-gold/40' : 'bg-surface ring-line hover:ring-slate',
         )}
       >
         <span className={cx('size-2 rounded-full', network.test ? 'bg-gold' : 'bg-calm')} aria-hidden />
@@ -48,7 +48,7 @@ export function NetworkSwitcher() {
       </button>
 
       {open && (
-        <div role="menu" className="absolute right-0 z-50 mt-2 w-72 overflow-hidden rounded-2xl bg-surface p-1.5 shadow-(--shadow-sheet) ring-1 ring-line/70">
+        <div role="menu" className="absolute right-0 z-50 mt-2 w-72 overflow-hidden rounded-2xl bg-surface p-1.5 shadow-(--shadow-sheet)">
           {confirm ? (
             <div className="p-3">
               <p className="font-semibold">Switch to {NETWORKS[confirm].label}?</p>

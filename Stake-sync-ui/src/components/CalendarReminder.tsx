@@ -116,7 +116,7 @@ export function CalendarReminderSheet({ challenges, onClose }: { challenges: Cha
               onClick={() => setTime(v)}
               className={cx(
                 'h-10 rounded-full px-4 text-sm font-semibold ring-1 ring-inset transition-colors',
-                time === v ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate/40',
+                time === v ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate',
               )}
             >
               {l}

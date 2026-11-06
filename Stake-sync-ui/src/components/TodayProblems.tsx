@@ -43,7 +43,7 @@ export function TodayProblems({ challengeId }: { challengeId: string }) {
   }
 
   return (
-    <section className="mt-4 rounded-3xl bg-surface p-5 ring-1 ring-line/70">
+    <section className="mt-4 rounded-3xl bg-surface p-5">
       <h3 className="flex items-center gap-2 font-sans font-semibold">
         <ProviderMark provider="LeetCode" size={16} /> {data.started ? `Today, day ${data.day}` : 'Day 1 problems'}
       </h3>

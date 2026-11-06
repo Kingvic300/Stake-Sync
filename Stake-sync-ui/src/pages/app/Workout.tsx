@@ -254,7 +254,7 @@ function WorkoutBody({ c }: { c: Challenge | null }) {
                   <Camera size={28} />
                 </span>
                 <p className="mt-5 text-lg font-semibold">Your camera counts each {names.one}</p>
-                <p className="mt-1 text-white/60">Prop your phone up about 2 metres away, side-on to you.</p>
+                <p className="mt-1 text-white/70">Prop your phone up about 2 metres away, side-on to you.</p>
               </div>
             </div>
           )}
@@ -278,12 +278,12 @@ function WorkoutBody({ c }: { c: Challenge | null }) {
 
           {stage === 'live' && (
             <>
-              <div className="absolute top-4 left-4 flex items-center gap-2 rounded-full bg-ink/70 px-3 py-1.5 text-sm text-white backdrop-blur">
+              <div className="absolute top-4 left-4 flex items-center gap-2 rounded-full bg-ink/60 px-3 py-1.5 text-sm text-white">
                 <span className={cx('size-2 rounded-full', counter.hint ? 'bg-gold' : 'bg-calm')} />
                 {counter.hint ?? 'Tracking'}
               </div>
-              <div className="absolute top-4 right-4 rounded-full bg-ink/70 px-3 py-1.5 text-sm text-white tabular backdrop-blur">{mm}</div>
-              <div className="absolute bottom-4 left-4 rounded-2xl bg-ink/75 px-5 py-3 text-white backdrop-blur">
+              <div className="absolute top-4 right-4 rounded-full bg-ink/60 px-3 py-1.5 text-sm text-white tabular">{mm}</div>
+              <div className="absolute bottom-4 left-4 rounded-2xl bg-ink/60 px-5 py-3 text-white">
                 <div ref={countEl} className="origin-left font-display text-6xl font-bold tabular">
                   {counter.reps}
                 </div>
@@ -294,12 +294,12 @@ function WorkoutBody({ c }: { c: Challenge | null }) {
         </section>
 
         <aside className="flex flex-col gap-5">
-          <div className="rounded-3xl bg-surface p-6 ring-1 ring-line/70">
+          <div className="rounded-3xl bg-surface p-6">
             <div className="flex items-baseline justify-between">
               <h1 className="text-2xl font-bold">Today</h1>
               <span className="font-display text-2xl font-bold tabular">
                 {Math.min(today, TARGET)}
-                <span className="text-slate/60"> / {TARGET}</span>
+                <span className="text-slate"> / {TARGET}</span>
               </span>
             </div>
             <div className="mt-3 h-3 overflow-hidden rounded-full bg-tile">
@@ -311,7 +311,7 @@ function WorkoutBody({ c }: { c: Challenge | null }) {
           </div>
 
           {stage === 'intro' || stage === 'denied' || stage === 'failed' ? (
-            <div className="rounded-3xl bg-surface p-6 ring-1 ring-line/70">
+            <div className="rounded-3xl bg-surface p-6">
               <fieldset>
                 <legend className="text-sm font-semibold">Exercise</legend>
                 <div className="mt-2.5 flex gap-2">
@@ -324,7 +324,7 @@ function WorkoutBody({ c }: { c: Challenge | null }) {
                       onClick={() => setExercise(x)}
                       className={cx(
                         'h-10 flex-1 rounded-xl text-sm font-semibold capitalize ring-1 ring-inset transition-colors disabled:opacity-40',
-                        exercise === x ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate/40',
+                        exercise === x ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate',
                       )}
                     >
                       {exerciseNames[x].many}
@@ -355,7 +355,7 @@ function WorkoutBody({ c }: { c: Challenge | null }) {
               </Button>
             </div>
           ) : stage === 'loading' ? (
-            <div className="rounded-3xl bg-surface p-6 ring-1 ring-line/70">
+            <div className="rounded-3xl bg-surface p-6">
               <Bone className="h-5 w-40" />
               <Bone className="mt-4 h-4 w-full" />
               <Bone className="mt-2 h-4 w-2/3" />
@@ -364,14 +364,14 @@ function WorkoutBody({ c }: { c: Challenge | null }) {
               </Button>
             </div>
           ) : stage === 'live' ? (
-            <div className="rounded-3xl bg-surface p-6 ring-1 ring-line/70">
+            <div className="rounded-3xl bg-surface p-6">
               <p className="text-[15px] text-slate">Keep going. Tap finish when you’re done with this set.</p>
               <Button size="lg" className="mt-5 w-full" onClick={() => void finish()}>
                 Finish set
               </Button>
             </div>
           ) : (
-            <div className="rounded-3xl bg-surface p-6 ring-1 ring-line/70">
+            <div className="rounded-3xl bg-surface p-6">
               <div className="flex items-center gap-3">
                 <span className="grid size-10 place-items-center rounded-full bg-calm text-white">
                   <Check size={20} strokeWidth={3} />
@@ -414,7 +414,7 @@ function Notice({ title, body, onRetry }: { title: string; body: string; onRetry
     <div className="absolute inset-0 grid place-items-center p-8 text-center text-white">
       <div className="max-w-sm">
         <p className="text-lg font-semibold">{title}</p>
-        <p className="mt-2 text-white/65">{body}</p>
+        <p className="mt-2 text-white/70">{body}</p>
         <Button variant="secondary" className="mt-5 ring-0" onClick={onRetry}>
           Try again
         </Button>

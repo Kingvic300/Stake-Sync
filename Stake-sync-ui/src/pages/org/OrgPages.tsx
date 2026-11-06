@@ -123,7 +123,7 @@ function OrgOverview({ d }: { d: Dashboard }) {
 
   return (
     <div ref={root} className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface px-5 py-3 ring-1 ring-line/70">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface px-5 py-3">
         <span className="text-[15px]">
           Showing <span className="font-semibold">{c.title}</span>
           {day > 0 ? `, day ${day} of ${c.durationDays}` : ', not started yet'}
@@ -133,7 +133,7 @@ function OrgOverview({ d }: { d: Dashboard }) {
         </Link>
       </div>
 
-      <dl className="grid grid-cols-2 overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70 lg:grid-cols-4">
+      <dl className="grid grid-cols-2 overflow-hidden rounded-3xl bg-surface lg:grid-cols-4">
         {[
           ['Participants', s.active.toLocaleString('en-US'), c.limit ? `of ${c.limit} spots in ${c.title}` : 'Across live challenges'],
           ['On track today', `${pct(s.onTrack, s.active)}%`, `${s.onTrack} ${s.onTrack === 1 ? 'person' : 'people'}`],
@@ -149,7 +149,7 @@ function OrgOverview({ d }: { d: Dashboard }) {
       </dl>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7">
+        <section className="rounded-3xl bg-surface p-5 sm:p-7">
           <div className="flex items-baseline justify-between gap-4">
             <h2 className="text-xl font-bold">Daily completion</h2>
             <span className="text-sm text-slate">% verified, last {s.dailyCompletion.length} days</span>
@@ -167,7 +167,7 @@ function OrgOverview({ d }: { d: Dashboard }) {
           </div>
         </section>
 
-        <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7">
+        <section className="rounded-3xl bg-surface p-5 sm:p-7">
           <h2 className="text-xl font-bold">Participant health</h2>
           <div data-health className="mt-5 flex h-3 overflow-hidden rounded-full bg-tile">
             <span className="bg-cobalt" style={{ width: `${pct(s.onTrack, s.active)}%` }} />
@@ -194,7 +194,7 @@ function OrgOverview({ d }: { d: Dashboard }) {
         </section>
       </div>
 
-      <section className="rounded-3xl bg-surface ring-1 ring-line/70">
+      <section className="rounded-3xl bg-surface">
         <div className="p-5 sm:px-7">
           <h2 className="text-xl font-bold">Needs a nudge</h2>
           <p className="text-sm text-slate">Participants close to running out of strikes. Post an announcement to encourage them.</p>
@@ -236,7 +236,7 @@ function Challenges({ list }: { list: Challenge[] }) {
       {/* Phones: one card per challenge so nothing is cut off */}
       <ul className="space-y-3 md:hidden">
         {rows.map(({ c, live, label }) => (
-          <li key={c.id} className="card-link-host rounded-3xl bg-surface p-5 ring-1 ring-line/70 transition-shadow hover:ring-slate/30">
+          <li key={c.id} className="card-link-host rounded-3xl bg-surface p-5 ring-1 ring-line transition-shadow hover:ring-slate">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <Link to={`/c/${c.id}`} className="card-link font-semibold hover:text-cobalt">
@@ -265,7 +265,7 @@ function Challenges({ list }: { list: Challenge[] }) {
         ))}
       </ul>
 
-      <div className="hidden overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70 md:block">
+      <div className="hidden overflow-hidden rounded-3xl bg-surface md:block">
         <table className="w-full text-[15px]">
           <thead>
             <tr className="border-b border-line text-left text-sm text-slate">
@@ -281,7 +281,7 @@ function Challenges({ list }: { list: Challenge[] }) {
           <tbody className="divide-y divide-line">
             {rows.map(({ c, live, label }) => (
               // The whole row opens the challenge; its title link and button stay for keyboards.
-              <tr key={c.id} onClick={(e) => !(e.target as HTMLElement).closest('a, button') && navigate(`/c/${c.id}`)} className="cursor-pointer transition-colors hover:bg-ground/60">
+              <tr key={c.id} onClick={(e) => !(e.target as HTMLElement).closest('a, button') && navigate(`/c/${c.id}`)} className="cursor-pointer transition-colors hover:bg-ground">
                 <td className="px-6 py-4">
                   <Link to={`/c/${c.id}`} className="font-semibold hover:text-cobalt">
                     {c.title}
@@ -359,7 +359,7 @@ function Members({ o, onInvite }: { o: ApiOrg; onInvite: () => void }) {
           </div>
         </section>
       )}
-      <div className="mt-6 overflow-x-auto rounded-3xl bg-surface ring-1 ring-line/70">
+      <div className="mt-6 overflow-x-auto rounded-3xl bg-surface">
         <table className="w-full text-[15px]">
           <thead>
             <tr className="border-b border-line text-left text-sm text-slate">
@@ -460,7 +460,7 @@ function Announcements({ o, list: challenges }: { o: ApiOrg; list: Challenge[] }
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-      <section className="rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7 lg:self-start">
+      <section className="rounded-3xl bg-surface p-5 sm:p-7 lg:self-start">
         <h2 className="text-xl font-bold">New announcement</h2>
         <p className="mt-1 text-sm text-slate">Notifies everyone in the challenge you pick, or every member.</p>
         <div className="mt-5 space-y-4">
@@ -489,11 +489,11 @@ function Announcements({ o, list: challenges }: { o: ApiOrg; list: Challenge[] }
       {!src.data ? (
         src.error ? <RetryPanel onRetry={src.refresh} /> : <PanelSkeleton rows={3} />
       ) : src.data.length === 0 ? (
-        <p className="rounded-3xl bg-surface p-6 text-center text-slate ring-1 ring-line/70">Announcements you post show up here.</p>
+        <p className="rounded-3xl bg-surface p-6 text-center text-slate">Announcements you post show up here.</p>
       ) : (
         <ul ref={list} className="space-y-3">
           {src.data.map((a) => (
-            <li key={a.id} className="rounded-3xl bg-surface p-5 ring-1 ring-line/70">
+            <li key={a.id} className="rounded-3xl bg-surface p-5">
               <div className="flex flex-wrap items-center gap-2 text-sm text-slate">
                 <span className="font-semibold text-ink">{title(a.challengeId)}</span>
                 {a.pinned && (
@@ -517,7 +517,7 @@ function Announcements({ o, list: challenges }: { o: ApiOrg; list: Challenge[] }
 function FirstChallenge({ o }: { o: ApiOrg }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-      <div className="rounded-3xl bg-surface p-8 ring-1 ring-line/70">
+      <div className="rounded-3xl bg-surface p-8">
         <h2 className="text-3xl font-bold">Launch your first challenge</h2>
         <p className="mt-2 max-w-lg text-slate">
           Pick a goal for your members, how it’s verified and whether there’s a stake. Progress, completion and health will show up here once people join.
@@ -528,8 +528,8 @@ function FirstChallenge({ o }: { o: ApiOrg }) {
       </div>
       <div className="rounded-3xl bg-ink p-8 text-white">
         <h3 className="text-xl font-bold">Invite your members</h3>
-        <p className="mt-2 text-white/65">Share this code, or send the invite link from the Invite button.</p>
-        <div className="mt-5 font-display text-3xl font-bold tracking-wider">{o.inviteCode}</div>
+        <p className="mt-2 text-white/70">Share this code, or send the invite link from the Invite button.</p>
+        <div className="mt-5 font-display text-3xl font-boldr">{o.inviteCode}</div>
       </div>
     </div>
   )

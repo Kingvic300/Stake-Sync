@@ -1,5 +1,6 @@
 import { Building2, Compass, House, LayoutGrid, Plus, Trophy, Wallet } from 'lucide-react'
 import { Link, NavLink, Outlet } from 'react-router'
+import { FlaggedNotice } from '../components/AccountStanding'
 import { Logo } from '../components/Logo'
 import { ReconnectPrompt } from '../components/ReconnectPrompt'
 import { ScrollToTop } from '../components/ScrollToTop'
@@ -32,7 +33,7 @@ export function AppShell() {
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-30 border-b border-line/80 bg-ground/85 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-line bg-ground">
         <div className="mx-auto flex h-16 max-w-[120rem] items-center gap-3 px-4 sm:gap-6 sm:px-6 lg:px-12 2xl:px-16">
           <Logo to="/overview" compact />
           <nav aria-label="Main" className="hidden min-w-0 items-center gap-0.5 lg:flex xl:gap-1">
@@ -43,7 +44,7 @@ export function AppShell() {
                 className={({ isActive }) =>
                   cx(
                     'rounded-lg px-3 py-2 text-[15px] font-semibold whitespace-nowrap transition-colors',
-                    isActive ? 'bg-ink/[0.06] text-ink' : 'text-slate hover:text-ink',
+                    isActive ? 'bg-tile text-ink' : 'text-slate hover:text-ink',
                   )
                 }
               >
@@ -56,7 +57,7 @@ export function AppShell() {
               to="/wallet"
               aria-label={`${ledger.realMoney ? 'Balance' : 'Credits'} ${usd(available, { cents: true })}. Open wallet`}
               title={`${usd(available, { cents: true })}`}
-              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-surface px-3 text-sm sm:pr-4 font-semibold whitespace-nowrap ring-1 ring-line transition-shadow hover:ring-slate/40"
+              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-surface px-3 text-sm sm:pr-4 font-semibold whitespace-nowrap ring-1 ring-line transition-shadow hover:ring-slate"
             >
               <span className="size-2 rounded-full bg-calm" aria-hidden />
               <span className="tabular">{usdShort(available)}</span>
@@ -67,6 +68,7 @@ export function AppShell() {
           </div>
         </div>
       </header>
+      <FlaggedNotice />
 
       <main id="main" className="flex-1 pb-24 lg:pb-12">
         <Outlet />
@@ -76,7 +78,7 @@ export function AppShell() {
 
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         <ul className="grid grid-cols-5">
           {nav.filter((n) => !('desktopOnly' in n)).map((n) => (

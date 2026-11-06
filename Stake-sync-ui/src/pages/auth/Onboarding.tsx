@@ -152,7 +152,7 @@ export function Onboarding() {
             type="button"
             onClick={() => go(order[index - 1])}
             aria-label="Back"
-            className="-ml-2 grid size-9 place-items-center rounded-full text-slate hover:bg-ink/5 hover:text-ink"
+            className="-ml-2 grid size-9 place-items-center rounded-full text-slate hover:bg-tile hover:text-ink"
           >
             <ChevronLeft size={20} />
           </button>
@@ -276,7 +276,7 @@ export function Onboarding() {
                     onClick={() => setInterests((v) => (on ? v.filter((x) => x !== c) : [...v, c]))}
                     className={cx(
                       'inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-[15px] font-semibold ring-1 ring-inset transition-colors',
-                      on ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate/40',
+                      on ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate',
                     )}
                   >
                     {on && <Check size={15} strokeWidth={3} />}
@@ -301,7 +301,7 @@ export function Onboarding() {
                 {tools.map((p) => {
                   const on = isLinked(p, linked)
                   return (
-                    <li key={p} className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3.5 ring-1 ring-line">
+                    <li key={p} className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3.5">
                       <ProviderMark provider={p} size={22} />
                       <div className="flex-1">
                         <div className="font-semibold">{p === 'Post' ? 'X, LinkedIn or Bluesky' : p}</div>
@@ -334,7 +334,7 @@ export function Onboarding() {
         )}
       </div>
 
-      <div className="sticky bottom-0 -mx-4 mt-auto bg-ground/95 px-4 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-sm">
+      <div className="sticky bottom-0 -mx-4 mt-auto bg-ground px-4 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <Button
           type={primary.form ? 'submit' : 'button'}
           form={primary.form}
@@ -359,7 +359,7 @@ function Choice({ icon, title, body, selected, onClick }: { icon: ReactNode; tit
       onClick={onClick}
       className={cx(
         'flex w-full items-start gap-4 rounded-2xl p-5 text-left ring-1 ring-inset transition-[background-color,box-shadow]',
-        selected ? 'bg-cobalt-soft ring-2 ring-cobalt' : 'bg-surface ring-line hover:ring-slate/40',
+        selected ? 'bg-cobalt-soft ring-2 ring-cobalt' : 'bg-surface ring-line hover:ring-slate',
       )}
     >
       <span className={cx('grid size-11 shrink-0 place-items-center rounded-xl', selected ? 'bg-cobalt text-white' : 'bg-ground text-ink')}>

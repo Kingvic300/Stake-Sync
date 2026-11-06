@@ -96,7 +96,7 @@ export function MyChallenges() {
             ))}
           </div>
         ) : (
-          <div className="mt-6 rounded-3xl bg-surface px-6 py-14 text-center ring-1 ring-line/70">
+          <div className="mt-6 rounded-3xl bg-surface px-6 py-14 text-center">
             <h2 className="text-2xl font-bold">You’re not in a challenge yet</h2>
             <p className="mx-auto mt-2 max-w-md text-slate">Find one that fits, or start your own.</p>
             <div className="mt-6 flex justify-center gap-2">
@@ -142,7 +142,7 @@ function ChallengeProgress({ p, c, hosting, onChanged }: { p: Participation; c: 
   const photoDue = due && c.providers.includes('Photo') && todayState !== 'pending'
 
   return (
-    <article className="card-link-host overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70 transition-shadow hover:ring-slate/30">
+    <article className="card-link-host overflow-hidden rounded-3xl bg-surface ring-1 ring-line transition-shadow hover:ring-slate">
       <header className="flex flex-wrap items-start justify-between gap-4 p-5 sm:p-7">
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-sm text-slate">
@@ -165,12 +165,12 @@ function ChallengeProgress({ p, c, hosting, onChanged }: { p: Participation; c: 
             {count ? (
               <>
                 {p.count}
-                <span className="text-slate/60"> / {c.targetCount}</span>
+                <span className="text-slate"> / {c.targetCount}</span>
               </>
             ) : (
               <>
                 {notStarted ? `Starts ${shortDate(c.startsAt)}` : <>Day {p.today}</>}
-                <span className="text-slate/60"> / {c.durationDays}</span>
+                <span className="text-slate"> / {c.durationDays}</span>
               </>
             )}
           </div>
@@ -478,7 +478,7 @@ const HOST_STATUS: Record<Challenge['status'], string> = { open: 'Open for joini
 function Hosting({ list }: { list: Hosted[] }) {
   if (!list.length) {
     return (
-      <div className="mt-6 rounded-3xl bg-surface px-6 py-14 text-center ring-1 ring-line/70">
+      <div className="mt-6 rounded-3xl bg-surface px-6 py-14 text-center">
         <h2 className="text-2xl font-bold">You’re not hosting a challenge</h2>
         <p className="mx-auto mt-2 max-w-md text-slate">Challenges you create, or that your organization runs, show up here with everything waiting for your review.</p>
         <Button to="/create" className="mt-6">
@@ -522,7 +522,7 @@ function HostedCard({ h }: { h: Hosted }) {
   const c = h.challenge
   const live = c.status === 'live' || c.status === 'open'
   return (
-    <li className={cx('card-link-host flex flex-col rounded-3xl bg-surface p-5 ring-1 transition-shadow hover:ring-slate/30 sm:p-6', h.waiting ? 'ring-gold/60' : 'ring-line/70')}>
+    <li className={cx('card-link-host flex flex-col rounded-3xl bg-surface p-5 ring-1 transition-shadow hover:ring-slate sm:p-6', h.waiting ? 'ring-gold/40' : 'ring-line')}>
       <div className="flex flex-wrap items-center gap-2 text-sm text-slate">
         <Tag tone={live ? 'cobalt' : 'plain'}>{HOST_STATUS[c.status]}</Tag>
         <span>{c.org ? `For ${c.org.name}` : 'Hosted by you'}</span>
@@ -536,7 +536,7 @@ function HostedCard({ h }: { h: Hosted }) {
           <dt className="text-slate">People</dt>
           <dd className="font-display text-xl font-semibold tabular">
             {c.participants.toLocaleString('en-US')}
-            {c.limit ? <span className="text-slate/60">/{c.limit}</span> : null}
+            {c.limit ? <span className="text-slate">/{c.limit}</span> : null}
           </dd>
         </div>
         <div>
@@ -566,9 +566,9 @@ function HostedCard({ h }: { h: Hosted }) {
 }
 
 function Finished({ items }: { items: PastItem[] }) {
-  if (!items.length) return <p className="mt-6 rounded-3xl bg-surface px-6 py-12 text-center text-slate ring-1 ring-line/70">Finished challenges and what you earned show up here.</p>
+  if (!items.length) return <p className="mt-6 rounded-3xl bg-surface px-6 py-12 text-center text-slate">Finished challenges and what you earned show up here.</p>
   return (
-    <ul className="mt-6 divide-y divide-line overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70">
+    <ul className="mt-6 divide-y divide-line overflow-hidden rounded-3xl bg-surface">
       {items.map((h) => {
         const ok = h.result === 'Completed'
         return (

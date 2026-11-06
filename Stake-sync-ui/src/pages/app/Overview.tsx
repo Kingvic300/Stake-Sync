@@ -196,7 +196,7 @@ function TodayRow({ p, c }: { p: Participation; c: Challenge }) {
 
   return (
     <li>
-      <Link to={`/c/${c.id}`} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 px-5 py-4 transition-colors hover:bg-ground/60 sm:px-7">
+      <Link to={`/c/${c.id}`} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 px-5 py-4 transition-colors hover:bg-ground sm:px-7">
         <span className="grid size-11 place-items-center rounded-xl bg-ground">
           <ProviderMark provider={c.providers[c.providers.length - 1]} size={20} />
         </span>
@@ -233,16 +233,16 @@ function Balance() {
       <div className="relative">
         {!ledger.realMoney ? (
           <>
-            <div className="text-sm text-white/60">Credits</div>
+            <div className="text-sm text-white/70">Credits</div>
             <div className="mt-1 font-display text-4xl font-bold tabular sm:text-5xl" data-credits>
               {usd(ledger.credits, { cents: true })}
             </div>
-            <div className="text-sm text-white/50">{ledger.creditsLocked > 0 ? `${usd(ledger.creditsLocked, { cents: true })} more staked in challenges` : 'Ready to stake'}</div>
+            <div className="text-sm text-white/70">{ledger.creditsLocked > 0 ? `${usd(ledger.creditsLocked, { cents: true })} more staked in challenges` : 'Ready to stake'}</div>
             <div className="mt-6 grid grid-cols-2 gap-2">
               <Button variant="gold" to="/explore">
                 Find a challenge
               </Button>
-              <Button variant="ghost" className="text-white ring-1 ring-white/20 hover:bg-white/10" onClick={() => setAdding(true)}>
+              <Button variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10" onClick={() => setAdding(true)}>
                 Buy credits
               </Button>
             </div>
@@ -250,24 +250,24 @@ function Balance() {
           </>
         ) : (
           <>
-        <div className="text-sm text-white/60">Available balance</div>
+        <div className="text-sm text-white/70">Available balance</div>
         <div className="mt-1 font-display text-4xl font-bold tabular sm:text-5xl" data-available>
           {usdShort(ledger.available)}
         </div>
-        <div className="text-sm text-white/50">US dollars</div>
+        <div className="text-sm text-white/70">US dollars</div>
         {ledger.credits > 0 && (
-          <Link to="/wallet" className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-sm font-semibold text-gold hover:bg-white/15">
+          <Link to="/wallet" className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-sm font-semibold text-gold hover:bg-white/10">
             <Coins size={14} /> {usd(ledger.credits, { cents: true })} in credits
           </Link>
         )}
 
         <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-white/10 pt-5">
           <div>
-            <dt className="text-sm text-white/55">In challenges</dt>
+            <dt className="text-sm text-white/70">In challenges</dt>
             <dd className="font-display text-xl font-semibold tabular">{usd(ledger.locked, { cents: true })}</dd>
           </div>
           <div>
-            <dt className="text-sm text-white/55">Ready to claim</dt>
+            <dt className="text-sm text-white/70">Ready to claim</dt>
             <dd className={cx('font-display text-xl font-semibold tabular', ledger.claimable > 0 && 'text-gold')}>
               {usd(ledger.claimable, { cents: true })}
             </dd>
@@ -284,7 +284,7 @@ function Balance() {
               Nothing to claim
             </Button>
           )}
-          <Button variant="ghost" className="text-white ring-1 ring-white/20 hover:bg-white/10" onClick={() => setAdding(true)}>
+          <Button variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10" onClick={() => setAdding(true)}>
             Add money
           </Button>
         </div>
@@ -313,7 +313,7 @@ function Stats({ active }: { active: number }) {
     { label: 'Rewards earned', count: ledger.lifetimeRewards, digits: 2, prefix: '$', text: usd(ledger.lifetimeRewards, { cents: true }), sub: 'Lifetime' },
   ]
   return (
-    <dl className="mt-5 grid grid-cols-2 overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70 lg:grid-cols-4">
+    <dl className="mt-5 grid grid-cols-2 overflow-hidden rounded-3xl bg-surface lg:grid-cols-4">
       {items.map((s, i) => (
         <div
           key={s.label}
@@ -454,7 +454,7 @@ function Recommended() {
           <Link
             key={c.id}
             to={`/c/${c.id}`}
-            className="group flex flex-col rounded-3xl bg-surface p-5 ring-1 ring-line/70 transition-shadow hover:shadow-(--shadow-lift)"
+            className="group flex flex-col rounded-3xl bg-surface p-5 ring-1 ring-line transition-shadow hover:shadow-(--shadow-lift)"
           >
             <div className="flex items-center justify-between text-sm text-slate">
               <span className="inline-flex items-center gap-1.5">

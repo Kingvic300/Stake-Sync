@@ -61,7 +61,7 @@ export function DatePicker({ value, onChange, min, max, label }: { value: string
       </button>
 
       {open && (
-        <div role="dialog" aria-label={label} className="absolute z-50 mt-2 w-72 rounded-2xl bg-surface p-3 shadow-(--shadow-sheet) ring-1 ring-line/70">
+        <div role="dialog" aria-label={label} className="absolute z-50 mt-2 w-72 rounded-2xl bg-surface p-3 shadow-(--shadow-sheet)">
           <div className="flex items-center justify-between">
             <button type="button" aria-label="Previous month" disabled={prevBlocked} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} className="grid size-8 place-items-center rounded-lg hover:bg-ground disabled:opacity-30">
               <ChevronLeft size={18} />
@@ -97,7 +97,7 @@ export function DatePicker({ value, onChange, min, max, label }: { value: string
                   }}
                   className={cx(
                     'grid h-9 place-items-center rounded-lg text-sm tabular transition-colors',
-                    on ? 'bg-cobalt font-semibold text-white' : off ? 'text-slate/35' : 'hover:bg-ground',
+                    on ? 'bg-cobalt font-semibold text-white' : off ? 'text-slate' : 'hover:bg-ground',
                     !on && key === today && 'ring-1 ring-line ring-inset',
                   )}
                 >

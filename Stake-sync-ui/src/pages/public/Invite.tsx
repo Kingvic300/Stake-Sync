@@ -121,7 +121,7 @@ function ChallengeInviteCard({ c, code }: { c: Challenge & { joined?: boolean };
           </p>
         </div>
 
-        <section className="mt-6 overflow-hidden rounded-[28px] bg-surface shadow-(--shadow-lift) ring-1 ring-line/70">
+        <section className="mt-6 overflow-hidden rounded-[28px] bg-surface shadow-(--shadow-lift)">
           <div className="p-6 sm:p-8">
             <div className="flex flex-wrap items-center gap-2">
               <Tag tone="cobalt">{c.status === 'open' ? `Starts ${shortDate(c.startsAt)}` : 'In progress'}</Tag>
@@ -151,7 +151,7 @@ function ChallengeInviteCard({ c, code }: { c: Challenge & { joined?: boolean };
               </div>
             </dl>
           </div>
-          <div className="space-y-3 border-t border-line bg-ground/60 px-6 py-5 sm:px-8">
+          <div className="space-y-3 border-t border-line bg-ground px-6 py-5 sm:px-8">
             <Providers providers={c.providers} />
             <p className="flex items-center gap-2 text-sm text-slate">
               <Users size={16} />
@@ -228,7 +228,7 @@ function OrgInviteCard({ o, code, onJoined }: { o: ApiOrg; code: string; onJoine
         {upcoming.length > 0 && (
           <ul className="mt-8 space-y-2 text-left">
             {upcoming.map((c) => (
-              <li key={c.id} className="flex items-center justify-between gap-4 rounded-2xl bg-surface px-5 py-4 ring-1 ring-line/70">
+              <li key={c.id} className="flex items-center justify-between gap-4 rounded-2xl bg-surface px-5 py-4">
                 <span className="font-semibold">{c.title}</span>
                 <span className="shrink-0 text-sm text-slate">Starts {shortDate(c.startsAt)}</span>
               </li>

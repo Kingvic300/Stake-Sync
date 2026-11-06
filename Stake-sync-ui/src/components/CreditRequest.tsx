@@ -97,7 +97,7 @@ export function CreditRequestSheet({ mine, onClose, onSent }: { mine: Mine | nul
                   type="button"
                   aria-pressed={amount === a}
                   onClick={() => setAmount(a)}
-                  className={cx('h-12 rounded-xl font-display text-lg font-bold tabular ring-1 ring-inset', amount === a ? 'bg-cobalt-soft ring-2 ring-cobalt' : 'ring-line hover:ring-slate/40')}
+                  className={cx('h-12 rounded-xl font-display text-lg font-bold tabular ring-1 ring-inset', amount === a ? 'bg-cobalt-soft ring-2 ring-cobalt' : 'ring-line hover:ring-slate')}
                 >
                   ${a}
                 </button>

@@ -51,7 +51,7 @@ export function Tabs<T extends string>({ tabs, active, onChange, label }: Props<
 
   return (
     <div className="max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      <div ref={root} role="tablist" aria-label={label} onKeyDown={onKeyDown} className="relative inline-flex gap-1 rounded-2xl bg-surface p-1 ring-1 ring-line/70">
+      <div ref={root} role="tablist" aria-label={label} onKeyDown={onKeyDown} className="relative inline-flex gap-1 rounded-2xl bg-surface p-1">
         <span ref={pill} aria-hidden className="absolute top-1 bottom-1 left-0 w-0 rounded-xl bg-ink shadow-sm" />
         {tabs.map((t) => {
           const on = t.id === active
@@ -69,10 +69,10 @@ export function Tabs<T extends string>({ tabs, active, onChange, label }: Props<
                 on ? 'text-white' : 'text-slate hover:bg-ground hover:text-ink',
               )}
             >
-              {t.icon && <span className={cx('shrink-0', on ? 'text-white/85' : 'text-slate')}>{t.icon}</span>}
+              {t.icon && <span className={cx('shrink-0', on ? 'text-white/70' : 'text-slate')}>{t.icon}</span>}
               {t.label}
               {t.count !== undefined && (
-                <span className={cx('min-w-6 rounded-full px-1.5 text-center text-xs leading-5 font-semibold tabular', on ? 'bg-white/15 text-white' : 'bg-ground text-slate')}>{t.count}</span>
+                <span className={cx('min-w-6 rounded-full px-1.5 text-center text-xs leading-5 font-semibold tabular', on ? 'bg-white/10 text-white' : 'bg-ground text-slate')}>{t.count}</span>
               )}
             </button>
           )

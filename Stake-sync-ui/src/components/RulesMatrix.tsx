@@ -12,7 +12,7 @@ const KIND = {
 export function RulesMatrix({ rows, compact }: { rows: MatrixRow[]; compact?: boolean }) {
   if (!rows.length) return null
   return (
-    <ul className={cx('divide-y divide-line overflow-hidden rounded-2xl ring-1 ring-line', compact ? 'bg-ground' : 'bg-surface')}>
+    <ul className={cx('divide-y divide-line overflow-hidden rounded-2xl', compact ? 'bg-ground' : 'bg-surface')}>
       {rows.map((r) => {
         const k = KIND[r.kind]
         return (
@@ -20,7 +20,7 @@ export function RulesMatrix({ rows, compact }: { rows: MatrixRow[]; compact?: bo
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold">{r.rule}</span>
-                {!r.required && <span className="rounded-full bg-tile px-2 py-0.5 text-xs font-semibold text-slate">Optional</span>}
+                {!r.required && <span className="text-xs font-semibold text-slate">Optional</span>}
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate">
                 <span className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold', k.tone)} title={r.how}>
@@ -52,11 +52,11 @@ export function AtStake({ o, dark, stacked }: { o: { success: string; failure: s
   return (
     <dl className={cx('grid gap-3', !stacked && 'sm:grid-cols-3')}>
       {items.map((it) => (
-        <div key={it.title} className={cx('rounded-2xl p-4', dark ? 'bg-white/[0.06] ring-1 ring-white/10' : 'bg-ground')}>
+        <div key={it.title} className={cx('rounded-2xl p-4', dark ? 'bg-white/10' : 'bg-ground')}>
           <dt className={cx('flex items-center gap-1.5 text-sm font-semibold', dark ? 'text-white' : it.tone)}>
             <it.icon size={16} /> {it.title}
           </dt>
-          <dd className={cx('mt-1.5 text-[15px]', dark ? 'text-white/75' : 'text-ink')}>{it.text}</dd>
+          <dd className={cx('mt-1.5 text-[15px]', dark ? 'text-white/70' : 'text-ink')}>{it.text}</dd>
         </div>
       ))}
     </dl>

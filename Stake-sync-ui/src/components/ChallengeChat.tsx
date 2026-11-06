@@ -431,7 +431,7 @@ export function ChallengeChat({
   const mentionOpen = options.length > 0
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70">
+    <div className="flex flex-col overflow-hidden rounded-3xl bg-surface">
       <div className="flex items-stretch border-b border-line">
         <ChatHeader members={members} me={me} loading={!roster.data && !roster.error} onOpen={() => setShowMembers(true)} />
         {onTurnOff && (
@@ -439,7 +439,7 @@ export function ChallengeChat({
             type="button"
             onClick={onTurnOff}
             title="Turn off chat for everyone"
-            className="flex shrink-0 items-center gap-1.5 border-l border-line px-4 text-sm font-semibold text-slate transition-colors hover:bg-ground/60 hover:text-ink"
+            className="flex shrink-0 items-center gap-1.5 border-l border-line px-4 text-sm font-semibold text-slate transition-colors hover:bg-ground hover:text-ink"
           >
             <MessageCircleOff size={16} /> <span className="hidden sm:inline">Turn off</span>
             <span className="sr-only sm:hidden">Turn off chat</span>
@@ -531,7 +531,7 @@ export function ChallengeChat({
                         {!grouped && (
                           <div className={cx('mb-1 flex items-baseline gap-2 px-1', mine && 'flex-row-reverse')}>
                             {!mine && <span className="text-sm font-semibold">{m.person.name}</span>}
-                            {m.announcement && <span className="rounded-full bg-gold-soft px-2 text-xs font-semibold text-gold-ink">Host</span>}
+                            {m.announcement && <span className="text-xs font-semibold text-gold-ink">Host</span>}
                             <time dateTime={m.at} className="text-xs text-slate">
                               {pending ? 'Sending…' : timeOf(m.at)}
                             </time>
@@ -555,9 +555,9 @@ export function ChallengeChat({
                             )}
                           >
                             {parent && (
-                              <div className={cx('mb-1.5 rounded-xl border-l-[3px] px-2.5 py-1 text-sm', mine && !m.announcement ? 'border-white/70 bg-white/15' : 'border-cobalt bg-surface/70', m.image && 'mx-0 mt-0')}>
+                              <div className={cx('mb-1.5 rounded-xl border-l-[3px] px-2.5 py-1 text-sm', mine && !m.announcement ? 'border-white/10 bg-white/10' : 'border-cobalt bg-surface', m.image && 'mx-0 mt-0')}>
                                 <span className={cx('block font-semibold', mine && !m.announcement ? 'text-white' : 'text-cobalt-deep')}>{parent.person.handle === me ? 'You' : parent.person.name}</span>
-                                <span className={cx('line-clamp-1', mine && !m.announcement ? 'text-white/85' : 'text-slate')}>{parent.body || 'Photo'}</span>
+                                <span className={cx('line-clamp-1', mine && !m.announcement ? 'text-white/70' : 'text-slate')}>{parent.body || 'Photo'}</span>
                               </div>
                             )}
                             {m.image && <ChatImage message={m} onOpen={() => setViewing(m)} />}
@@ -588,7 +588,7 @@ export function ChallengeChat({
                                 <MoreHorizontal size={16} />
                               </IconButton>
                               {picker === m.id && (
-                                <div className={cx('absolute top-full z-10 mt-1 flex gap-1 rounded-2xl bg-surface p-1.5 shadow-(--shadow-sheet) ring-1 ring-line', mine ? 'left-0' : 'right-0')}>
+                                <div className={cx('absolute top-full z-10 mt-1 flex gap-1 rounded-2xl bg-surface p-1.5 shadow-(--shadow-sheet)', mine ? 'left-0' : 'right-0')}>
                                   {EMOJIS.map((e) => (
                                     <button key={e} type="button" onClick={() => react(m.id, e)} className="grid size-8 place-items-center rounded-lg text-lg hover:bg-ground" aria-label={`React with ${e}`}>
                                       {e}
@@ -597,7 +597,7 @@ export function ChallengeChat({
                                 </div>
                               )}
                               {menu === m.id && (
-                                <div role="menu" className={cx('absolute top-full z-10 mt-1 w-44 rounded-xl bg-surface p-1 shadow-(--shadow-sheet) ring-1 ring-line', mine ? 'left-0' : 'right-0')}>
+                                <div role="menu" className={cx('absolute top-full z-10 mt-1 w-44 rounded-xl bg-surface p-1 shadow-(--shadow-sheet)', mine ? 'left-0' : 'right-0')}>
                                   {canEdit && m.body && (
                                     <MenuItem icon={<Pencil size={15} />} onClick={() => startEdit(m)}>
                                       Edit
@@ -638,7 +638,7 @@ export function ChallengeChat({
                                 onClick={() => react(m.id, r.emoji)}
                                 aria-pressed={!!r.mine}
                                 aria-label={`${r.emoji} ${r.count}`}
-                                className={cx('inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-sm ring-1 sm:h-7 ring-inset transition-colors', r.mine ? 'bg-cobalt-soft ring-cobalt/40' : 'bg-surface ring-line hover:ring-slate/40')}
+                                className={cx('inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-sm ring-1 sm:h-7 ring-inset transition-colors', r.mine ? 'bg-cobalt-soft ring-cobalt/40' : 'bg-surface ring-line hover:ring-slate')}
                               >
                                 {r.emoji} <span className="tabular">{r.count}</span>
                               </button>
@@ -719,7 +719,7 @@ export function ChallengeChat({
         )}
         <div className="relative flex items-end gap-2">
           {mentionOpen && (
-            <ul id="mention-list" role="listbox" aria-label="Mention someone" className="absolute right-12 bottom-full left-0 z-20 mb-2 max-h-64 overflow-y-auto rounded-2xl bg-surface p-1 shadow-(--shadow-sheet) ring-1 ring-line sm:right-auto sm:w-80">
+            <ul id="mention-list" role="listbox" aria-label="Mention someone" className="absolute right-12 bottom-full left-0 z-20 mb-2 max-h-64 overflow-y-auto rounded-2xl bg-surface p-1 shadow-(--shadow-sheet) sm:right-auto sm:w-80">
               {options.map((p, i) => (
                 <li key={p.handle} role="option" aria-selected={i === active}>
                   <button
@@ -735,7 +735,7 @@ export function ChallengeChat({
                       <span className="block truncate text-sm font-semibold">{p.name}</span>
                       <span className="block truncate text-xs text-slate">@{p.handle}</span>
                     </span>
-                    {p.host && <span className="rounded-full bg-gold-soft px-2 text-xs font-semibold text-gold-ink">Host</span>}
+                    {p.host && <span className="text-xs font-semibold text-gold-ink">Host</span>}
                   </button>
                 </li>
               ))}
@@ -760,7 +760,7 @@ export function ChallengeChat({
               </button>
             </>
           )}
-          <label className="flex min-w-0 flex-1 rounded-3xl bg-ground ring-1 ring-transparent transition-shadow focus-within:ring-cobalt/50">
+          <label className="flex min-w-0 flex-1 rounded-3xl bg-ground ring-1 ring-transparent transition-shadow focus-within:ring-cobalt/40">
             <span className="sr-only">Message</span>
             <textarea
               ref={input}
@@ -933,7 +933,7 @@ function ChatHeader({ members, me, loading, onOpen }: { members: Member[]; me?: 
   const others = members.filter((p) => p.handle !== me)
   const names = [...(members.some((p) => p.handle === me) ? ['You'] : []), ...others.map((p) => p.name.split(' ')[0])]
   return (
-    <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-ground/60">
+    <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-ground">
       <span className="flex shrink-0 -space-x-2">
         {members.slice(0, 3).map((p) => (
           <span key={p.handle || p.name} className="rounded-full ring-2 ring-surface">
@@ -979,7 +979,7 @@ function MembersSheet({ members, me, failed, onRetry, onMention, onClose }: { me
             {shown.map((p) => {
               const you = p.handle === me
               return (
-                <li key={p.handle || p.name} className="flex items-center gap-3 rounded-2xl px-2 py-2 hover:bg-ground/70">
+                <li key={p.handle || p.name} className="flex items-center gap-3 rounded-2xl px-2 py-2 hover:bg-ground">
                   {p.handle ? (
                     <Link to={`/u/${p.handle}`} onClick={onClose} className="flex min-w-0 flex-1 items-center gap-3">
                       <MemberLine p={p} you={you} />
@@ -1011,7 +1011,7 @@ function MemberLine({ p, you }: { p: Member; you: boolean }) {
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
           <span className="truncate font-semibold">{you ? `${p.name} (you)` : p.name}</span>
-          {p.host && <span className="shrink-0 rounded-full bg-gold-soft px-2 text-xs font-semibold text-gold-ink">Host</span>}
+          {p.host && <span className="shrink-0 text-xs font-semibold text-gold-ink">Host</span>}
         </span>
         {p.handle && <span className="block truncate text-sm text-slate">@{p.handle}</span>}
       </span>
@@ -1076,11 +1076,11 @@ function ChatImage({ message, onOpen }: { message: Message; onOpen: () => void }
   const style = { aspectRatio: `${w} / ${h}`, width: w >= h ? 300 : 220 }
   if (failed)
     return (
-      <div style={style} className="grid max-h-80 max-w-full place-items-center rounded-xl bg-surface/60 text-slate">
+      <div style={style} className="grid max-h-80 max-w-full place-items-center rounded-xl bg-surface text-slate">
         <ImageOff size={22} aria-label="Photo unavailable" />
       </div>
     )
-  if (!url) return <div style={style} className="max-h-80 max-w-full animate-pulse rounded-xl bg-surface/60" />
+  if (!url) return <div style={style} className="max-h-80 max-w-full animate-pulse rounded-xl bg-surface" />
   return (
     <button
       type="button"
@@ -1128,7 +1128,7 @@ function Lightbox({ message, onClose }: { message: Message; onClose: () => void 
         </button>
       </div>
       <div className="grid min-h-0 flex-1 place-items-center py-4">{url && <img src={url} alt="" onClick={(e) => e.stopPropagation()} className="max-h-full max-w-full rounded-lg object-contain" />}</div>
-      {message.body && <p className="mx-auto max-w-2xl pb-2 text-center text-[15px] text-white/90">{message.body}</p>}
+      {message.body && <p className="mx-auto max-w-2xl pb-2 text-center text-[15px] text-white/70">{message.body}</p>}
     </div>,
     document.body,
   )

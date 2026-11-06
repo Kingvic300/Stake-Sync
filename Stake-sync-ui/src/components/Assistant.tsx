@@ -188,7 +188,7 @@ export function Assistant({ raised = false }: { raised?: boolean }) {
           onPointerCancel={handlers.onPointerCancel}
           onClick={() => !wasDrag() && setOpen(true)}
           aria-label="Ask the Stake-Sync assistant"
-          title="Ask for help. Drag to move."
+          title="Ask for help (drag to move)"
           style={style}
           className={cx(
             'fixed right-4 z-[60] inline-flex h-12 touch-none items-center gap-2.5 rounded-xl bg-ink pr-4 pl-2 text-[15px] font-semibold text-white shadow-(--shadow-sheet) transition-[background-color,transform] duration-150 select-none hover:bg-ink/90 active:translate-y-px sm:right-6',
@@ -290,12 +290,12 @@ function Panel({ side, onClose }: { side: 'left' | 'right'; onClose: () => void 
 
   return createPortal(
     <div ref={root} className={cx('fixed inset-0 z-[80] flex items-end justify-center sm:pointer-events-none sm:inset-auto sm:bottom-6 sm:block', side === 'left' ? 'sm:left-6' : 'sm:right-6')}>
-      <div className="sheet-scrim absolute inset-0 bg-ink/45 backdrop-blur-[2px] sm:hidden" onClick={close} />
+      <div className="sheet-scrim absolute inset-0 bg-ink/60-[2px] sm:hidden" onClick={close} />
       <div
         ref={panel}
         role="dialog"
         aria-label="Stake-Sync assistant"
-        className="pointer-events-auto relative flex h-[85dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-surface shadow-(--shadow-sheet) sm:h-[min(38rem,calc(100dvh-3rem))] sm:w-[25rem] sm:rounded-3xl sm:ring-1 sm:ring-line/70"
+        className="pointer-events-auto relative flex h-[85dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-surface shadow-(--shadow-sheet) sm:h-[min(38rem,calc(100dvh-3rem))] sm:w-[25rem] sm:rounded-3xl sm:ring-1 sm:ring-line"
       >
         <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-line sm:hidden" />
         <header className="flex items-center gap-3 border-b border-line px-4 py-3">
@@ -332,14 +332,14 @@ function Panel({ side, onClose }: { side: 'left' | 'right'; onClose: () => void 
           </Row>
           {msgs.length === 0 && (
             <div className="mt-3 pl-10">
-              <p className="mb-2 text-xs font-semibold tracking-wide text-slate uppercase">Popular questions</p>
+              <p className="mb-2 text-xs font-semibold text-slate">Popular questions</p>
               <div className="flex flex-wrap gap-1.5">
                 {SUGGESTIONS.map((q) => (
                   <button
                     key={q}
                     type="button"
                     onClick={() => send(q)}
-                    className="rounded-full bg-surface px-3 py-1.5 text-left text-sm font-semibold text-ink ring-1 ring-line transition-colors ring-inset hover:bg-cobalt-soft hover:text-cobalt-deep hover:ring-cobalt/30"
+                    className="rounded-full bg-surface px-3 py-1.5 text-left text-sm font-semibold text-ink ring-1 ring-line transition-colors ring-inset hover:bg-cobalt-soft hover:text-cobalt-deep hover:ring-cobalt/40"
                   >
                     {q}
                   </button>
@@ -380,7 +380,7 @@ function Panel({ side, onClose }: { side: 'left' | 'right'; onClose: () => void 
           }}
         >
           <div className="flex items-end gap-2">
-            <label className="flex min-w-0 flex-1 rounded-3xl bg-ground ring-1 ring-transparent transition-shadow focus-within:ring-cobalt/50">
+            <label className="flex min-w-0 flex-1 rounded-3xl bg-ground ring-1 ring-transparent transition-shadow focus-within:ring-cobalt/40">
               <span className="sr-only">Your question</span>
               <textarea
                 ref={input}

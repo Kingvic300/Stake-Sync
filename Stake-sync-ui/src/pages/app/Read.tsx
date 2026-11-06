@@ -124,7 +124,7 @@ function Frame({
 }) {
   return (
     <div className="flex min-h-dvh flex-col bg-ground">
-      <header className="sticky top-0 z-30 border-b border-line/80 bg-ground/90 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-line bg-ground">
         <div className="flex h-16 w-full items-center gap-2 px-4 sm:gap-3 sm:px-6">
           <Logo to="/overview" compact />
           <span className="mx-1 hidden h-7 w-px bg-line sm:block" aria-hidden />
@@ -298,7 +298,7 @@ function Reader({ id, t }: { id: string; t: Today }) {
       help={!quizOpen}
       right={
         preview ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-tile px-3 py-1.5 text-sm font-semibold">
+          <span className="inline-flex items-center gap-1.5 text-sm font-semibold">
             <Eye size={15} /> Host preview
           </span>
         ) : (
@@ -310,7 +310,7 @@ function Reader({ id, t }: { id: string; t: Today }) {
     >
       {!preview && progress && (
         <section className="mx-auto mt-4 max-w-3xl px-4">
-          <div className="rounded-2xl bg-surface p-4 ring-1 ring-line/70 sm:p-5">
+          <div className="rounded-2xl bg-surface p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-sm text-slate">Day {t.day}</p>
@@ -343,7 +343,7 @@ function Reader({ id, t }: { id: string; t: Today }) {
 
       <nav
         aria-label="Reader controls"
-        className="sticky bottom-4 z-20 mx-auto mt-4 flex w-fit max-w-[calc(100%-2rem)] items-center gap-1 rounded-full bg-ink/95 p-1.5 text-white shadow-(--shadow-sheet) backdrop-blur"
+        className="sticky bottom-4 z-20 mx-auto mt-4 flex w-fit max-w-[calc(100%-2rem)] items-center gap-1 rounded-full bg-ink/95 p-1.5 text-white shadow-(--shadow-sheet)"
       >
         <button type="button" onClick={() => go(page - 1)} disabled={page <= first} aria-label="Previous page" className="grid size-10 place-items-center rounded-full hover:bg-white/10 disabled:opacity-30">
           <ChevronLeft size={20} />
@@ -367,15 +367,15 @@ function Reader({ id, t }: { id: string; t: Today }) {
             onChange={(e) => setJump(e.target.value.replace(/\D/g, '').slice(0, 5))}
             onBlur={() => setJump('')}
             placeholder={String(page)}
-            className="h-9 w-14 rounded-lg bg-white/10 text-center text-white placeholder:text-white focus:bg-white/15 focus:outline-none focus:placeholder:text-white/40"
+            className="h-9 w-14 rounded-lg bg-white/10 text-center text-white placeholder:text-white focus:bg-white/10 focus:outline-none focus:placeholder:text-white/70"
           />
-          <span className="text-white/60">of {last}</span>
+          <span className="text-white/70">of {last}</span>
           {!preview && progress?.pagesSeen.includes(page) && <Check size={15} aria-label="Opened" className="text-calm" />}
         </form>
         <button type="button" onClick={() => go(page + 1)} disabled={page >= last} aria-label="Next page" className="grid size-10 place-items-center rounded-full hover:bg-white/10 disabled:opacity-30">
           <ChevronRight size={20} />
         </button>
-        <span className="mx-1 h-6 w-px bg-white/15" aria-hidden />
+        <span className="mx-1 h-6 w-px bg-white/10" aria-hidden />
         <button type="button" onClick={() => setZoomSaved(zoom - 1)} disabled={zoom === 0} aria-label="Smaller" className="grid size-10 place-items-center rounded-full hover:bg-white/10 disabled:opacity-30">
           <Minus size={18} />
         </button>
@@ -420,13 +420,13 @@ function Meter({ label, value, pct }: { label: string; value: string; pct: numbe
 function QuizButton({ progress, onOpen }: { progress: Progress; onOpen: () => void }) {
   if (progress.quiz === 'passed') {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-calm-soft px-3.5 py-2 text-sm font-semibold text-calm">
+      <span className="inline-flex items-center gap-1.5 py-2 text-sm font-semibold text-calm">
         <Trophy size={16} /> Quiz passed{progress.bestScore !== null && `, ${progress.bestScore}%`}
       </span>
     )
   }
   if (progress.quiz === 'failed') {
-    return <span className="rounded-full bg-miss-soft px-3.5 py-2 text-sm font-semibold text-miss">No quiz tries left today</span>
+    return <span className="py-2 text-sm font-semibold text-miss">No quiz tries left today</span>
   }
   return (
     <Button size="sm" disabled={progress.quiz === 'locked'} onClick={onOpen}>
@@ -578,10 +578,10 @@ function PdfView({ id, page, chunkPages, pageCount }: { id: string; page: number
   const from = whole ? 1 : chunk * size + 1
   const to = whole ? pageCount : Math.min(pageCount, from + size - 1)
   return (
-    <div ref={box} className="relative overflow-hidden rounded-xl bg-white shadow-(--shadow-lift) ring-1 ring-line/70">
+    <div ref={box} className="relative overflow-hidden rounded-xl bg-white shadow-(--shadow-lift)">
       {waiting && drawn === 0 && <Bone className="absolute inset-0 rounded-none" />}
       {waiting && (
-        <div role="status" className="absolute inset-0 z-10 grid place-items-center bg-surface/40 backdrop-blur-[1px]">
+        <div role="status" className="absolute inset-0 z-10 grid place-items-center bg-surface-[1px]">
           <span className="inline-flex items-center gap-2 rounded-full bg-ink/90 px-4 py-2 text-sm font-semibold text-white shadow-(--shadow-lift)">
             <Loader2 size={16} className="animate-spin" />
             {ready ? `Drawing page ${page}` : whole ? 'Loading the book' : `Loading pages ${from}–${to}`}
@@ -626,7 +626,7 @@ function TextView({ id, page, first, last }: { id: string; page: number; first: 
   const text = pages.get(page)
   if (failed && !text) return <RetryPanel onRetry={() => setFailed(false)} />
   return (
-    <article ref={el} className="min-h-[60vh] rounded-2xl bg-surface px-6 py-8 shadow-sm ring-1 ring-line/70 sm:px-12 sm:py-12">
+    <article ref={el} className="min-h-[60vh] rounded-2xl bg-surface px-6 py-8 shadow-sm sm:px-12 sm:py-12">
       {text === undefined ? (
         <div role="status" aria-busy="true" className="space-y-3">
           <span className="sr-only">Loading page</span>
@@ -658,7 +658,7 @@ function CheckModal({ overdue, left, onAnswer }: { overdue: boolean; left: numbe
     { scope: root },
   )
   return (
-    <div ref={root} className="fixed inset-0 z-[90] grid place-items-center bg-ink/60 p-4 backdrop-blur-sm" role="alertdialog" aria-modal="true" aria-labelledby="check-title">
+    <div ref={root} className="fixed inset-0 z-[90] grid place-items-center bg-ink/60 p-4" role="alertdialog" aria-modal="true" aria-labelledby="check-title">
       <div data-check className="w-full max-w-sm rounded-3xl bg-surface p-6 text-center shadow-(--shadow-sheet)">
         <span className={cx('mx-auto grid size-14 place-items-center rounded-full', overdue ? 'bg-miss-soft text-miss' : 'bg-cobalt-soft text-cobalt')}>
           <BookOpen size={26} />
@@ -749,7 +749,7 @@ function Quiz({ id, day, onClose, onDone }: { id: string; day: number; onClose: 
   const done = answers.length > 0 && answers.every((a) => a >= 0)
   return (
     <div className="fixed inset-0 z-[85] overflow-y-auto bg-ground" role="dialog" aria-modal="true" aria-label={`Day ${day} quiz`}>
-      <header className="sticky top-0 z-10 border-b border-line/80 bg-ground/90 backdrop-blur-md">
+      <header className="sticky top-0 z-10 border-b border-line bg-ground">
         <div className="mx-auto flex h-16 max-w-2xl items-center gap-3 px-4">
           <p className="flex-1 font-semibold">Day {day} quiz</p>
           <button type="button" onClick={onClose} aria-label="Close the quiz" className="grid size-10 place-items-center rounded-full hover:bg-tile">
@@ -759,7 +759,7 @@ function Quiz({ id, day, onClose, onDone }: { id: string; day: number; onClose: 
       </header>
       <div className="mx-auto max-w-2xl px-4 py-6 pb-32">
         {error ? (
-          <div className="rounded-3xl bg-surface p-8 text-center ring-1 ring-line/70">
+          <div className="rounded-3xl bg-surface p-8 text-center">
             <p className="font-semibold">{error}</p>
             <Button
               variant="secondary"
@@ -798,7 +798,7 @@ function Quiz({ id, day, onClose, onDone }: { id: string; day: number; onClose: 
             </p>
             <ol className="mt-6 space-y-4">
               {data.questions.map((q, i) => (
-                <li key={i} className="rounded-2xl bg-surface p-5 ring-1 ring-line/70">
+                <li key={i} className="rounded-2xl bg-surface p-5">
                   <fieldset>
                     <legend className="font-semibold">
                       {i + 1}. {q.q}
@@ -821,7 +821,7 @@ function Quiz({ id, day, onClose, onDone }: { id: string; day: number; onClose: 
                 </li>
               ))}
             </ol>
-            <div className="fixed inset-x-0 bottom-0 border-t border-line bg-surface/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md">
+            <div className="fixed inset-x-0 bottom-0 border-t border-line bg-surface px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
                 <span className="text-sm text-slate tabular">
                   {answers.filter((a) => a >= 0).length} of {answers.length} answered
@@ -865,7 +865,7 @@ function QuizOutcome({ result, data, onRetry, onClose }: { result: QuizResult; d
             const r = result.review![i]
             const ok = r.yours === r.answer
             return (
-              <li key={i} className="rounded-2xl bg-surface p-4 ring-1 ring-line/70">
+              <li key={i} className="rounded-2xl bg-surface p-4">
                 <p className="font-semibold">
                   {i + 1}. {q.q}
                 </p>

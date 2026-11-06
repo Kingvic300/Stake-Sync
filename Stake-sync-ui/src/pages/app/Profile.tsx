@@ -118,7 +118,7 @@ function ProfileBody({ handle, own, remote }: { handle: string; own: boolean; re
   return (
     <div ref={root} className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
       <section className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <div className="overflow-hidden rounded-3xl bg-surface p-6 ring-1 ring-line/70 sm:p-8">
+        <div className="overflow-hidden rounded-3xl bg-surface p-6 sm:p-8">
           <div aria-hidden className="-mx-6 -mt-6 mb-6 h-16 sm:-mx-8 sm:-mt-8 sm:h-20" style={{ background: theme.bg }} />
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-5 gap-y-4 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
             <div className="order-1">
@@ -161,7 +161,7 @@ function ProfileBody({ handle, own, remote }: { handle: string; own: boolean; re
             )}
           </div>
 
-          <dl className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line ring-1 ring-line sm:grid-cols-4">
+          <dl className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line sm:grid-cols-4">
             {[
               ['Entered', String(v.entered)],
               ['Completed', String(v.completed)],
@@ -192,19 +192,19 @@ function ProfileBody({ handle, own, remote }: { handle: string; own: boolean; re
         <div className="rounded-3xl p-6 text-white sm:p-8" style={{ background: theme.bg }}>
           <div className="flex items-start justify-between gap-4">
             <div>
-              <div className="text-sm text-white/60">Commitment score</div>
+              <div className="text-sm text-white/70">Commitment score</div>
               <div className="font-display text-6xl font-bold tabular" data-score>
                 {v.score}
               </div>
             </div>
           </div>
-          {own && breakdown.length === 0 && <p className="mt-6 text-[15px] text-white/65">Finish a challenge to see what builds your score.</p>}
+          {own && breakdown.length === 0 && <p className="mt-6 text-[15px] text-white/70">Finish a challenge to see what builds your score.</p>}
           <ul className="mt-6 space-y-4">
             {breakdown.map(([k, v, hint]) => (
               <li key={k}>
                 <div className="flex justify-between text-[15px]">
                   <span title={hint}>{k}</span>
-                  <span className="text-white/60 tabular">{v}</span>
+                  <span className="text-white/70 tabular">{v}</span>
                 </div>
                 <div className="mt-1.5 h-1.5 rounded-full bg-white/10">
                   <span data-bar className="block h-full rounded-full" style={{ width: `${v}%`, background: theme.accent }} />
@@ -212,7 +212,7 @@ function ProfileBody({ handle, own, remote }: { handle: string; own: boolean; re
               </li>
             ))}
           </ul>
-          <p className="mt-6 text-sm text-white/55">Earned from verified results. The size of a stake has no effect on it.</p>
+          <p className="mt-6 text-sm text-white/70">Earned from verified results. The size of a stake has no effect on it.</p>
         </div>
       </section>
 
@@ -245,7 +245,7 @@ function Achievements({ list }: { list: Achievement[] }) {
   return (
     <ul className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {list.map((a) => (
-        <li key={a.id} className="flex flex-col rounded-3xl bg-surface p-6 ring-1 ring-line/70">
+        <li key={a.id} className="flex flex-col rounded-3xl bg-surface p-6">
           <div className="flex items-center justify-between">
             <span className="grid size-12 place-items-center rounded-2xl bg-ground">
               <ProviderMark provider={a.provider} size={24} />
@@ -277,13 +277,13 @@ function Active() {
   const { mine } = useMine()
   const items = mine?.active ?? []
   if (!mine) return <div className="h-40 animate-pulse rounded-3xl bg-tile" />
-  if (!items.length) return <p className="rounded-3xl bg-surface px-6 py-10 text-center text-slate ring-1 ring-line/70">No active challenges right now.</p>
+  if (!items.length) return <p className="rounded-3xl bg-surface px-6 py-10 text-center text-slate">No active challenges right now.</p>
   return (
     <ul className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-3">
       {items.map(({ c, p }) => {
         return (
           <li key={c.id}>
-            <Link to={`/c/${c.id}`} className="block rounded-3xl bg-surface p-5 ring-1 ring-line/70 transition-shadow hover:shadow-(--shadow-lift)">
+            <Link to={`/c/${c.id}`} className="block rounded-3xl bg-surface p-5 ring-1 ring-line transition-shadow hover:shadow-(--shadow-lift)">
               <div className="flex items-center gap-1.5 text-sm text-slate">
                 {c.providers.map((pr: Provider) => (
                   <ProviderMark key={pr} provider={pr} size={13} />
@@ -302,9 +302,9 @@ function Active() {
 }
 
 function History({ items }: { items: PastItem[] }) {
-  if (!items.length) return <p className="rounded-3xl bg-surface px-6 py-10 text-center text-slate ring-1 ring-line/70">Finished challenges show up here.</p>
+  if (!items.length) return <p className="rounded-3xl bg-surface px-6 py-10 text-center text-slate">Finished challenges show up here.</p>
   return (
-    <ul className="divide-y divide-line rounded-3xl bg-surface ring-1 ring-line/70">
+    <ul className="divide-y divide-line rounded-3xl bg-surface">
       {items.map((h) => (
         <li key={h.id} className="flex items-center gap-4 px-5 py-4 sm:px-6">
           <span className={cx('size-2.5 rounded-full', h.result === 'Completed' ? 'bg-cobalt' : 'bg-miss')} />
@@ -378,7 +378,7 @@ function Settings() {
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
-      <section className="rounded-3xl bg-surface p-6 ring-1 ring-line/70">
+      <section className="rounded-3xl bg-surface p-6">
         <h2 className="text-xl font-bold">Privacy</h2>
         <ul className="mt-2 divide-y divide-line">
           {row('Public profile', 'Anyone with the link can see your achievements and score', privacy.public, (v) => setPrivacy({ ...privacy, public: v }))}
@@ -387,7 +387,7 @@ function Settings() {
           {row('Use my name on leaderboards', 'Turn off to appear as an anonymous participant', privacy.leaderboard, (v) => setPrivacy({ ...privacy, leaderboard: v }))}
         </ul>
       </section>
-      <section className="rounded-3xl bg-surface p-6 ring-1 ring-line/70">
+      <section className="rounded-3xl bg-surface p-6">
         <h2 className="text-xl font-bold">Notifications</h2>
         <ul className="mt-2 divide-y divide-line">
           {row('Deadline reminders', 'A nudge a few hours before a day closes', notify.reminders, (v) => setNotify({ ...notify, reminders: v }))}
@@ -465,7 +465,7 @@ function AccountSection() {
   ].filter(Boolean) as string[]
 
   return (
-    <section className="rounded-3xl bg-surface p-6 ring-1 ring-line/70 lg:col-span-2">
+    <section className="rounded-3xl bg-surface p-6 lg:col-span-2">
       <h2 className="text-xl font-bold">Your account</h2>
       <ul className="mt-2 divide-y divide-line">
         <li className="flex flex-wrap items-center justify-between gap-4 py-4">

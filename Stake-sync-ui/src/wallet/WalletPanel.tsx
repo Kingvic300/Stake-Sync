@@ -96,13 +96,13 @@ function WalletBody({ onDone, onSuccess, compact }: { onDone?: (usdc: number) =>
       <NotMainWallet address={publicKey.toBase58()} />
 
       <dl className="mt-5 grid grid-cols-2 gap-3">
-        <div className="rounded-2xl bg-surface p-4 ring-1 ring-line">
+        <div className="rounded-2xl bg-surface p-4">
           <dt className="text-sm text-slate">USDC for stakes</dt>
           <dd className="mt-1 font-display text-2xl font-semibold tabular">
             {loading ? <span className="inline-block h-7 w-20 animate-pulse rounded-md bg-tile" /> : money(usdc ?? 0)}
           </dd>
         </div>
-        <div className="rounded-2xl bg-surface p-4 ring-1 ring-line">
+        <div className="rounded-2xl bg-surface p-4">
           <dt className="text-sm text-slate">SOL (optional)</dt>
           <dd className="mt-1 font-display text-2xl font-semibold tabular">
             {loading ? <span className="inline-block h-7 w-16 animate-pulse rounded-md bg-tile" /> : money(sol ?? 0, 4)}

@@ -103,7 +103,7 @@ export function Disputes() {
         }
       />
 
-      <dl className="grid grid-cols-3 overflow-hidden rounded-3xl bg-surface ring-1 ring-line/70">
+      <dl className="grid grid-cols-3 overflow-hidden rounded-3xl bg-surface">
         {[
           ['Open', String(open.length)],
           ['Money on hold', usd(locked, { cents: true })],
@@ -117,7 +117,7 @@ export function Disputes() {
       </dl>
 
       {cases.length === 0 ? (
-        <div className="mt-6 rounded-3xl bg-surface px-6 py-16 text-center ring-1 ring-line/70">
+        <div className="mt-6 rounded-3xl bg-surface px-6 py-16 text-center">
           <Scale className="mx-auto text-slate" size={26} />
           <h2 className="mt-4 text-2xl font-bold">No disputes</h2>
           <p className="mt-1 text-slate">If a day is ever marked wrongly, open a dispute within 48 hours of the result.</p>
@@ -135,7 +135,7 @@ export function Disputes() {
                     onClick={() => choose(d.id)}
                     className={cx(
                       'flex w-full items-center gap-3 rounded-2xl p-4 text-left ring-1 ring-inset transition-[background-color,box-shadow]',
-                      on ? 'bg-surface shadow-(--shadow-lift) ring-cobalt' : 'bg-surface/60 ring-line hover:bg-surface',
+                      on ? 'bg-surface shadow-(--shadow-lift) ring-cobalt' : 'bg-surface ring-line hover:bg-surface',
                     )}
                   >
                     <span className="min-w-0 flex-1">
@@ -166,8 +166,8 @@ export function Disputes() {
             ['A moderator reviews', 'They check the verification data and what the provider reported, and may ask for more.'],
             ['They decide', 'The day is approved, or the miss is confirmed. Locked money then follows the challenge rules.'],
           ].map(([t, b], i) => (
-            <li key={t} className="rounded-3xl bg-surface p-6 ring-1 ring-line/70">
-              <span className="font-display text-3xl font-bold text-slate/40 tabular">{i + 1}</span>
+            <li key={t} className="rounded-3xl bg-surface p-6">
+              <span className="font-display text-3xl font-bold text-slate tabular">{i + 1}</span>
               <h3 className="mt-2 text-lg font-semibold">{t}</h3>
               <p className="mt-1 text-[15px] text-slate">{b}</p>
             </li>
@@ -236,7 +236,7 @@ function CaseDetail({ d, onUpdate, onSent }: { d: Case; onUpdate: (fn: (c: Case)
   }
 
   return (
-    <article data-detail className="space-y-5 rounded-3xl bg-surface p-5 ring-1 ring-line/70 sm:p-7">
+    <article data-detail className="space-y-5 rounded-3xl bg-surface p-5 sm:p-7">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 text-sm text-slate">
@@ -320,7 +320,7 @@ function CaseDetail({ d, onUpdate, onSent }: { d: Case; onUpdate: (fn: (c: Case)
       </section>
 
       {needs && (
-        <section className="rounded-2xl bg-gold-soft/60 p-5 ring-1 ring-gold/30">
+        <section className="rounded-2xl bg-gold-soft/60 p-5 ring-1 ring-gold/40">
           <h3 className="text-lg font-semibold">The moderator needs more evidence</h3>
           <p className="mt-1 text-[15px] text-slate">Add links to the submissions or a short note. The review continues as soon as you send it.</p>
           <div className="mt-4 space-y-3">
@@ -492,7 +492,7 @@ function OpenSheet({ initial, onClose, onSubmit }: { initial?: { challenge: stri
                             onClick={() => setEvent(h)}
                             className={cx(
                               'w-full rounded-2xl p-4 text-left ring-1 ring-inset transition-[background-color,box-shadow]',
-                              on ? 'bg-cobalt-soft ring-2 ring-cobalt' : 'ring-line hover:ring-slate/40',
+                              on ? 'bg-cobalt-soft ring-2 ring-cobalt' : 'ring-line hover:ring-slate',
                             )}
                           >
                             <span className="flex flex-wrap items-center justify-between gap-2">
@@ -529,7 +529,7 @@ function OpenSheet({ initial, onClose, onSubmit }: { initial?: { challenge: stri
                       type="button"
                       aria-pressed={reason === k}
                       onClick={() => setReason(k)}
-                      className={cx('rounded-2xl p-3.5 text-left ring-1 ring-inset', reason === k ? 'bg-cobalt-soft ring-2 ring-cobalt' : 'ring-line hover:ring-slate/40')}
+                      className={cx('rounded-2xl p-3.5 text-left ring-1 ring-inset', reason === k ? 'bg-cobalt-soft ring-2 ring-cobalt' : 'ring-line hover:ring-slate')}
                     >
                       <span className="block font-semibold">{t}</span>
                       <span className="text-sm text-slate">{s}</span>
@@ -559,7 +559,7 @@ function OpenSheet({ initial, onClose, onSubmit }: { initial?: { challenge: stri
                           type="button"
                           aria-label="Remove link"
                           onClick={() => setLinks(links.filter((_, j) => j !== i))}
-                          className="grid size-12 shrink-0 place-items-center rounded-xl text-slate hover:bg-ink/5"
+                          className="grid size-12 shrink-0 place-items-center rounded-xl text-slate hover:bg-tile"
                         >
                           <X size={18} />
                         </button>

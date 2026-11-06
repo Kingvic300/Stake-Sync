@@ -17,7 +17,7 @@ export function PageIntro({ title, intro, children }: { title: ReactNode; intro:
   return (
     <section ref={root} className="mx-auto max-w-[120rem] px-4 pt-14 pb-16 sm:px-6 lg:px-12 2xl:px-16 md:pt-24 md:pb-20">
       <div data-intro className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-end">
-        <h1 className="text-[clamp(2.6rem,6.4vw,4.75rem)] leading-[0.98] font-extrabold tracking-[-0.035em]">{title}</h1>
+        <h1 className="text-[clamp(2.6rem,6.4vw,4.75rem)] leading-[0.98] font-extrabold">{title}</h1>
         <div>
           <p className="text-lg text-slate sm:text-xl">{intro}</p>
           {children && <div className="mt-7 flex flex-wrap gap-3">{children}</div>}
@@ -42,7 +42,7 @@ export function CtaBand({ title, body, primary = 'Create your account', to = '/s
       <div className="flex flex-col items-start gap-6 rounded-[32px] bg-cobalt px-6 py-10 text-white sm:px-10 sm:py-12 md:flex-row md:items-center md:justify-between">
         <div>
           <h2 className="max-w-[22ch] text-3xl font-bold sm:text-4xl">{title}</h2>
-          <p className="mt-2 max-w-xl text-white/80">{body}</p>
+          <p className="mt-2 max-w-xl text-white/70">{body}</p>
         </div>
         <div className="flex shrink-0 flex-wrap gap-3">
           <Button to={to} size="lg" variant="secondary" className="ring-0">
@@ -95,7 +95,7 @@ function FaqItem({ q, a }: { q: string; a: ReactNode }) {
         className="flex w-full items-center justify-between gap-6 py-5 text-left text-lg font-semibold"
       >
         {q}
-        <span data-icon className="grid size-8 shrink-0 place-items-center rounded-full bg-surface ring-1 ring-line">
+        <span data-icon className="grid size-8 shrink-0 place-items-center rounded-full bg-surface">
           <Plus size={16} />
         </span>
       </button>

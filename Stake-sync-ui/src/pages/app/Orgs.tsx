@@ -47,7 +47,7 @@ export function Orgs() {
           <h2 className="text-xl font-bold">Yours</h2>
           <ul className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {mine.map((o) => (
-              <li key={o.slug} className="card-link-host flex items-center gap-4 rounded-3xl bg-surface p-5 ring-1 ring-line/70 transition-shadow hover:ring-slate/30">
+              <li key={o.slug} className="card-link-host flex items-center gap-4 rounded-3xl bg-surface p-5 ring-1 ring-line transition-shadow hover:ring-slate">
                 <Avatar person={o.person} size={48} />
                 <div className="min-w-0 flex-1">
                   <Link to={canManage(o.role) ? `/org/${o.slug}` : `/orgs/${o.slug}`} className="card-link block truncate font-semibold hover:text-cobalt">
@@ -89,7 +89,7 @@ export function Orgs() {
             </div>
           )
         ) : others.length === 0 ? (
-          <div className="mt-4 flex flex-col items-center rounded-3xl bg-surface px-6 py-12 text-center ring-1 ring-line/70">
+          <div className="mt-4 flex flex-col items-center rounded-3xl bg-surface px-6 py-12 text-center">
             <span className="grid size-12 place-items-center rounded-full bg-ground text-slate">
               <Building2 size={22} />
             </span>
@@ -99,7 +99,7 @@ export function Orgs() {
         ) : (
           <ul className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {others.map((o) => (
-              <li key={o.slug} className="card-link-host flex flex-col rounded-3xl bg-surface p-5 ring-1 ring-line/70 transition-shadow hover:ring-slate/30">
+              <li key={o.slug} className="card-link-host flex flex-col rounded-3xl bg-surface p-5 ring-1 ring-line transition-shadow hover:ring-slate">
                 <div className="flex items-center gap-3">
                   <Avatar person={o.person} size={44} />
                   <div className="min-w-0 flex-1">
