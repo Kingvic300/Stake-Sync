@@ -6,9 +6,14 @@ import { api, apiFile } from './api'
  * (prefetchReading), so opening the reader finds the PDF engine and today's pages already here.
  */
 
+/*
+ * The legacy build: pdf.js 6 calls brand-new JavaScript (Map.getOrInsertComputed and others) that
+ * most browsers don't have yet, which left pages stuck on "Drawing page 1". The legacy build carries
+ * fallbacks for them, in both the page and the worker.
+ */
 let pdfjsReady: Promise<typeof import('pdfjs-dist')> | null = null
 export function pdfjs() {
-  pdfjsReady ??= Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]).then(([m, worker]) => {
+  pdfjsReady ??= Promise.all([import('pdfjs-dist/legacy/build/pdf.mjs'), import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')]).then(([m, worker]) => {
     m.GlobalWorkerOptions.workerSrc = worker.default
     return m
   })

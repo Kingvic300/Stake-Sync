@@ -539,7 +539,12 @@ function PdfView({ id, page, chunkPages, pageCount, zoom }: { id: string; page: 
       c.height = Math.floor(viewport.height)
       c.style.width = `${Math.floor(viewport.width / dpr)}px`
       c.style.height = `${Math.floor(viewport.height / dpr)}px`
-      task = p.render({ canvas: c, viewport })
+      // A render that throws outright (not just rejects) must show "try again", not spin forever.
+      try {
+        task = p.render({ canvas: c, viewport })
+      } catch {
+        return broke()
+      }
       task.promise
         .then(() => {
           if (!live) return
