@@ -32,18 +32,31 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
   const [providers, setProviders] = useState<ProviderHealth[]>([])
   const refresh = useCallback(() => setRevision((n) => n + 1), [])
 
+  // Queues change while the console is open: re-read them every minute and when the tab comes back.
+  useEffect(() => {
+    if (!session?.accessToken) return
+    const onFocus = () => document.visibilityState === 'visible' && refresh()
+    const timer = window.setInterval(onFocus, 60_000)
+    document.addEventListener('visibilitychange', onFocus)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onFocus)
+    }
+  }, [refresh, session?.accessToken])
+
   useEffect(() => {
     if (!apiEnabled || !session?.accessToken) {
       setDisputes([]); setReviews([]); setRisks([]); setReports([]); setAudit([]); setApprovals([]); setOutages([]); setProviders([]); setLoading(false)
       return
     }
     const controller = new AbortController()
-    setLoading(true)
+    // Only the first load shows skeletons; later refreshes swap data in quietly.
+    if (revision === 0) setLoading(true)
     const load = async <T,>(path: string, set: (value: T) => void, title: string) => {
       try { set(await api<T>(path, { signal: controller.signal })) }
       catch (e) {
         if (e instanceof DOMException && e.name === 'AbortError') return
-        toast({ tone: 'error', title, body: e instanceof Error ? e.message : 'Try again.' })
+        if (revision === 0) toast({ tone: 'error', title, body: e instanceof Error ? e.message : 'Try again.' })
       }
     }
     const canReview = ['Super admin', 'Moderator', 'Support'].includes(session.role)
@@ -55,7 +68,7 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
         api<RiskFlag[]>('/admin/risk', { signal: controller.signal }),
         api<RiskFlag[]>('/admin/risk?status=cleared', { signal: controller.signal }),
       ]).then(([open, cleared]) => setRisks([...open, ...cleared])).catch((e) => {
-        if (!(e instanceof DOMException && e.name === 'AbortError')) toast({ tone: 'error', title: 'Couldn’t load risk cases', body: e instanceof Error ? e.message : 'Try again.' })
+        if (revision === 0 && !(e instanceof DOMException && e.name === 'AbortError')) toast({ tone: 'error', title: 'Couldn’t load risk cases', body: e instanceof Error ? e.message : 'Try again.' })
       }),
       canModerateReports ? load<AdminStore['reports']>('/admin/reports', setReports, 'Couldn’t load reports') : Promise.resolve(setReports([])),
       load<AuditEntry[]>('/admin/audit', setAudit, 'Couldn’t load audit log'),
