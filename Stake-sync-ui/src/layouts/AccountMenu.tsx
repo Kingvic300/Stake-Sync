@@ -18,8 +18,8 @@ export function AccountMenu() {
   const button = useRef<HTMLButtonElement>(null)
   const { session, signOut } = useAuth()
   const ledger = useLedger()
-  // Credits are the balance until real money opens.
-  const available = ledger.realMoney ? ledger.available : ledger.credits
+  // Bought credits lead: they're real money. Welcome credits are play money and stay in the Wallet.
+  const available = ledger.realMoney ? ledger.available : ledger.creditsBought
   const [theme, setTheme] = useState<ThemePref>(getThemePref)
   useEffect(() => onThemeChange(() => setTheme(getThemePref())), [])
   const navigate = useNavigate()

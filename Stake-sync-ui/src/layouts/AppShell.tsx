@@ -23,8 +23,8 @@ const nav = [
 
 export function AppShell() {
   const ledger = useLedger()
-  // Credits are the balance until real money opens.
-  const available = ledger.realMoney ? ledger.available : ledger.credits
+  // Bought credits lead: they're real money. Welcome credits are play money and stay in the Wallet.
+  const available = ledger.realMoney ? ledger.available : ledger.creditsBought
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -55,8 +55,8 @@ export function AppShell() {
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
             <Link
               to="/wallet"
-              aria-label={`${ledger.realMoney ? 'Balance' : 'Credits'} ${usd(available, { cents: true })}. Open wallet`}
-              title={`${usd(available, { cents: true })}`}
+              aria-label={`${ledger.realMoney ? 'Balance' : 'Bought credits'} ${usd(available, { cents: true })}. Open wallet`}
+              title={ledger.realMoney ? usd(available, { cents: true }) : `${usd(available, { cents: true })} bought credits`}
               className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-surface px-3 text-sm sm:pr-4 font-semibold whitespace-nowrap ring-1 ring-line transition-shadow hover:ring-slate"
             >
               <span className="size-2 rounded-full bg-calm" aria-hidden />
