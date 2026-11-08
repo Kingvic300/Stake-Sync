@@ -88,7 +88,11 @@ export interface AdminChallenge {
   host: string
   status: 'Open' | 'Live' | 'Settling' | 'Ended' | 'Paused'
   participants: number
+  /** Held right now: credits for credit challenges, USDC otherwise. */
   escrow: number
+  currency?: string
+  /** Credit challenges only: bought (cashable) or welcome credits. */
+  creditPool?: 'bought' | 'welcome'
   sponsor: number
   verifyRate: number
   disputes: number

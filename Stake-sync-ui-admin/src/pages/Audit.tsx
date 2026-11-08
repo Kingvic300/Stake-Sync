@@ -1,7 +1,7 @@
 import { Download, Search } from 'lucide-react'
 import { useState } from 'react'
 import { Button, PageHeader } from '../components/ui'
-import { cx } from '../lib/format'
+import { cx, plural } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import { stamp } from '../lib/time'
 import { useAdmin } from '../state/context'
@@ -26,7 +26,7 @@ export function Audit() {
     link.download = 'stake-sync-audit-log.csv'
     link.click()
     URL.revokeObjectURL(url)
-    toast({ title: 'Audit log exported', body: `${list.length} entries` })
+    toast({ title: 'Audit log exported', body: plural(list.length, 'entry', 'entries') })
   }
 
   return (

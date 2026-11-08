@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { ReasonSheet } from '../components/ReasonSheet'
 import { Avatar, Button, PageHeader } from '../components/ui'
 import type { ProofReview } from '../data/admin'
-import { cx } from '../lib/format'
+import { cx, plural } from '../lib/format'
 import { timeAgo } from '../lib/time'
 import { apiBlob } from '../lib/api'
 import { useAdmin } from '../state/context'
@@ -99,7 +99,7 @@ export function Reviews() {
                 </div>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-ground px-2.5 py-1 text-xs font-semibold">
                   {r.kind === 'photo' ? <ImageIcon size={13} /> : <Camera size={13} />}
-                  {r.kind === 'photo' ? 'Photo' : `${r.reps} reps`}
+                  {r.kind === 'photo' ? 'Photo' : plural(r.reps ?? 0, 'rep')}
                 </span>
               </div>
 
@@ -108,7 +108,7 @@ export function Reviews() {
               ) : r.hasClip ? (
                 <ProofFile id={r.id} hasFile part="clip" video />
               ) : (
-                <div className="grid aspect-[4/3] place-items-center rounded-xl bg-ground text-sm text-slate">{r.reps ?? 0} reps recorded, no video</div>
+                <div className="grid aspect-[4/3] place-items-center rounded-xl bg-ground text-sm text-slate">{plural(r.reps ?? 0, 'rep')} recorded, no video</div>
               )}</div>
 
               {r.note && <p className="mt-3 text-[15px]">“{r.note}”</p>}

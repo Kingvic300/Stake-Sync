@@ -47,3 +47,8 @@ export function money(n: number, unit: string, opts: { compact?: boolean } = {})
     return `${n.toLocaleString('en-US')} ${unit}`
   }
 }
+
+/** "1 day", "3 days", "1,200 people". Pass `many` for irregular plurals. */
+export function plural(n: number, one: string, many = `${one}s`) {
+  return `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
+}

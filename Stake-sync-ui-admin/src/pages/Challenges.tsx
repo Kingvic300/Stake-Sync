@@ -6,18 +6,24 @@ import { PanelSkeleton } from '../components/Skeleton'
 import { Sheet } from '../components/Sheet'
 import { Button, PageHeader, ProviderMark, Tag } from '../components/ui'
 import type { AdminChallenge } from '../data/admin'
-import { cx, usd } from '../lib/format'
+import { cx, money, plural, usd } from '../lib/format'
 import { api } from '../lib/api'
 import { useAdminApi } from '../lib/useAdminApi'
 import { useCounts } from '../lib/useCounts'
 import { useToast } from '../toast/context'
 
+/** Stakes held now, in the challenge's own unit. Welcome credits are marked: they aren't cashable. */
+const held = (c: AdminChallenge) => (c.currency === 'credits' ? `${money(c.escrow, 'credits')}${c.creditPool === 'welcome' ? ' welcome' : ''}` : usd(c.escrow))
+
 type Filter = 'all' | 'live' | 'flagged' | 'settling' | 'ended'
 type Act = 'pause' | 'cancel'
+/** Bought credits are real money (cashable); welcome credits are free and can't be cashed out. Other = USDC or no stake. */
+type Kind = 'any' | 'bought' | 'welcome' | 'other'
 
 export function Challenges() {
   const [params, setParams] = useSearchParams()
   const [filter, setFilter] = useState<Filter>('all')
+  const [kind, setKind] = useState<Kind>('any')
   const [acting, setActing] = useState<Act | null>(null)
   const { data: challenges, loading, refresh } = useAdminApi<AdminChallenge[]>('/admin/challenges')
   const { data: counts, refresh: refreshCounts } = useCounts()
@@ -27,7 +33,11 @@ export function Challenges() {
 
   const matches = (c: AdminChallenge, f: Filter) =>
     f === 'live' ? c.status === 'Live' || c.status === 'Open' : f === 'flagged' ? !!c.flagged : f === 'settling' ? c.status === 'Settling' : f === 'ended' ? c.status === 'Ended' : true
-  const list = allChallenges.filter((c) => matches(c, filter))
+  const kindOf = (c: AdminChallenge): Kind => (c.currency !== 'credits' ? 'other' : c.creditPool === 'welcome' ? 'welcome' : 'bought')
+  const isKind = (c: AdminChallenge, k: Kind) => k === 'any' || kindOf(c) === k
+  const list = allChallenges.filter((c) => matches(c, filter) && isKind(c, kind))
+  // Counted from the loaded rows (newest 300), within the status filter.
+  const kindCount = (k: Kind) => (challenges ? allChallenges.filter((c) => matches(c, filter) && isKind(c, k)).length : undefined)
   const total = counts?.challenges.total
   // Chip counts come from the platform totals where they exist; the list itself stops at 300 rows.
   const chipCount: Record<Filter, number | undefined> = {
@@ -75,6 +85,29 @@ export function Challenges() {
             {chipCount[k] !== undefined && <span className="ml-1.5 tabular opacity-70">{chipCount[k].toLocaleString('en-US')}</span>}
           </button>
         ))}
+        <span aria-hidden className="mx-2 my-1 w-px bg-line" />
+        {(
+          [
+            ['any', 'Any stake'],
+            ['bought', 'Bought credits'],
+            ['welcome', 'Welcome credits'],
+            ['other', 'USDC or no stake'],
+          ] as const
+        )
+          // The USDC chip shows only once there are such challenges (real money is off for now).
+          .filter(([k]) => k !== 'other' || kind === 'other' || allChallenges.some((c) => kindOf(c) === 'other'))
+          .map(([k, l]) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={kind === k}
+              onClick={() => setKind(k)}
+              className={cx('h-9 rounded-full px-4 text-sm font-semibold ring-1 ring-inset', kind === k ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate')}
+            >
+              {l}
+              {kindCount(k) !== undefined && <span className="ml-1.5 tabular opacity-70">{kindCount(k)!.toLocaleString('en-US')}</span>}
+            </button>
+          ))}
       </div>
 
       <div className="mt-5 overflow-x-auto rounded-3xl bg-surface">
@@ -111,7 +144,7 @@ export function Challenges() {
                   <Tag tone={c.status === 'Paused' ? 'gold' : c.status === 'Live' ? 'cobalt' : 'plain'}>{c.status === 'Paused' ? 'Joining paused' : c.status}</Tag>
                 </td>
                 <td className="py-3 text-right tabular">{c.participants.toLocaleString('en-US')}</td>
-                <td className="hidden py-3 text-right tabular md:table-cell">{usd(c.escrow)}</td>
+                <td className="hidden py-3 text-right tabular md:table-cell">{held(c)}</td>
                 <td className="hidden py-3 text-right text-gold-ink tabular lg:table-cell">{c.sponsor ? usd(c.sponsor) : '–'}</td>
                 <td className="hidden py-3 text-right tabular xl:table-cell">{c.verifyRate}%</td>
                 <td className="px-5 py-3 text-right tabular">{c.disputes}</td>
@@ -125,7 +158,7 @@ export function Challenges() {
       </div>
       {!loading && total !== undefined && total > allChallenges.length && (
         <p className="mt-3 text-sm text-slate tabular">
-          Showing the newest {allChallenges.length.toLocaleString('en-US')} of {total.toLocaleString('en-US')} challenges.
+          Showing the newest {allChallenges.length.toLocaleString('en-US')} of {plural(total, 'challenge')}.
         </p>
       )}
 
@@ -168,7 +201,7 @@ function ChallengeSheet({ c, paused, canCancel, onClose, onAct }: { c: AdminChal
       <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line">
         {[
           ['Participants', c.participants.toLocaleString('en-US')],
-          ['In escrow', usd(c.escrow)],
+          ['In escrow', held(c)],
           ['Sponsor pool', c.sponsor ? usd(c.sponsor) : 'None'],
           ['Auto-verified', `${c.verifyRate}%`],
         ].map(([k, v]) => (

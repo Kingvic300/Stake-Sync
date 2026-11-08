@@ -8,7 +8,7 @@ import { Tabs } from '../components/Tabs'
 import { Button, PageHeader, Panel, Tag, Toggle } from '../components/ui'
 import { securityLabel, type LogDetail, type LogEntry, type LogLevel, type LogStats } from '../data/logs'
 import { apiEnabled } from '../lib/api'
-import { compact, cx } from '../lib/format'
+import { compact, cx, plural } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import { stamp } from '../lib/time'
 import { fetchLogDetail, useLogStats, useServerLogs } from '../lib/useLogs'
@@ -67,7 +67,7 @@ function HourBars({ series }: { series: LogStats['series'] }) {
       {slots.map((s) => {
         const err = s.errors ? 8 + (s.errors / maxErr) * 30 : 0
         return (
-          <div key={s.hour} className="flex h-full flex-1 flex-col justify-end" title={`${stamp(s.hour)}: ${s.requests} requests, ${s.errors} errors`}>
+          <div key={s.hour} className="flex h-full flex-1 flex-col justify-end" title={`${stamp(s.hour)}: ${plural(s.requests, 'request')}, ${plural(s.errors, 'error')}`}>
             {err > 0 && <div className="rounded-t-sm bg-miss" style={{ height: `${err}%` }} />}
             <div className={cx(s.requests ? 'bg-cobalt/70' : 'bg-line', err ? '' : 'rounded-t-sm')} style={{ height: `${Math.max(3, (s.requests / max) * (100 - err))}%` }} />
           </div>
@@ -325,7 +325,7 @@ export function ServerLog({ only }: { only?: 'security' } = {}) {
     a.download = 'stake-sync-server-log.csv'
     a.click()
     URL.revokeObjectURL(url)
-    toast({ title: 'Server log exported', body: `${items.length} entries`, inbox: false })
+    toast({ title: 'Server log exported', body: plural(items.length, 'entry', 'entries'), inbox: false })
   }
 
   return (

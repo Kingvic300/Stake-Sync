@@ -7,7 +7,7 @@ import { PanelSkeleton } from '../components/Skeleton'
 import { Avatar, Button, PageHeader, Tag } from '../components/ui'
 import type { Person } from '../data/types'
 import { api } from '../lib/api'
-import { cx, usd } from '../lib/format'
+import { cx, usd, plural } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import { timeAgo } from '../lib/time'
 import { useAdminApi } from '../lib/useAdminApi'
@@ -118,7 +118,7 @@ export function Withdrawals() {
             ['Smallest', usd(config.limits.minUsd)],
             ['Per person a day', usd(config.limits.dailyMaxUsd)],
             ['Two admins from', usd(config.limits.dualApprovalUsd)],
-            ['New details wait', `${config.limits.cooldownHours} hours`],
+            ['New details wait', plural(config.limits.cooldownHours, 'hour')],
           ].map(([k, v]) => (
             <div key={k} className="bg-surface p-3">
               <dt className="text-xs text-slate">{k}</dt>
@@ -177,7 +177,7 @@ export function Withdrawals() {
                   <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line sm:grid-cols-4">
                     {[
                       ['Withdrawable now', usd(r.cashableNow, { cents: true })],
-                      ['Account added', r.accountAgeHours === null ? '–' : r.accountAgeHours < 48 ? `${r.accountAgeHours} hours ago` : `${Math.floor(r.accountAgeHours / 24)} days ago`],
+                      ['Account added', r.accountAgeHours === null ? '–' : r.accountAgeHours < 48 ? `${plural(r.accountAgeHours, 'hour')} ago` : `${Math.floor(r.accountAgeHours / 24)} days ago`],
                       ['Name checked by bank', r.currency === 'USDC' ? 'Not needed' : r.nameVerified ? 'Yes' : 'No: check it'],
                       ['Approvals', `${r.approvedBy.length} of ${r.approvalsNeeded}${r.approvedBy.length ? ` (${r.approvedBy.join(', ')})` : ''}`],
                     ].map(([k, v]) => (
