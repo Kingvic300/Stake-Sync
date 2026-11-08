@@ -18,6 +18,8 @@ interface OverviewData {
   participants: number
   escrow: number
   sponsorPools: number
+  creditsHeld?: { bought: number; welcome: number }
+  boughtOwed?: number
   verifyRate: number
   falseFailures: number
   openDisputes: number
@@ -70,7 +72,16 @@ export function Overview() {
     { label: 'Users', value: counts?.users.total, loading: countsLoading, sub: counts ? `${counts.users.newThisWeek.toLocaleString('en-US')} joined this week` : undefined, to: '/users' },
     { label: 'Challenges', value: counts?.challenges.total, loading: countsLoading, sub: counts ? `${counts.challenges.live.toLocaleString('en-US')} live, ${counts.challenges.open.toLocaleString('en-US')} open` : undefined, to: '/challenges' },
     { label: 'Participants', value: kpis?.participants, loading: kpisLoading, sub: kpis ? `In ${kpis.activeChallenges.toLocaleString('en-US')} active challenge${kpis.activeChallenges === 1 ? '' : 's'}` : undefined },
-    { label: 'USDC in escrow', value: kpis?.escrow, loading: kpisLoading, prefix: '$', sub: 'Read-only, held on-chain', to: '/escrow' },
+    {
+      label: 'Bought credits staked',
+      value: kpis?.creditsHeld?.bought,
+      loading: kpisLoading,
+      digits: 2,
+      sub: kpis ? `In running challenges, pools included. ${usd(kpis.creditsHeld?.welcome ?? 0)} welcome credits too` : undefined,
+      to: '/challenges',
+    },
+    { label: 'Sponsor pools', value: kpis?.sponsorPools, loading: kpisLoading, digits: 2, sub: 'In running bought-credit challenges' },
+    { label: 'Bought credits in balances', value: kpis?.boughtOwed, loading: kpisLoading, digits: 2, sub: 'Not staked: the most members could withdraw', to: '/withdrawals' },
     { label: 'Verified automatically', value: kpis?.verifyRate, loading: kpisLoading, digits: 1, suffix: '%', sub: kpis ? `${kpis.falseFailures}% wrongly failed` : undefined, to: '/health' },
     { label: 'Median dispute time', value: kpis?.medianDisputeHours, loading: kpisLoading, suffix: 'h', sub: 'Target under 24h', to: '/disputes' },
   ]
@@ -96,7 +107,7 @@ export function Overview() {
         </div>
       )}
 
-      <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-3xl bg-line md:grid-cols-3 xl:grid-cols-6">
+      <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-3xl bg-line md:grid-cols-4">
         {metrics.map((m) => {
           const body = (
             <>
@@ -213,7 +224,7 @@ export function Overview() {
           </section>
         </div>
       </div>
-      <p className="mt-8 text-sm text-slate">Escrow totals are read from the chain. No admin role can move escrowed funds. {kpis ? `${usd(kpis.sponsorPools)} of it is sponsor pools.` : ''}</p>
+      <p className="mt-8 text-sm text-slate">Credit totals come from the credits ledger. Stakes and sponsor pools are paid out only by each challenge’s rules. {kpis ? `${usd(kpis.sponsorPools)} is in sponsor pools.` : ''}</p>
     </div>
   )
 }
