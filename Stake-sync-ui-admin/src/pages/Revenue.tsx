@@ -19,11 +19,11 @@ interface Series {
 }
 
 /** Up to three series per chart. Cobalt / gold / calm read apart for common colour-vision types; a table view is always offered. */
-const SWATCHES = ['bg-cobalt', 'bg-gold', 'bg-calm']
+const SWATCHES = ['bg-cobalt', 'bg-gold', 'bg-calm', 'bg-slate']
 
 const UNIT_META: Record<string, { title: string; icon: typeof Coins; blurb: string }> = {
   USDC: { title: 'Real money', icon: Coins, blurb: 'USDC paid to the treasury wallet by the escrow contract, plus organization sponsor fees.' },
-  credits: { title: 'Credits', icon: Landmark, blurb: 'Play money kept by credit challenges. Never cashed out, so it isn’t income.' },
+  credits: { title: 'Credits', icon: Landmark, blurb: 'Fees and forfeits kept by credit challenges. Bought credits are backed by money already received (card or Stellar USDC), so what they keep is real income; welcome credits are not.' },
 }
 const unitMeta = (u: Unit) => UNIT_META[u] ?? { title: `Card sales (${u})`, icon: CreditCard, blurb: 'What Paystack collected for credits. Paystack holds it until it settles to the company bank account.' }
 
@@ -39,7 +39,9 @@ function seriesFor(unit: Unit, monthly: RevenueData['monthly']): Series[] {
       : unit === 'credits'
         ? [
             { key: 'creditJoin', label: 'Joining fees', values: pick((m) => m.creditJoin) },
-            { key: 'creditForfeit', label: 'Forfeits kept', values: pick((m) => m.creditForfeit) },
+            { key: 'creditForfeit', label: 'Share of forfeits', values: pick((m) => m.creditForfeit) },
+            { key: 'creditDuel', label: '1-on-1 winner fee', values: pick((m) => m.creditDuel ?? 0) },
+            { key: 'creditSponsor', label: 'Sponsor fees', values: pick((m) => m.creditSponsor ?? 0) },
           ]
         : [{ key: `card-${unit}`, label: 'Card sales', values: pick((m) => m.card[unit] ?? 0) }]
   return raw.map((s, i) => ({ ...s, swatch: SWATCHES[i] }))
