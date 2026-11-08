@@ -1,11 +1,9 @@
 import type { Cluster } from '@solana/web3.js'
 
 /**
- * Stake-Sync runs one API per Solana network, because escrows, balances and accounts live on that
- * network. Switching networks points the app at the other API and its RPC, with a separate sign-in.
- *
- * Configure with VITE_DEVNET_API_URL / VITE_MAINNET_API_URL (and VITE_DEVNET_RPC / VITE_MAINNET_RPC).
- * VITE_API_URL + VITE_SOLANA_CLUSTER (+ VITE_SOLANA_RPC) still work for a single network.
+ * Stake-Sync runs on Stellar: the main API (VITE_API_URL) escrows on Stellar mainnet. Solana mainnet
+ * is retired; challenges already there stay on Solana. A separate Solana devnet API can still be
+ * offered with VITE_DEVNET_API_URL (+ VITE_DEVNET_RPC).
  */
 export type NetworkId = 'devnet' | 'mainnet' | 'stellar'
 
@@ -24,7 +22,6 @@ export interface Network {
 }
 
 const env = import.meta.env
-const single: NetworkId = env.VITE_SOLANA_CLUSTER === 'mainnet-beta' ? 'mainnet' : 'devnet'
 const trim = (u?: string) => (u ?? '').replace(/\/$/, '')
 
 export const NETWORKS: Record<NetworkId, Network> = {
@@ -33,8 +30,8 @@ export const NETWORKS: Record<NetworkId, Network> = {
     label: 'Devnet',
     chain: 'solana',
     cluster: 'devnet',
-    api: trim(env.VITE_DEVNET_API_URL || (single === 'devnet' ? env.VITE_API_URL : '')),
-    rpc: env.VITE_DEVNET_RPC || (single === 'devnet' ? env.VITE_SOLANA_RPC : '') || '',
+    api: trim(env.VITE_DEVNET_API_URL),
+    rpc: env.VITE_DEVNET_RPC || '',
     test: true,
   },
   mainnet: {
@@ -42,8 +39,9 @@ export const NETWORKS: Record<NetworkId, Network> = {
     label: 'Mainnet',
     chain: 'solana',
     cluster: 'mainnet-beta',
-    api: trim(env.VITE_MAINNET_API_URL || (single === 'mainnet' ? env.VITE_API_URL : '')),
-    rpc: env.VITE_MAINNET_RPC || (single === 'mainnet' ? env.VITE_SOLANA_RPC : '') || '',
+    /** Retired: the main API escrows on Stellar now. */
+    api: '',
+    rpc: '',
     test: false,
   },
   /** Stellar mainnet: Freighter, xBull, Albedo, LOBSTR and other Stellar wallets; USDC on Stellar. */
@@ -52,7 +50,7 @@ export const NETWORKS: Record<NetworkId, Network> = {
     label: 'Stellar',
     chain: 'stellar',
     cluster: 'mainnet-beta',
-    api: trim(env.VITE_STELLAR_API_URL),
+    api: trim(env.VITE_STELLAR_API_URL || env.VITE_API_URL),
     rpc: '',
     test: false,
   },
@@ -72,8 +70,7 @@ function stored(): NetworkId | null {
 function pick(): Network {
   const want = stored()
   if (want && NETWORKS[want].api) return NETWORKS[want]
-  if (NETWORKS[single].api) return NETWORKS[single]
-  return NETWORKS.devnet.api ? NETWORKS.devnet : NETWORKS.mainnet
+  return NETWORKS.stellar.api ? NETWORKS.stellar : NETWORKS.devnet
 }
 
 /** The network this page load uses. Changing it reloads the app. */

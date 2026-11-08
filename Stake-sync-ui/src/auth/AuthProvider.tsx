@@ -11,8 +11,9 @@ const LEGACY = 'stakesync.session'
 
 function load(): Session | null {
   try {
-    // Sessions saved before networks existed belong to the devnet API.
-    const legacy = network.id === 'devnet' ? (localStorage.getItem(LEGACY) ?? sessionStorage.getItem(LEGACY)) : null
+    // The main API used to be labelled devnet/mainnet and is Stellar now: keep people signed in.
+    const get = (k: string) => localStorage.getItem(k) ?? sessionStorage.getItem(k)
+    const legacy = network.id === 'stellar' ? (get('stakesync.session.mainnet') ?? get('stakesync.session.devnet') ?? get(LEGACY)) : null
     const raw = localStorage.getItem(KEY) ?? sessionStorage.getItem(KEY) ?? legacy
     const s = raw ? (JSON.parse(raw) as Session) : null
     // Sessions without tokens are from the old offline demo; they can't call the API.

@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from 'react'
 import { cx } from '../lib/format'
 import { network, NETWORKS, switchNetwork, type NetworkId } from '../lib/network'
 
-const ORDER: NetworkId[] = ['devnet', 'mainnet']
+/** Only networks with an API: Stellar, plus Solana devnet when a devnet API is configured. */
+const ORDER = (['stellar', 'devnet'] as NetworkId[]).filter((id) => NETWORKS[id].api)
 
-/** Which Solana network the app uses. Each network has its own balances, challenges and sign-in. */
+/** Which network the app uses. Each network has its own balances, challenges and sign-in. */
 export function NetworkSwitcher() {
   const [open, setOpen] = useState(false)
   const [confirm, setConfirm] = useState<NetworkId | null>(null)
