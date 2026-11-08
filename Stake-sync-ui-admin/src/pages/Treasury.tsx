@@ -24,7 +24,7 @@ function TreasurySkeleton() {
   )
 }
 
-/** Is the program paying the wallet this page shows? Settlement fails if not, so say it plainly. */
+/** Is the contract paying the wallet this page shows? Settlement fails if not, so say it plainly. */
 function WalletStatus({ t }: { t: TreasuryData }) {
   if (!t.wallet)
     return (
@@ -34,14 +34,14 @@ function WalletStatus({ t }: { t: TreasuryData }) {
     )
   if (!t.program)
     return (
-      <Callout tone="warn" title="The escrow program isn’t set up yet">
-        Once the program is deployed, its treasury must be set to this same wallet. The first setup call records it on-chain.
+      <Callout tone="warn" title="The escrow contract isn’t set up yet">
+        Once the contract is deployed, its treasury must be set to this same wallet. The first setup call records it on-chain.
       </Callout>
     )
   if (!t.program.matches)
     return (
-      <Callout tone="danger" title="The escrow program pays a different wallet">
-        The program sends revenue to <span className="font-mono text-[13px]">{t.program.treasury}</span>, but the API is set to this one. Challenges can’t settle until
+      <Callout tone="danger" title="The escrow contract pays a different wallet">
+        The contract sends revenue to <span className="font-mono text-[13px]">{t.program.treasury}</span>, but the API is set to this one. Challenges can’t settle until
         they match. Change whichever one is wrong (see “Changing the treasury” below).
       </Callout>
     )
@@ -62,15 +62,23 @@ function Callout({ tone, title, children }: { tone: 'warn' | 'danger'; title: st
 
 type Check = { ok: boolean | null; title: string; detail: string }
 
+/** "Stellar mainnet", "Solana devnet"… from the API's chain and network. */
+function chainLabel(t: TreasuryData) {
+  const net = t.cluster.replace(/^stellar-/, '')
+  return `${t.chain === 'solana' ? 'Solana' : 'Stellar'} ${net}`
+}
+
 /** Plain yes/no checks a finance admin should glance at daily. */
 function healthChecks(t: TreasuryData): Check[] {
   const l = t.liquidity
   const sol = l.platformWallet?.sol ?? null
+  const coin = l.platformWallet?.native ?? 'XLM'
+  const min = coin === 'XLM' ? 5 : 0.05
   return [
     {
       ok: t.program ? t.program.matches : false,
-      title: 'Escrow program pays this treasury',
-      detail: t.program ? (t.program.matches ? 'New challenges record this wallet and pay it when they settle.' : `The program is set to ${short(t.program.treasury)}. New challenges will pay that wallet.`) : 'The program isn’t set up yet.',
+      title: 'Escrow contract pays this treasury',
+      detail: t.program ? (t.program.matches ? 'New challenges record this wallet and pay it when they settle.' : `The contract is set to ${short(t.program.treasury)}. New challenges will pay that wallet.`) : 'The contract isn’t set up yet.',
     },
     {
       ok: l.covered,
@@ -81,9 +89,9 @@ function healthChecks(t: TreasuryData): Check[] {
           : `${usd(l.sponsorFeesHeld.amount, { cents: true })} held for ${l.sponsorFeesHeld.count} sponsorship${l.sponsorFeesHeld.count === 1 ? '' : 's'}; the wallet has ${usd(l.platformWallet?.usdc ?? 0, { cents: true })}.`,
     },
     {
-      ok: sol === null ? null : sol >= 0.05,
+      ok: sol === null ? null : sol >= min,
       title: 'Platform wallet can pay network fees',
-      detail: sol === null ? 'Couldn’t read the SOL balance.' : `${sol.toFixed(3)} SOL. Top it up below 0.05 SOL, or escrows and settlements stop.`,
+      detail: sol === null ? `Couldn’t read the ${coin} balance.` : `${sol.toFixed(3)} ${coin}. Top it up below ${min} ${coin}, or escrows and settlements stop.`,
     },
     {
       ok: l.purchasesNeedingCheck === 0,
@@ -103,7 +111,7 @@ function healthChecks(t: TreasuryData): Check[] {
 
 /**
  * Where Stake-Sync's revenue goes (joining fees and the platform share of forfeits). The escrow
- * program pays the treasury wallet directly when each challenge settles. View only: the wallet
+ * contract pays the treasury wallet directly when each challenge settles. View only: the wallet
  * belongs to the company, and nobody can move money from this app.
  */
 export function Treasury() {
@@ -125,7 +133,7 @@ export function Treasury() {
     <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16">
       <PageHeader
         title="Treasury"
-        intro="Where Stake-Sync’s USDC lives and whether everything adds up: the treasury wallet, the platform’s hot wallet and what it owes, and the program’s settings."
+        intro="Where Stake-Sync’s USDC lives and whether everything adds up: the treasury wallet, the platform’s hot wallet and what it owes, and the contract’s settings."
         actions={
           <Button variant="secondary" to="/revenue">
             Revenue <ArrowUpRight size={15} />
@@ -152,7 +160,7 @@ export function Treasury() {
                   <Wallet size={20} />
                 </span>
                 <div>
-                  <p className="text-sm text-white/70">Treasury wallet · Solana {data.cluster}</p>
+                  <p className="text-sm text-white/70">Treasury wallet · {chainLabel(data)}</p>
                   {data.wallet ? (
                     <p className="mt-0.5 font-mono text-[15px] break-all">{data.wallet.address}</p>
                   ) : (
@@ -179,7 +187,7 @@ export function Treasury() {
               </div>
               {data.program?.matches && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-sm font-semibold">
-                  <Check size={15} strokeWidth={3} className="text-[oklch(80%_0.14_158)]" /> The escrow program pays this wallet
+                  <Check size={15} strokeWidth={3} className="text-[oklch(80%_0.14_158)]" /> The escrow contract pays this wallet
                 </span>
               )}
             </div>
@@ -257,7 +265,7 @@ export function Treasury() {
                       <dd className="mt-0.5 font-display text-2xl font-bold tabular">{data.liquidity.platformWallet.usdc != null ? usd(data.liquidity.platformWallet.usdc, { cents: true }) : '—'}</dd>
                     </div>
                     <div>
-                      <dt className="text-sm text-slate">SOL for fees</dt>
+                      <dt className="text-sm text-slate">{data.liquidity.platformWallet.native ?? 'XLM'} for fees</dt>
                       <dd className="mt-0.5 font-display text-2xl font-bold tabular">{data.liquidity.platformWallet.sol != null ? data.liquidity.platformWallet.sol.toFixed(3) : '—'}</dd>
                     </div>
                     <div className="col-span-2">
@@ -275,7 +283,7 @@ export function Treasury() {
 
           <section className="mt-10">
             <h2 className="text-2xl font-bold">Settled challenges</h2>
-            <p className="mt-1 text-slate">What each challenge paid the treasury when it settled, read from the escrow program.</p>
+            <p className="mt-1 text-slate">What each challenge paid the treasury when it settled, read from the escrow contract.</p>
             {data.recent.length === 0 ? (
               <p className="mt-4 rounded-2xl bg-surface px-4 py-10 text-center text-slate">Nothing yet.</p>
             ) : (
@@ -307,21 +315,21 @@ export function Treasury() {
               running ones still pay the old treasury. Keep the old wallet until they’ve all settled.
             </p>
             <ol className="mt-4 list-decimal space-y-2 pl-5 text-[15px] marker:font-semibold">
-              <li>Create the new company wallet. A Squads multisig, so no single person can spend, is the safe choice. The program admin key should be a multisig too.</li>
+              <li>Create the new company wallet. A Squads multisig, so no single person can spend, is the safe choice. The contract admin key should be a multisig too.</li>
               <li>
-                The program admin wallet
+                The contract admin wallet
                 {data.program && (
                   <>
                     {' '}
                     (<span className="font-mono text-[13px]">{short(data.program.admin)}</span>)
                   </>
                 )}{' '}
-                signs the program’s <code className="font-mono text-[13px]">update_config</code> with the new treasury address.
+                signs the contract’s <code className="font-mono text-[13px]">update_config</code> with the new treasury address.
               </li>
               <li>
                 Set <code className="font-mono text-[13px]">TREASURY_WALLET</code> in the API’s settings to the same address and restart the API.
               </li>
-              <li>Check this page shows “The escrow program pays this wallet”.</li>
+              <li>Check this page shows “The escrow contract pays this wallet”.</li>
             </ol>
             {data.program?.paused && (
               <p className="mt-4">

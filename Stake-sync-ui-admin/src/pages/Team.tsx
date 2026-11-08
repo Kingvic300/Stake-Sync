@@ -145,7 +145,7 @@ export function Team() {
               <tr key={p.action} className={cx(p.roles.length === 0 && 'bg-ground')}>
                 <td className="px-5 py-3 font-medium">
                   {p.action}
-                  {p.roles.length === 0 && <span className="block text-sm font-normal text-slate">Handled only by the escrow program</span>}
+                  {p.roles.length === 0 && <span className="block text-sm font-normal text-slate">Handled only by the escrow contract</span>}
                 </td>
                 {roles.map((r) => (
                   <td key={r} className="px-3 py-3 text-center">

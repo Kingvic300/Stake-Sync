@@ -22,7 +22,7 @@ interface Series {
 const SWATCHES = ['bg-cobalt', 'bg-gold', 'bg-calm']
 
 const UNIT_META: Record<string, { title: string; icon: typeof Coins; blurb: string }> = {
-  USDC: { title: 'Real money', icon: Coins, blurb: 'USDC paid to the treasury wallet by the escrow program, plus organization sponsor fees.' },
+  USDC: { title: 'Real money', icon: Coins, blurb: 'USDC paid to the treasury wallet by the escrow contract, plus organization sponsor fees.' },
   credits: { title: 'Credits', icon: Landmark, blurb: 'Play money kept by credit challenges. Never cashed out, so it isn’t income.' },
 }
 const unitMeta = (u: Unit) => UNIT_META[u] ?? { title: `Card sales (${u})`, icon: CreditCard, blurb: 'What Paystack collected for credits. Paystack holds it until it settles to the company bank account.' }

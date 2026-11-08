@@ -217,7 +217,7 @@ function ChallengeSheet({ c, paused, canCancel, onClose, onAct }: { c: AdminChal
         </span>
         <span className="font-display font-semibold tabular">{c.address}</span>
       </div>
-      <p className="mt-3 text-sm text-slate">The rules and the money are controlled by the program. Admin tools can’t edit either.</p>
+      <p className="mt-3 text-sm text-slate">The rules and the money are controlled by the contract. Admin tools can’t edit either.</p>
       <div className="mt-6 grid gap-2 sm:grid-cols-2">
         <Button variant="secondary" onClick={() => onAct('pause')}>
           {paused ? 'Resume new joins' : 'Pause new joins'}

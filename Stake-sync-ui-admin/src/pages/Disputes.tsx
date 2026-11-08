@@ -180,7 +180,7 @@ export function Disputes() {
                   <div className="flex items-start gap-3 rounded-2xl bg-ground p-4 text-[15px]">
                     <Lock size={18} className="mt-0.5 shrink-0 text-slate" />
                     <span>
-                      <span className="font-semibold">{usd(current.locked)} is locked in escrow</span> until this is decided. You record the decision; the program releases or
+                      <span className="font-semibold">{usd(current.locked)} is locked in escrow</span> until this is decided. You record the decision; the contract releases or
                       applies it. You can’t move the money yourself.
                     </span>
                   </div>

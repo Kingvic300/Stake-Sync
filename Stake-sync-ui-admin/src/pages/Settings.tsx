@@ -142,7 +142,7 @@ export function Settings() {
           )}
           <div className="mt-4 grid gap-3 lg:grid-cols-[1fr_auto] lg:items-end">
             <Field label="Message">
-              <input value={banner} onChange={(e) => setBanner(e.target.value)} maxLength={240} placeholder="Solana is slow right now. Results are pending and nobody will be penalised." className={inputClass} />
+              <input value={banner} onChange={(e) => setBanner(e.target.value)} maxLength={240} placeholder="Stellar is slow right now. Results are pending and nobody will be penalised." className={inputClass} />
             </Field>
             <Button disabled={!apiEnabled || banner.trim().length < 10} onClick={() => void publishBanner(banner.trim())}>Publish banner</Button>
           </div>
