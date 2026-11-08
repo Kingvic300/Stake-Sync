@@ -11,6 +11,14 @@ export interface Ledger {
   failed: boolean
   /** USDC in each linked wallet by address; null when that wallet couldn't be read */
   walletBalances: Record<string, number | null>
+  /** Each linked wallet's own coin (XLM on Stellar); null when unread or on another chain */
+  walletNative: Record<string, { coin: string; amount: number | null } | null>
+  /** Each linked wallet's chain; wallets from an older chain (Solana) hold nothing usable here */
+  walletChains: Record<string, 'solana' | 'stellar'>
+  /** The main wallet's own coin balance (XLM on Stellar), or null */
+  native: { coin: string; amount: number | null } | null
+  /** The main wallet is on another chain (an old Solana wallet): a wallet on this chain is needed to stake */
+  mainWalletOtherChain: boolean
   /** Re-reads the balances, e.g. after money arrives or leaves */
   refresh: () => void
   /** USDC in the main wallet: what stakes and transfers can use */

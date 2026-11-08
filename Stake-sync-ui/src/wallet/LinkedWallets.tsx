@@ -5,6 +5,7 @@ import { CopyAddress } from '../components/CopyAddress'
 import { Button } from '../components/ui'
 import { ApiError } from '../lib/api'
 import { useLedger } from '../state/ledger-context'
+import { network } from '../lib/network'
 import { useToast } from '../toast/context'
 import { shortAddress } from './config'
 import { makeMainWallet, unlinkWallet } from './walletApi'
@@ -58,6 +59,12 @@ export function LinkedWallets({ onAdd }: { onAdd: () => void }) {
               )}
               <span className="text-sm text-slate">{created.has(a) ? 'Created by Stake-Sync' : 'Your own wallet'}</span>
               {ledger.walletBalances[a] != null && <span className="text-sm font-semibold tabular">${ledger.walletBalances[a]!.toFixed(2)}</span>}
+              {ledger.walletNative[a]?.amount != null && (
+                <span className="text-sm text-slate tabular">
+                  {ledger.walletNative[a]!.amount!.toLocaleString('en-US', { maximumFractionDigits: 2 })} {ledger.walletNative[a]!.coin}
+                </span>
+              )}
+              {ledger.walletChains[a] === 'solana' && network.chain === 'stellar' && <span className="rounded-full bg-tile px-2 py-0.5 text-xs font-semibold text-slate">Solana · not used</span>}
               <span className="ml-auto flex gap-2">
                 {i !== 0 && (
                   <Button size="sm" variant="secondary" busy={busy === `main:${a}`} onClick={() => void act(a, 'main')}>

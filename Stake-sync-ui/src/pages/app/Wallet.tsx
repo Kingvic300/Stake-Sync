@@ -160,6 +160,14 @@ export function Wallet() {
             <Bone dark className="mt-2 h-14 w-56" />
           )}
           <div className="text-sm text-white/70">Ready to stake or withdraw.</div>
+          {ledger.native && ledger.native.amount != null && (
+            <p className="mt-2 text-sm text-white/70">
+              <span className="font-semibold text-white tabular">{ledger.native.amount.toLocaleString('en-US', { maximumFractionDigits: 2 })} {ledger.native.coin}</span> in your wallet too. Stake-Sync pays network fees, so it’s only your account’s minimum.
+            </p>
+          )}
+          {ledger.mainWalletOtherChain && (
+            <p className="mt-2 text-sm text-gold">Your main wallet is a Solana wallet. Stake-Sync runs on Stellar now: tap Switch wallet below and connect a Stellar wallet to add money and stake.</p>
+          )}
           {elsewhere > 0 && (
             <p className="mt-2 text-sm text-gold">
               {usd(elsewhere, { cents: true })} is in your other {otherCount === 1 ? 'wallet' : 'wallets'}. Make {otherCount === 1 ? 'it' : 'one'} your main wallet below to use it.

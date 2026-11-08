@@ -12,7 +12,9 @@ interface WalletSummary {
   claimable: number
   forfeited: number
   lifetimeRewards: number
-  wallets: { address: string; usdc: number | null }[]
+  wallets: { address: string; usdc: number | null; chain?: 'solana' | 'stellar'; native?: { coin: string; amount: number | null } | null }[]
+  native?: { coin: string; amount: number | null } | null
+  mainWalletOtherChain?: boolean
   credits: { balance: number; bought?: number; welcome?: number; locked: number; cashable?: number; rewardsBought?: number; rewardsWelcome?: number }
   realMoney?: boolean
 }
@@ -23,6 +25,12 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
   const [walletBalances, setWalletBalances] = useState<Record<string, number | null>>({})
+  const [chainInfo, setChainInfo] = useState<{
+    walletNative: Record<string, { coin: string; amount: number | null } | null>
+    walletChains: Record<string, 'solana' | 'stellar'>
+    native: { coin: string; amount: number | null } | null
+    mainWalletOtherChain: boolean
+  }>({ walletNative: {}, walletChains: {}, native: null, mainWalletOtherChain: false })
   const [tick, setTick] = useState(0)
   const refresh = useCallback(() => setTick((t) => t + 1), [])
 
@@ -49,6 +57,12 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
           realMoney: w.realMoney ?? false,
         }))
         setWalletBalances(Object.fromEntries(w.wallets.map((x) => [x.address, x.usdc])))
+        setChainInfo({
+          walletNative: Object.fromEntries(w.wallets.map((x) => [x.address, x.native ?? null])),
+          walletChains: Object.fromEntries(w.wallets.filter((x) => x.chain).map((x) => [x.address, x.chain!])),
+          native: w.native ?? null,
+          mainWalletOtherChain: w.mainWalletOtherChain ?? false,
+        })
         setFailed(Boolean(w.realMoney) && w.available === null)
         setLoaded(true)
       })
@@ -67,6 +81,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       ready: loaded,
       failed,
       walletBalances,
+      ...chainInfo,
       refresh,
       add: (usdc: number) => set((v) => ({ ...v, available: round(v.available + usdc) })),
       fund: (usdc: number) => set((v) => ({ ...v, available: round(v.available - usdc) })),
@@ -78,7 +93,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
           ...(pool === 'bought' ? { creditsBought: round(v.creditsBought - amount), cashable: round(Math.max(0, v.cashable - amount)) } : { creditsWelcome: round(v.creditsWelcome - amount) }),
         })),
     }),
-    [s, loaded, failed, walletBalances, refresh],
+    [s, loaded, failed, walletBalances, chainInfo, refresh],
   )
 
   return <LedgerContext.Provider value={value}>{children}</LedgerContext.Provider>

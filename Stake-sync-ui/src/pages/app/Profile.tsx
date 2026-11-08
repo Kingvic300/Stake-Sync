@@ -517,7 +517,7 @@ function AccountSection() {
             </>
           ) : (
             <p className="text-[15px] text-slate">
-              Your profile, achievements and personal data will be deleted. Transactions on Solana are public and can’t be
+              Your profile, achievements and personal data will be deleted. Blockchain transactions (Stellar, Solana) are public and can’t be
               removed. This can’t be undone.
             </p>
           )}
