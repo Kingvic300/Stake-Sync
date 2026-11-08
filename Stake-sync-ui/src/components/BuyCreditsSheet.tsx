@@ -47,7 +47,14 @@ export function BuyCreditsSheet({ onClose }: { onClose: () => void }) {
   // USDC shows as coming soon until either network takes it.
   const anyUsdc = Boolean(deposit.data?.usdc.enabled || deposit.data?.stellar?.enabled)
   const tabs: [Way, string, boolean][] = [...ways.map(([k, l]) => [k, l, false] as [Way, string, boolean]), ...(anyUsdc ? [] : ([['usdc', 'USDC', true]] as [Way, string, boolean][]))]
-  const loading = !deposit.data && !deposit.error
+  // Wait for both, so a slow card answer doesn't add a tab after the sheet is drawn.
+  const loading = (!deposit.data && !deposit.error) || (!card.data && !card.error)
+  // Couldn't load (the toast says so): offer a retry, never "Coming soon" for what may be live.
+  const failed = !way && Boolean(deposit.error || card.error)
+  const retry = () => {
+    if (deposit.error) deposit.refresh()
+    if (card.error) card.refresh()
+  }
 
   return (
     <Sheet title="Buy credits" onClose={onClose}>
@@ -55,6 +62,13 @@ export function BuyCreditsSheet({ onClose }: { onClose: () => void }) {
         <div className="space-y-3">
           <Bone className="h-10 w-full" />
           <Bone className="h-28 w-full" />
+        </div>
+      ) : failed ? (
+        <div>
+          <p className="text-[15px]">We couldn’t load the ways to buy credits. Check your connection and try again.</p>
+          <Button variant="secondary" className="mt-5 w-full" onClick={retry}>
+            Try again
+          </Button>
         </div>
       ) : !way ? (
         <Soon />
