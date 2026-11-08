@@ -64,7 +64,13 @@ export function Wallet() {
     api<{ status: string; credits: number }>(`/credits/purchase/${encodeURIComponent(reference)}/verify`, { method: 'POST' })
       .then((r) => {
         refresh()
-        toast(r.status === 'success' ? { title: `$${r.credits.toFixed(2)} in credits added` } : { title: 'Payment not finished', body: 'Nothing was charged. You can try again from Buy credits.' })
+        toast(
+          r.status === 'success'
+            ? { title: `$${r.credits.toFixed(2)} in credits added` }
+            : r.status === 'pending'
+              ? { title: 'Payment still processing', body: 'Your credits are added as soon as Paystack confirms it, usually within a few minutes.' }
+              : { title: 'Payment not finished', body: 'Nothing was charged. You can try again from Buy credits.' },
+        )
       })
       .catch((e) => toast({ tone: 'error', title: 'Couldn’t confirm your payment yet', body: e instanceof ApiError ? e.message : 'If you were charged, your credits arrive within a few minutes.' }))
   }, [reference, setParams, refresh, toast])
