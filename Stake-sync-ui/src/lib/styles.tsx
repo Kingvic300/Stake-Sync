@@ -55,9 +55,19 @@ export const tileClass: Record<ProofState, string> = {
   upcoming: 'bg-tile',
 }
 
-export function stakeLabel(c: Challenge) {
+/** Which credits a challenge is staked in, or null for USDC / no-stake challenges. */
+export function creditKind(c: Pick<Challenge, 'currency' | 'creditPool'>) {
+  if (c.currency !== 'credits') return null
+  return c.creditPool === 'bought'
+    ? ({ kind: 'bought', label: 'Bought credits', note: 'Winnings can be withdrawn' } as const)
+    : ({ kind: 'welcome', label: 'Welcome credits', note: 'Play money, can’t be withdrawn' } as const)
+}
+
+/** "$20 welcome credits", "$5–$50 bought credits", "$20" (USDC) or "No stake". Pass `amountOnly` where the kind is shown beside it. */
+export function stakeLabel(c: Challenge, opts: { amountOnly?: boolean } = {}) {
   if (c.stakeMode === 'none') return 'No stake'
-  const unit = c.currency === 'credits' ? ' credits' : ''
+  const kind = creditKind(c)
+  const unit = kind && !opts.amountOnly ? ` ${kind.kind} credits` : ''
   if (c.stakeMode === 'range' && c.stakeRange) return `${usd(c.stakeRange[0])}–${usd(c.stakeRange[1])}${unit}`
   return `${usd(c.stake)}${unit}`
 }

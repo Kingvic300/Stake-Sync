@@ -28,7 +28,7 @@ import { api, ApiError } from '../../lib/api'
 import { cx, daysUntil, shortDate, usd, plural } from '../../lib/format'
 import { FEES, feesText, joinFee } from '../../lib/fees'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
-import { howChecked, stakeLabel } from '../../lib/styles'
+import { creditKind, howChecked, stakeLabel } from '../../lib/styles'
 import { useApiData } from '../../lib/useApiData'
 import { useCountdown } from '../../lib/useCountdown'
 import { useLedger } from '../../state/ledger-context'
@@ -568,13 +568,26 @@ function JoinCard({ c, onJoin }: { c: Challenge; onJoin: () => void }) {
   const blocked = joinBlockedReason(c)
   const open = !blocked
   const credits = c.currency === 'credits'
+  const kind = creditKind(c)
 
   return (
     <div className="hidden rounded-3xl bg-surface p-6 shadow-(--shadow-lift) lg:block">
       <div className="text-sm text-slate">Stake to join</div>
-      <div className="mt-0.5 font-display text-4xl font-bold tabular">{stakeLabel(c)}</div>
-      <p className="mt-1 text-sm text-slate">
-        {credits ? 'Paid from your credits and returned when you finish.' : 'Returned when you finish. Held in escrow, not by us.'}
+      <div className="mt-0.5 font-display text-4xl font-bold tabular">{stakeLabel(c, { amountOnly: true })}</div>
+      {kind && (
+        <span
+          className={cx(
+            'mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold',
+            kind.kind === 'bought' ? 'bg-cobalt-soft text-cobalt-deep' : 'bg-gold-soft text-gold-ink',
+          )}
+        >
+          {kind.label} · {kind.note}
+        </span>
+      )}
+      <p className="mt-2 text-sm text-slate">
+        {kind
+          ? `Paid from your ${kind.kind} credits and returned when you finish.${kind.kind === 'welcome' ? ' Bought credits can’t be used here.' : ' Welcome credits can’t be used here.'}`
+          : 'Returned when you finish. Held in escrow, not by us.'}
       </p>
       <ul className="mt-5 space-y-2.5 border-t border-line pt-5 text-[15px]">
         <li className="flex justify-between">
@@ -628,7 +641,7 @@ function InCard({ c }: { c: Challenge }) {
           <span className="size-2 rounded-full bg-white/40" /> You left on {shortDate(p.leftAt)}
         </div>
         <p className="mt-3 text-white/70">
-          {p.stake > 0 ? `Your ${usd(p.stake)} stake${c.currency === 'credits' ? ' in credits' : ''} was forfeited.` : 'Your checks have stopped.'} You’re listed as not finished.
+          {p.stake > 0 ? `Your ${usd(p.stake)} stake${c.currency === 'credits' ? ` in ${c.creditPool === 'bought' ? 'bought' : 'welcome'} credits` : ''} was forfeited.` : 'Your checks have stopped.'} You’re listed as not finished.
         </p>
         <Button to="/explore" variant="gold" className="mt-6 w-full">
           Find another challenge
@@ -815,7 +828,7 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
           c.stakeMode === 'none'
             ? 'No stake needed. Good luck.'
             : credits
-              ? `${usd(amount)} in credits is staked${fee > 0 ? `, plus a ${usd(fee, { cents: true })} joining fee` : ''}. Good luck.`
+              ? `${usd(amount)} in ${c.creditPool === 'bought' ? 'bought' : 'welcome'} credits is staked${fee > 0 ? `, plus a ${usd(fee, { cents: true })} joining fee` : ''}. Good luck.`
               : `${usd(amount)} is in escrow, plus a ${usd(fee, { cents: true })} joining fee.`,
       })
       setStep('done')
@@ -855,7 +868,7 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
       </Button>
     ) : step === 'stake' && credits ? (
       <Button className="w-full" disabled={!enough} busy={paying} onClick={() => void joinUnsigned()}>
-        {enough ? `Stake ${usd(total, { cents: true })} in credits and join` : 'Not enough credits'}
+        {enough ? `Stake ${usd(total, { cents: true })} in ${c.creditPool === 'bought' ? 'bought' : 'welcome'} credits and join` : `Not enough ${c.creditPool === 'bought' ? 'bought' : 'welcome'} credits`}
       </Button>
     ) : step === 'stake' && !ledger.realMoney ? (
       <Button className="w-full" disabled>
@@ -1017,7 +1030,7 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
                 <dd className="tabular">{usd(balance, { cents: true })}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-slate">{credits ? 'Stake, in credits' : 'Stake, held in escrow'}</dt>
+                <dt className="text-slate">{credits ? `Stake, in ${c.creditPool === 'bought' ? 'bought' : 'welcome'} credits` : 'Stake, held in escrow'}</dt>
                 <dd className="tabular">−{usd(amount, { cents: true })}</dd>
               </div>
               {fee > 0 && (
@@ -1034,7 +1047,7 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
             {!enough && (
               <p className="mt-3 text-sm text-miss">
                 {credits
-                  ? `You have ${usd(balance, { cents: true })} in credits${fee > 0 ? ` and need ${usd(total, { cents: true })} with the joining fee` : ''}.${c.stakeMode === 'range' ? ' Choose a smaller stake.' : ''}`
+                  ? `You have ${usd(balance, { cents: true })} in ${c.creditPool === 'bought' ? 'bought' : 'welcome'} credits${fee > 0 ? ` and need ${usd(total, { cents: true })} with the joining fee` : ''}.${c.stakeMode === 'range' ? ' Choose a smaller stake.' : ''}`
                   : `You need ${usd(total - ledger.available, { cents: true })} more to join.${network.chain === 'solana' && network.cluster === 'mainnet-beta' ? ' If your wallet has SOL, we can convert it for you.' : ''}`}
               </p>
             )}
@@ -1054,7 +1067,7 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
             <div data-done-copy>
               <h3 className="mt-5 text-2xl font-bold">Welcome to {c.title}</h3>
               <p className="mt-2 text-slate">
-                {c.stakeMode === 'none' ? 'No stake needed.' : credits ? `${usd(amount)} in credits is staked.` : `${usd(amount)} is going into escrow.`}{' '}
+                {c.stakeMode === 'none' ? 'No stake needed.' : credits ? `${usd(amount)} in ${c.creditPool === 'bought' ? 'bought' : 'welcome'} credits is staked.` : `${usd(amount)} is going into escrow.`}{' '}
                 {c.status === 'open' ? `Day 1 starts ${shortDate(c.startsAt)}.` : 'Your first check runs tonight.'}
               </p>
               {c.stakeMode !== 'none' && !credits && (

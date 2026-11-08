@@ -261,7 +261,7 @@ function ChallengeProgress({ p, c, hosting, onChanged }: { p: Participation; c: 
             <Stat
               label="Your stake"
               value={usd(p.stake)}
-              sub={`${c.currency === 'credits' ? 'In credits. ' : 'In USDC. '}${strikesLeft > 0 || c.freeStrikes === 0 ? 'No penalties yet' : 'Penalties apply'}`}
+              sub={`${c.currency === 'credits' ? (c.creditPool === 'bought' ? 'In bought credits. ' : 'In welcome credits, play money. ') : 'In USDC. '}${strikesLeft > 0 || c.freeStrikes === 0 ? 'No penalties yet' : 'Penalties apply'}`}
             />
             <Stat label="Position" value={p.position ? `#${p.position}` : '—'} sub={p.position ? `of ${c.participants.toLocaleString('en-US')}` : 'Ranked once days are verified'} />
           </dl>
