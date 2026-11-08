@@ -105,7 +105,7 @@ function useNav(): { title: string; items: NavItem[] }[] {
         ]),
         ...(seesFinance
           ? section('Money', Landmark, [
-              { to: '/escrow', label: 'Escrow and settlements' },
+              { to: '/escrow', label: 'Credits and settlements' },
               { to: '/revenue', label: 'Revenue' },
               { to: '/treasury', label: 'Treasury' },
             ])
