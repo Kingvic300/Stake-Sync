@@ -29,6 +29,7 @@ import { cx, daysUntil, shortDate, usd, plural } from '../../lib/format'
 import { FEES, feesText, joinFee } from '../../lib/fees'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
 import { creditKind, howChecked, stakeLabel } from '../../lib/styles'
+import { CreditKindTag } from '../../components/ChallengeItem'
 import { useApiData } from '../../lib/useApiData'
 import { useCountdown } from '../../lib/useCountdown'
 import { useLedger } from '../../state/ledger-context'
@@ -266,6 +267,7 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
               <span className={cx('size-2 rounded-full', statusTone.dot)} />
               {status}
             </span>
+            <CreditKindTag c={c} />
             {c.sponsorPool > 0 && <span className="font-semibold text-gold-ink">Sponsored</span>}
             {c.privacy !== 'public' && (
               <span className="inline-flex items-center gap-1.5">

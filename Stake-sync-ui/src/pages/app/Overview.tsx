@@ -16,6 +16,7 @@ import { useInbox } from '../../notifications/context'
 import { cx, daysUntil, shortDate, usd, usdShort, plural } from '../../lib/format'
 import { gsap, useMotion } from '../../lib/gsap'
 import { stakeLabel } from '../../lib/styles'
+import { CreditKindTag } from '../../components/ChallengeItem'
 import { useCountdown } from '../../lib/useCountdown'
 import { useLedger } from '../../state/ledger-context'
 
@@ -472,6 +473,7 @@ function Recommended() {
                   <ProviderMark key={p} provider={p} size={14} />
                 ))}
                 {c.category}
+                <CreditKindTag c={c} />
               </span>
               <ArrowUpRight size={18} className="text-slate transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </div>
@@ -480,7 +482,7 @@ function Recommended() {
             <dl className="mt-5 grid grid-cols-3 gap-2 border-t border-line pt-4 text-sm">
               <div>
                 <dt className="text-slate">Stake</dt>
-                <dd className="font-display text-base font-semibold tabular">{stakeLabel(c)}</dd>
+                <dd className="font-display text-base font-semibold tabular">{stakeLabel(c, { amountOnly: true })}</dd>
               </div>
               <div>
                 <dt className="text-slate">Pool</dt>

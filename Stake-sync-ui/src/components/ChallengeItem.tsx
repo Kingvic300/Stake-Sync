@@ -2,8 +2,34 @@ import { Lock, Users } from 'lucide-react'
 import { Link } from 'react-router'
 import type { Challenge } from '../data/types'
 import { compact, cx, relative, usd, plural } from '../lib/format'
-import { stakeLabel } from '../lib/styles'
+import { creditKind, stakeLabel } from '../lib/styles'
 import { ProviderMark, Tag } from './ui'
+
+/**
+ * Which credits a challenge is staked in, as a small pill: gold for welcome (play money), blue for
+ * bought (withdrawable). Nothing for USDC or no-stake challenges.
+ */
+export function CreditKindTag({ c, dark }: { c: Pick<Challenge, 'currency' | 'creditPool' | 'stakeMode'>; dark?: boolean }) {
+  const kind = c.stakeMode === 'none' ? null : creditKind(c)
+  if (!kind) return null
+  return (
+    <span
+      title={kind.note}
+      className={cx(
+        'inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap',
+        kind.kind === 'bought'
+          ? dark
+            ? 'bg-cobalt/25 text-white'
+            : 'bg-cobalt-soft text-cobalt-deep'
+          : dark
+            ? 'bg-gold/20 text-gold'
+            : 'bg-gold-soft text-gold-ink',
+      )}
+    >
+      {kind.label}
+    </span>
+  )
+}
 
 function timing(c: Challenge) {
   if (c.status === 'open') return `Starts ${relative(c.startsAt)}`
@@ -31,6 +57,7 @@ export function ChallengeRow({ c }: { c: Challenge }) {
               ))}
             </span>
             <span>{c.category}</span>
+            <CreditKindTag c={c} />
             {c.privacy !== 'public' && (
               <span className="inline-flex items-center gap-1">
                 <Lock size={12} /> {c.privacy === 'org' ? 'Members' : 'Invite only'}
@@ -40,7 +67,7 @@ export function ChallengeRow({ c }: { c: Challenge }) {
           <h3 className="mt-1 truncate text-lg font-semibold group-hover:text-cobalt sm:text-xl">{c.title}</h3>
           <p className="truncate text-[15px] text-slate">{c.summary}</p>
         </div>
-        <RowStat label="Stake" value={stakeLabel(c)} />
+        <RowStat label="Stake" value={stakeLabel(c, { amountOnly: true })} />
         <RowStat label="Sponsor pool" value={c.sponsorPool ? usd(c.sponsorPool) : '–'} gold={c.sponsorPool > 0} />
         <RowStat label="Length" value={plural(c.durationDays, 'day')} className="hidden lg:block" />
         <div className="col-span-2 flex items-center justify-between gap-3 text-sm text-slate lg:col-span-1 lg:block lg:text-right">
@@ -88,7 +115,10 @@ export function SponsoredBlock({ c }: { c: Challenge }) {
       <div className="relative">
         <div className="flex items-center justify-between gap-3">
           <span className="text-sm text-white/70">{c.org?.name ?? c.creator.name}</span>
-          <Tag tone="gold">Sponsored</Tag>
+          <span className="flex items-center gap-2">
+            <CreditKindTag c={c} dark />
+            <Tag tone="gold">Sponsored</Tag>
+          </span>
         </div>
         <h3 className="mt-4 max-w-[18ch] text-2xl font-bold sm:text-3xl">{c.title}</h3>
       </div>
@@ -99,7 +129,7 @@ export function SponsoredBlock({ c }: { c: Challenge }) {
         </div>
         <div>
           <dt className="text-sm text-white/70">Stake</dt>
-          <dd className="font-display text-2xl font-semibold tabular">{stakeLabel(c)}</dd>
+          <dd className="font-display text-2xl font-semibold tabular">{stakeLabel(c, { amountOnly: true })}</dd>
         </div>
         <div>
           <dt className="text-sm text-white/70">Joined</dt>
