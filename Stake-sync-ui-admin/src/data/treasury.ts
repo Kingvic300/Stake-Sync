@@ -14,7 +14,8 @@ export interface Treasury {
   cluster: string
   chain?: 'solana' | 'stellar'
   liquidity: Liquidity
-  wallet: { address: string; explorer: string; usdc: number | null } | null
+  /** `native` is the chain's own coin balance; `coin` names it (XLM on Stellar). */
+  wallet: { address: string; explorer: string; usdc: number | null; native?: number | null; coin?: 'XLM' | 'SOL' } | null
   /** The escrow program's own settings; null until it's deployed and set up. */
   program: { treasury: string; matches: boolean; admin: string; joinPercent: number; platformSharePercent: number; paused: boolean } | null
   fees: { joinPercent: number; platformSharePercent: number }

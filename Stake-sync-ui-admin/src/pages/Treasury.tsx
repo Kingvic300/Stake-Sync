@@ -184,6 +184,11 @@ export function Treasury() {
                 <p className="text-sm text-white/70">USDC in the treasury now</p>
                 <p className="mt-1 font-display text-5xl font-bold tabular">{data.wallet?.usdc != null ? usd(data.wallet.usdc, { cents: true }) : '—'}</p>
                 {data.wallet && data.wallet.usdc == null && <p className="mt-1 text-sm text-white/70">Balance unavailable: the wallet has no USDC account yet, or the network didn’t answer.</p>}
+                {data.wallet && data.wallet.native !== undefined && (
+                  <p className="mt-2 text-sm text-white/70">
+                    <span className="font-semibold text-white tabular">{data.wallet.native != null ? data.wallet.native.toFixed(2) : '—'} {data.wallet.coin ?? 'XLM'}</span> for account reserves and fees
+                  </p>
+                )}
               </div>
               {data.program?.matches && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-sm font-semibold">
