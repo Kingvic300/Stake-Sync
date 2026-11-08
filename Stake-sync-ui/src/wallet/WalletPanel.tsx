@@ -15,6 +15,8 @@ import { buildSwap, quoteSolToUsdc, SOL_RESERVE, type SwapQuote } from './jupite
 import { adapterSigner, signAndSubmit } from './sendUsdc'
 import { useWalletUi } from './context'
 import { SolanaProvider } from './SolanaProvider'
+import { network } from '../lib/network'
+import { StellarWalletBody } from './stellar/StellarWallet'
 import { useBalances } from './useBalances'
 
 function money(n: number, digits = 2) {
@@ -26,6 +28,7 @@ function money(n: number, digits = 2) {
  * web3.js and the wallet picker; autoConnect restores a wallet the person already approved.
  */
 export default function WalletPanel(props: { onDone?: (usdc: number) => void; onSuccess?: (usdc: number) => void; compact?: boolean }) {
+  if (network.chain === 'stellar') return <StellarWalletBody {...props} />
   return (
     <SolanaProvider>
       <WalletBody {...props} />

@@ -7,11 +7,14 @@ import type { Cluster } from '@solana/web3.js'
  * Configure with VITE_DEVNET_API_URL / VITE_MAINNET_API_URL (and VITE_DEVNET_RPC / VITE_MAINNET_RPC).
  * VITE_API_URL + VITE_SOLANA_CLUSTER (+ VITE_SOLANA_RPC) still work for a single network.
  */
-export type NetworkId = 'devnet' | 'mainnet'
+export type NetworkId = 'devnet' | 'mainnet' | 'stellar'
 
 export interface Network {
   id: NetworkId
   label: string
+  /** Which chain's wallets and escrow this network uses. */
+  chain: 'solana' | 'stellar'
+  /** Solana cluster; unused on Stellar. */
   cluster: Cluster
   /** Empty when this network isn't available yet */
   api: string
@@ -28,6 +31,7 @@ export const NETWORKS: Record<NetworkId, Network> = {
   devnet: {
     id: 'devnet',
     label: 'Devnet',
+    chain: 'solana',
     cluster: 'devnet',
     api: trim(env.VITE_DEVNET_API_URL || (single === 'devnet' ? env.VITE_API_URL : '')),
     rpc: env.VITE_DEVNET_RPC || (single === 'devnet' ? env.VITE_SOLANA_RPC : '') || '',
@@ -36,9 +40,20 @@ export const NETWORKS: Record<NetworkId, Network> = {
   mainnet: {
     id: 'mainnet',
     label: 'Mainnet',
+    chain: 'solana',
     cluster: 'mainnet-beta',
     api: trim(env.VITE_MAINNET_API_URL || (single === 'mainnet' ? env.VITE_API_URL : '')),
     rpc: env.VITE_MAINNET_RPC || (single === 'mainnet' ? env.VITE_SOLANA_RPC : '') || '',
+    test: false,
+  },
+  /** Stellar mainnet: Freighter, xBull, Albedo, LOBSTR and other Stellar wallets; USDC on Stellar. */
+  stellar: {
+    id: 'stellar',
+    label: 'Stellar',
+    chain: 'stellar',
+    cluster: 'mainnet-beta',
+    api: trim(env.VITE_STELLAR_API_URL),
+    rpc: '',
     test: false,
   },
 }
@@ -48,7 +63,7 @@ const KEY = 'stakesync.network'
 function stored(): NetworkId | null {
   try {
     const v = localStorage.getItem(KEY)
-    return v === 'devnet' || v === 'mainnet' ? v : null
+    return v === 'devnet' || v === 'mainnet' || v === 'stellar' ? v : null
   } catch {
     return null
   }

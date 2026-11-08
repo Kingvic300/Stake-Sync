@@ -1,9 +1,11 @@
 import { ArrowDownLeft, ArrowUpRight, Coins, HandCoins, Landmark, Lock, Plus, Trophy, Wallet as WalletIcon } from 'lucide-react'
 import { LinkedWallets } from '../../wallet/LinkedWallets'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../../auth/context'
 import { AddMoneySheet } from '../../components/AddMoneySheet'
+import { BuyCreditsSheet } from '../../components/BuyCreditsSheet'
+import { CashOutSheet } from '../../components/CashOutSheet'
 import { CreditRequestSheet, CreditRequestStatus } from '../../components/CreditRequest'
 import { useCreditRequests } from '../../lib/creditRequests'
 import { Sheet } from '../../components/Sheet'
@@ -20,6 +22,7 @@ import { useLedger } from '../../state/ledger-context'
 import { api, ApiError } from '../../lib/api'
 import { embeddedWalletsEnabled } from '../../lib/payments'
 import { useToast } from '../../toast/context'
+import { network } from '../../lib/network'
 
 const SendPanel = lazy(() => import('../../wallet/SendPanel'))
 const SignButton = lazy(() => import('../../wallet/SignButton'))
@@ -34,7 +37,7 @@ export function Wallet() {
   const ledger = useLedger()
   const { session } = useAuth()
   const toast = useToast()
-  const [sheet, setSheet] = useState<'add' | 'withdraw' | 'switch' | 'request' | null>(null)
+  const [sheet, setSheet] = useState<'add' | 'withdraw' | 'switch' | 'request' | 'buy' | 'cashout' | null>(null)
   const creditRequests = useCreditRequests()
   const [filter, setFilter] = useState<Filter>('all')
   const root = useRef<HTMLDivElement>(null)
@@ -47,6 +50,24 @@ export function Wallet() {
   useEffect(() => {
     if (failed && ledger.realMoney) toast({ tone: 'error', title: 'Couldn’t read your wallet', body: ready ? 'Your balance may be out of date.' : 'Your balance will show once we can reach the network.', action: { label: 'Try again', onClick: refresh }, inbox: false })
   }, [failed, ready, refresh, toast, ledger.realMoney])
+
+  // Back from Paystack's checkout: confirm the payment once, then tidy the address bar.
+  const [params, setParams] = useSearchParams()
+  const reference = params.get('reference')
+  useEffect(() => {
+    if (!reference) return
+    setParams((p) => {
+      p.delete('reference')
+      p.delete('trxref')
+      return p
+    }, { replace: true })
+    api<{ status: string; credits: number }>(`/credits/purchase/${encodeURIComponent(reference)}/verify`, { method: 'POST' })
+      .then((r) => {
+        refresh()
+        toast(r.status === 'success' ? { title: `$${r.credits.toFixed(2)} in credits added` } : { title: 'Payment not finished', body: 'Nothing was charged. You can try again from Buy credits.' })
+      })
+      .catch((e) => toast({ tone: 'error', title: 'Couldn’t confirm your payment yet', body: e instanceof ApiError ? e.message : 'If you were charged, your credits arrive within a few minutes.' }))
+  }, [reference, setParams, refresh, toast])
 
   const { mine } = useMine()
   const stakes = (mine?.active ?? []).map(({ c, p }) => ({ c, p }))
@@ -76,21 +97,30 @@ export function Wallet() {
             ) : (
               <Bone dark className="mt-2 h-14 w-56" />
             )}
-            <div className="text-sm text-white/70">Ready to stake. Only credits you buy can be cashed out; welcome credits and winnings stay credits.</div>
+            {ledger.ready ? (
+              <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-sm text-white/70">
+                <span>
+                  <span className="font-semibold text-white tabular">{usd(ledger.creditsBought, { cents: true })}</span> bought, can be withdrawn
+                </span>
+                <span>
+                  <span className="font-semibold text-white tabular">{usd(ledger.creditsWelcome, { cents: true })}</span> welcome, play money
+                </span>
+              </div>
+            ) : (
+              <Bone dark className="mt-2 h-4 w-72" />
+            )}
             <div className="mt-8 flex flex-wrap gap-2">
               <Button variant="gold" to="/explore">
                 Find a challenge
               </Button>
-              <Button variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10" onClick={() => setSheet('add')}>
+              <Button variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10" onClick={() => setSheet('buy')}>
                 <Plus size={18} /> Buy credits
-                <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs">Soon</span>
               </Button>
               <Button variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10" onClick={() => setSheet('request')}>
                 <HandCoins size={18} /> Ask for credits
               </Button>
-              <Button variant="ghost" className="text-white ring-1 ring-white/10" disabled title="Cash out bought credits to your bank: coming soon">
-                <ArrowUpRight size={18} /> Cash out
-                <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs">Soon</span>
+              <Button variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10" onClick={() => setSheet('cashout')}>
+                <ArrowUpRight size={18} /> Withdraw
               </Button>
             </div>
             <CreditRequestStatus mine={creditRequests.data} dark />
@@ -102,7 +132,7 @@ export function Wallet() {
                 <Coins size={16} /> How it works
               </dt>
               <dd className="mt-2 text-sm text-slate">
-                Joining costs your stake plus a {FEES.joinPct}% joining fee. Of the credits people forfeit, finishers split {100 - FEES.platformSharePct}%, so the more consistent you are, the more you take home.
+                Joining costs your stake plus a {FEES.joinPct}% joining fee. Of the credits people forfeit, finishers split {100 - FEES.platformSharePct}%, so the more consistent you are, the more you take home. Each challenge takes welcome or bought credits, never both, and only bought credits (and what you win with them) can be withdrawn.
               </dd>
             </div>
           </dl>
@@ -243,7 +273,7 @@ export function Wallet() {
             <PayMethod
               icon={<Landmark size={18} />}
               title="Send USDC"
-              body="From any exchange, on the Solana network"
+              body={`From any exchange, on the ${network.chain === 'stellar' ? 'Stellar' : 'Solana'} network`}
               active={session?.walletPath !== 'connect'}
             />
             <PayMethod
@@ -296,6 +326,8 @@ export function Wallet() {
       </section>
 
       {sheet === 'add' && <AddMoneySheet onClose={() => setSheet(null)} />}
+      {sheet === 'buy' && <BuyCreditsSheet onClose={() => setSheet(null)} />}
+      {sheet === 'cashout' && <CashOutSheet onClose={() => setSheet(null)} />}
       {sheet === 'request' && <CreditRequestSheet mine={creditRequests.data} onClose={() => setSheet(null)} onSent={creditRequests.refresh} />}
       {sheet === 'withdraw' && <WithdrawSheet onClose={() => setSheet(null)} />}
       {sheet === 'switch' && (
@@ -527,7 +559,7 @@ function WithdrawSheet({ onClose }: { onClose: () => void }) {
             </div>
           </Field>
           <p className="rounded-2xl bg-ground p-4 text-[15px] text-slate">
-            Sends USDC on the Solana network. To cash out, use your exchange’s USDC deposit address and pick Solana there too.
+            Sends USDC on the {network.chain === 'stellar' ? 'Stellar' : 'Solana'} network. To cash out, use your exchange’s USDC deposit address and pick {network.chain === 'stellar' ? 'Stellar' : 'Solana'} there too.
           </p>
           <Suspense fallback={<WalletSkeleton />}>{embedded ? <EmbeddedSend {...sendProps} /> : <SendPanel {...sendProps} />}</Suspense>
         </div>

@@ -2,11 +2,13 @@ import { useState, type ReactNode } from 'react'
 import { Button, Field } from '../components/ui'
 import { ApiError } from '../lib/api'
 import { cx } from '../lib/format'
+import { network } from '../lib/network'
 import { inputClass } from '../lib/styles'
 import { useFieldError, useToast } from '../toast/context'
 import { sendUsdc, type SignBytes } from './sendUsdc'
 
-const looksLikeAddress = (a: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a)
+const stellar = network.chain === 'stellar'
+const looksLikeAddress = (a: string) => (stellar ? /^G[A-Z2-7]{55}$/.test(a) : /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a))
 
 /**
  * Address field and send button, shared by connected and embedded wallets. `sign` is the person's
@@ -35,7 +37,7 @@ export function SendForm({
     const address = to.trim()
     if (!looksLikeAddress(address)) {
       setAddressError(true)
-      return setError('Enter a Solana wallet address. It’s 32 to 44 letters and numbers.')
+      return setError(stellar ? 'Enter a Stellar wallet address. It starts with G and is 56 letters and numbers.' : 'Enter a Solana wallet address. It’s 32 to 44 letters and numbers.')
     }
     if (!sign) return
     setAddressError(false)
@@ -59,7 +61,7 @@ export function SendForm({
 
   return (
     <div className="space-y-4">
-      <Field label="Wallet address to send to" hint="Only send to a Solana wallet that accepts USDC. Transfers can’t be reversed.">
+      <Field label="Wallet address to send to" hint={`Only send to a ${stellar ? 'Stellar wallet with a USDC trustline' : 'Solana wallet that accepts USDC'}. Transfers can’t be reversed.`}>
         <input
           value={to}
           onChange={(e) => {

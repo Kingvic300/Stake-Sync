@@ -1,5 +1,6 @@
 import { Transaction, VersionedTransaction, type Connection } from '@solana/web3.js'
 import { api, ApiError } from '../lib/api'
+import { network } from '../lib/network'
 import { cluster, newConnection } from './config'
 
 const fromBase64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
@@ -48,15 +49,24 @@ export function adapterSigner(signTransaction: <T extends Transaction | Versione
  * Signs a transaction the API prepared (base64, already signed by the platform as fee payer) with
  * the person's wallet and sends it. Returns the signature for the API's confirm step.
  */
-export async function signAndSubmit(transaction: string, sign: SignBytes, connection: Connection = newConnection()) {
+export async function signAndSubmit(transaction: string, sign: SignBytes, connection?: Connection) {
   const signed = await sign(fromBase64(transaction))
-  return connection.sendRawTransaction(signed)
+  return send(signed, connection)
 }
 
-export async function sendUsdc(to: string, amount: number, sign: SignBytes, connection: Connection = newConnection()) {
+/** Solana: the wallet's transaction goes straight to the network. Stellar: the API adds the fee and sends it. */
+async function send(signed: Uint8Array, connection?: Connection) {
+  if (network.chain === 'stellar') {
+    const { submitStellar } = await import('./stellar/kit')
+    return submitStellar(signed)
+  }
+  return (connection ?? newConnection()).sendRawTransaction(signed)
+}
+
+export async function sendUsdc(to: string, amount: number, sign: SignBytes, connection?: Connection) {
   const r = await api<{ sendId: string; transaction: string; to: string }>('/payments/send', { method: 'POST', body: { to, amount } })
   const signed = await sign(fromBase64(r.transaction))
-  const signature = await connection.sendRawTransaction(signed)
+  const signature = await send(signed, connection)
   const done = await api<{ status: 'sent' | 'pending' }>('/payments/send/confirm', { method: 'POST', body: { sendId: r.sendId, to: r.to, signature } })
   return { signature, status: done.status }
 }

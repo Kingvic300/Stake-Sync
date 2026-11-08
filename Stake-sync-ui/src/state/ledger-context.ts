@@ -19,8 +19,14 @@ export interface Ledger {
   claimable: number
   forfeited: number
   lifetimeRewards: number
-  /** Welcome credits: only credit challenges take them, and they can't be withdrawn */
+  /** All credits: welcome plus bought */
   credits: number
+  /** Bought credits, plus winnings from bought-credit challenges. These can be withdrawn. */
+  creditsBought: number
+  /** Welcome credits: play money for welcome-credit challenges. Never withdrawn. */
+  creditsWelcome: number
+  /** What can be withdrawn right now */
+  cashable: number
   /** Credits staked in challenges that haven't ended */
   creditsLocked: number
   /**
@@ -30,8 +36,8 @@ export interface Ledger {
   realMoney: boolean
   add: (usdc: number) => void
   fund: (usdc: number) => void
-  /** Optimistically takes credits for a stake */
-  spendCredits: (amount: number) => void
+  /** Optimistically takes credits for a stake, from the challenge's kind of credits */
+  spendCredits: (amount: number, pool?: 'welcome' | 'bought') => void
 }
 
 export const LedgerContext = createContext<Ledger | null>(null)

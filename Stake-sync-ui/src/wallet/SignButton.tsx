@@ -11,6 +11,8 @@ import { EmbeddedProvider } from './embedded/EmbeddedProvider'
 import { useEmbeddedWallet } from './embedded/useEmbeddedWallet'
 import { adapterSigner, type SignBytes } from './sendUsdc'
 import { SolanaProvider } from './SolanaProvider'
+import { network } from '../lib/network'
+import { StellarSign } from './stellar/StellarWallet'
 
 const chain = cluster === 'mainnet-beta' ? 'solana:mainnet' : (`solana:${cluster}` as 'solana:devnet' | 'solana:testnet')
 
@@ -32,6 +34,7 @@ export default function SignButton(props: SignButtonProps) {
   const { session } = useAuth()
   const primary = session?.wallets?.[0]
   const embedded = embeddedWalletsEnabled && !!primary && !!session?.embeddedWallets?.includes(primary)
+  if (network.chain === 'stellar') return <StellarSign {...props} primary={primary} />
   if (embedded) {
     return (
       <EmbeddedProvider>

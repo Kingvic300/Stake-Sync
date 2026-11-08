@@ -334,8 +334,10 @@ interface Draft {
   stakeMode: 'none' | 'fixed' | 'range'
   stake: number
   range: [number, number]
-  /** Stakes paid in welcome credits instead of USDC */
+  /** Stakes paid in credits instead of USDC */
   credits?: boolean
+  /** Which credits: welcome (play money) or bought (winnings can be withdrawn). Never mixed. */
+  creditPool?: 'welcome' | 'bought'
   preset: Preset
   freeze: boolean
   freezeDays: number
@@ -540,6 +542,7 @@ function draftFrom(c: EditableChallenge): Draft {
     stake: c.stake || initial.stake,
     range: c.stakeRange ?? initial.range,
     credits: c.currency === 'credits',
+    creditPool: c.creditPool ?? 'welcome',
     preset: c.penaltyStructure && c.penaltyStructure in presets ? c.penaltyStructure : initial.preset,
     freeze: c.freeze.allowed,
     freezeDays: c.freeze.days || initial.freezeDays,
@@ -731,7 +734,7 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         stakeMode: d.stakeMode,
         ...(d.stakeMode === 'fixed' ? { stake: d.stake } : d.stakeMode === 'range' ? { range: d.range } : {}),
-        ...(inCredits(d) ? { currency: 'credits' } : {}),
+        ...(inCredits(d) ? { currency: 'credits', creditPool: d.creditPool ?? 'welcome' } : {}),
         preset: d.preset,
         freeze: d.freeze,
         ...(d.freeze ? { freezeDays: d.freezeDays } : {}),
@@ -1580,7 +1583,23 @@ function StakeStep({ d, set, realMoney }: { d: Draft; set: SetFn; realMoney: boo
             )}
             <Choice on={Boolean(d.credits)} onClick={() => set('credits', true)}>
               <span className="block font-semibold">Credits</span>
-              <span className="text-sm text-slate">{FEES.joinPct}% joining fee; finishers split {100 - FEES.platformSharePct}% of forfeits. Winnings stay credits</span>
+              <span className="text-sm text-slate">{FEES.joinPct}% joining fee; finishers split {100 - FEES.platformSharePct}% of forfeits</span>
+            </Choice>
+          </div>
+        </fieldset>
+      )}
+      {inCredits(d) && (
+        <fieldset>
+          <legend className="text-sm font-semibold">Which credits</legend>
+          <p className="mt-0.5 text-sm text-slate">Everyone stakes the same kind. The two never mix.</p>
+          <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
+            <Choice on={(d.creditPool ?? 'welcome') === 'welcome'} onClick={() => set('creditPool', 'welcome')}>
+              <span className="block font-semibold">Welcome credits</span>
+              <span className="text-sm text-slate">Free play money. Winnings stay welcome credits</span>
+            </Choice>
+            <Choice on={d.creditPool === 'bought'} onClick={() => set('creditPool', 'bought')}>
+              <span className="block font-semibold">Bought credits</span>
+              <span className="text-sm text-slate">Real money: winnings can be withdrawn, and joiners need a checked account</span>
             </Choice>
           </div>
         </fieldset>
@@ -2342,7 +2361,7 @@ function rulesList(d: Draft): [string, string][] {
   return [
     ['Requirement', requirementText(d)],
     ['Starts', new Date(d.start).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })],
-    ['Stake', d.stakeMode === 'none' ? 'No stake' : `${d.stakeMode === 'fixed' ? usd(d.stake) : `${usd(d.range[0])}–${usd(d.range[1])}`}${inCredits(d) ? ' in credits' : ''}`],
+    ['Stake', d.stakeMode === 'none' ? 'No stake' : `${d.stakeMode === 'fixed' ? usd(d.stake) : `${usd(d.range[0])}–${usd(d.range[1])}`}${inCredits(d) ? (d.creditPool === 'bought' ? ' in bought credits' : ' in welcome credits') : ''}`],
     ['Strikes', d.stakeMode === 'none' ? `${p.name}: ${p.free} free, then the next miss is out` : `${p.name}: ${p.free} free, then ${p.penalties.join('%, ')}%`],
     ['Freeze', d.freeze ? `Up to ${d.freezeDays} days, once` : 'Not allowed'],
     ['Sponsor pool', d.pool && !inCredits(d) ? `${usd(d.pool)}, ${d.split === 'equal' ? 'equal shares' : 'by progress'}` : 'None'],

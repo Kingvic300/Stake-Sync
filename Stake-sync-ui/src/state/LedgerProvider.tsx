@@ -13,13 +13,13 @@ interface WalletSummary {
   forfeited: number
   lifetimeRewards: number
   wallets: { address: string; usdc: number | null }[]
-  credits: { balance: number; locked: number }
+  credits: { balance: number; bought?: number; welcome?: number; locked: number; cashable?: number }
   realMoney?: boolean
 }
 
 export function LedgerProvider({ children }: { children: ReactNode }) {
   const { live } = useAuth()
-  const [s, set] = useState({ available: 0, locked: 0, claimable: 0, forfeited: 0, lifetimeRewards: 0, credits: 0, creditsLocked: 0, realMoney: false })
+  const [s, set] = useState({ available: 0, locked: 0, claimable: 0, forfeited: 0, lifetimeRewards: 0, credits: 0, creditsBought: 0, creditsWelcome: 0, cashable: 0, creditsLocked: 0, realMoney: false })
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
   const [walletBalances, setWalletBalances] = useState<Record<string, number | null>>({})
@@ -40,6 +40,9 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
           forfeited: w.forfeited,
           lifetimeRewards: w.lifetimeRewards,
           credits: w.credits.balance,
+          creditsBought: w.credits.bought ?? 0,
+          creditsWelcome: w.credits.welcome ?? w.credits.balance,
+          cashable: w.credits.cashable ?? 0,
           creditsLocked: w.credits.locked,
           realMoney: w.realMoney ?? false,
         }))
@@ -65,7 +68,13 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       refresh,
       add: (usdc: number) => set((v) => ({ ...v, available: round(v.available + usdc) })),
       fund: (usdc: number) => set((v) => ({ ...v, available: round(v.available - usdc) })),
-      spendCredits: (amount: number) => set((v) => ({ ...v, credits: round(v.credits - amount), creditsLocked: round(v.creditsLocked + amount) })),
+      spendCredits: (amount: number, pool: 'welcome' | 'bought' = 'welcome') =>
+        set((v) => ({
+          ...v,
+          credits: round(v.credits - amount),
+          creditsLocked: round(v.creditsLocked + amount),
+          ...(pool === 'bought' ? { creditsBought: round(v.creditsBought - amount), cashable: round(Math.max(0, v.cashable - amount)) } : { creditsWelcome: round(v.creditsWelcome - amount) }),
+        })),
     }),
     [s, loaded, failed, walletBalances, refresh],
   )

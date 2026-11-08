@@ -578,8 +578,8 @@ function JoinCard({ c, onJoin }: { c: Challenge; onJoin: () => void }) {
       </p>
       <ul className="mt-5 space-y-2.5 border-t border-line pt-5 text-[15px]">
         <li className="flex justify-between">
-          <span className="text-slate">{credits ? 'Your credits' : 'Your balance'}</span>
-          <span className="font-semibold tabular">{usd(credits ? ledger.credits : ledger.available, { cents: true })}</span>
+          <span className="text-slate">{credits ? (c.creditPool === 'bought' ? 'Your bought credits' : 'Your welcome credits') : 'Your balance'}</span>
+          <span className="font-semibold tabular">{usd(credits ? (c.creditPool === 'bought' ? ledger.creditsBought : ledger.creditsWelcome) : ledger.available, { cents: true })}</span>
         </li>
         <li className="flex justify-between">
           <span className="text-slate">Joining closes</span>
@@ -766,7 +766,8 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
   const joinPct = c.fees?.joinPercent ?? FEES.joinPct
   const fee = c.stakeMode === 'none' ? 0 : joinFee(amount, joinPct)
   const total = amount + fee
-  const balance = credits ? ledger.credits : ledger.available
+  // A credit challenge takes one kind of credits only: welcome or bought, never both.
+  const balance = credits ? (c.creditPool === 'bought' ? ledger.creditsBought : ledger.creditsWelcome) : ledger.available
   const enough = balance >= total
 
   useGSAP(
@@ -836,7 +837,7 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
   /** No stake, or a credit stake: nothing for a wallet to sign. */
   async function joinUnsigned() {
     setPaying(true)
-    if (credits) ledger.spendCredits(total)
+    if (credits) ledger.spendCredits(total, c.creditPool ?? 'welcome')
     await joinLive()
     setPaying(false)
   }
@@ -866,7 +867,12 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
           <SignButton label={`Pay ${usd(total, { cents: true })} and join`} busyLabel="Waiting for your wallet" onSign={joinLive} />
         </Suspense>
       ) : (
-        // Short on USDC: pay the difference from SOL if the wallet has enough (mainnet), else add money.
+        // Short on USDC: pay the difference from SOL if the wallet has enough (Solana mainnet), else add money.
+        network.chain === 'stellar' ? (
+          <Button className="w-full" onClick={() => setTopUp(true)}>
+            Add {usd(total - ledger.available, { cents: true })} to continue
+          </Button>
+        ) : (
         <Suspense fallback={<Bone className="h-12 w-full rounded-xl" />}>
           <PayWithSol
             shortfall={total - ledger.available}
@@ -884,6 +890,7 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
             }
           />
         </Suspense>
+        )
       )
     ) : (
       <Button className="w-full" to="/dashboard">
@@ -1028,7 +1035,7 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
               <p className="mt-3 text-sm text-miss">
                 {credits
                   ? `You have ${usd(balance, { cents: true })} in credits${fee > 0 ? ` and need ${usd(total, { cents: true })} with the joining fee` : ''}.${c.stakeMode === 'range' ? ' Choose a smaller stake.' : ''}`
-                  : `You need ${usd(total - ledger.available, { cents: true })} more to join.${network.cluster === 'mainnet-beta' ? ' If your wallet has SOL, we can convert it for you.' : ''}`}
+                  : `You need ${usd(total - ledger.available, { cents: true })} more to join.${network.chain === 'solana' && network.cluster === 'mainnet-beta' ? ' If your wallet has SOL, we can convert it for you.' : ''}`}
               </p>
             )}
             <p className="mt-4 text-sm text-slate">

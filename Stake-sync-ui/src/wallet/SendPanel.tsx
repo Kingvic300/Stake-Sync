@@ -6,12 +6,15 @@ import { useWalletUi } from './context'
 import { SendForm } from './SendForm'
 import { adapterSigner } from './sendUsdc'
 import { SolanaProvider } from './SolanaProvider'
+import { network } from '../lib/network'
+import { StellarSendBody } from './stellar/StellarWallet'
 
 /**
  * Sends USDC from the person's linked wallet (Phantom, Solflare, Backpack) to another Solana
  * wallet. Lazy-loaded with the wallet adapter, since their own wallet signs the transfer.
  */
 export default function SendPanel(props: { amount: number; amountOk: boolean; onSent: (to: string) => void }) {
+  if (network.chain === 'stellar') return <StellarSendBody {...props} />
   return (
     <SolanaProvider>
       <SendBody {...props} />

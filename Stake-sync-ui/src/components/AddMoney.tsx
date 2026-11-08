@@ -6,6 +6,7 @@ import { useLedger } from '../state/ledger-context'
 import { CopyAddress } from './CopyAddress'
 import { WalletSkeleton } from './Skeleton'
 import { Button } from './ui'
+import { network } from '../lib/network'
 
 // All Solana code lives in this chunk; it only downloads when someone picks the wallet path.
 const WalletPanel = lazy(() => import('../wallet/WalletPanel'))
@@ -79,7 +80,7 @@ function ToAddress({ onDone, onSuccess, compact }: { onDone?: (usdc: number) => 
       <ul className="mt-4 space-y-1.5 text-sm text-slate">
         <li>Buy USDC on any exchange (for example Binance, Bybit or KuCoin), then withdraw it to this address.</li>
         <li>
-          <strong className="text-ink">Choose the Solana network</strong> when you withdraw. USDC sent on another network, or any other coin, can be lost.
+          <strong className="text-ink">Choose the {network.chain === 'stellar' ? 'Stellar' : 'Solana'} network</strong> when you withdraw. USDC sent on another network, or any other coin, can be lost.
         </li>
         <li>It usually arrives within a minute.</li>
       </ul>
