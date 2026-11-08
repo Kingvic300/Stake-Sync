@@ -30,6 +30,7 @@ import { FEES, feesText, joinFee } from '../../lib/fees'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
 import { creditKind, howChecked, stakeLabel } from '../../lib/styles'
 import { CreditKindTag } from '../../components/ChallengeItem'
+import { SponsorCard } from '../../components/SponsorCard'
 import { useApiData } from '../../lib/useApiData'
 import { useCountdown } from '../../lib/useCountdown'
 import { useLedger } from '../../state/ledger-context'
@@ -342,6 +343,7 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
           ) : (
             <JoinCard c={c} onJoin={() => setJoining(true)} />
           )}
+          <SponsorCard c={c} onSponsored={onChanged} />
         </aside>
       </div>
 
