@@ -117,7 +117,7 @@ export function CashOutSheet({ onClose }: { onClose: () => void }) {
     setBusy(true)
     try {
       await api('/withdrawals', { method: 'POST', body: { accountId: account.id, amount: value } })
-      toast({ title: 'Withdrawal requested', body: `${receive} to ${account.label}. We’ll let you know when it’s sent.` })
+      toast({ title: 'Withdrawal requested', body: `${receive} to ${account.label}. It’s sent within 2–3 working days, and we’ll let you know when it goes.` })
       setAmount('')
       ledger.refresh()
       data.refresh()
@@ -182,7 +182,7 @@ export function CashOutSheet({ onClose }: { onClose: () => void }) {
                 <span className="min-w-0">
                   <span className="block truncate font-semibold">{a.label}</span>
                   <span className="block truncate text-sm text-slate">
-                    {a.currency === 'NGN' ? `${a.accountName ?? ''}${a.nameVerified ? ', checked with the bank' : ''}` : 'USDC on Solana'}
+                    {a.currency === 'NGN' ? `${a.accountName ?? ''}${a.nameVerified ? ', checked with the bank' : ''}` : 'USDC on Stellar'}
                     {a.opensAt ? `. Opens ${opensText(a.opensAt)}` : ''}
                   </span>
                 </span>
@@ -220,7 +220,7 @@ export function CashOutSheet({ onClose }: { onClose: () => void }) {
           </button>
         </div>
       </label>
-      {problem ? <p className="mt-2 text-sm text-miss">{problem}</p> : receive && <p className="mt-2 text-sm text-slate">You get {receive}. The team checks it and sends it, usually within a working day.</p>}
+      {problem ? <p className="mt-2 text-sm text-miss">{problem}</p> : receive && <p className="mt-2 text-sm text-slate">You get {receive}. This is a request: the team checks it and sends it within 2–3 working days. You can cancel until it’s approved.</p>}
 
       {d.withdrawals.length > 0 && (
         <section className="mt-7">
@@ -260,15 +260,16 @@ function AddAccount({ cooldownHours, usdc, onClose, onAdded }: { cooldownHours: 
   const [accountNumber, setAccountNumber] = useState('')
   const [accountName, setAccountName] = useState('')
   const [address, setAddress] = useState('')
+  const [memo, setMemo] = useState('')
   const [busy, setBusy] = useState(false)
   const bank = banks.data?.find((b) => b.code === bankCode)
-  const ok = currency === 'NGN' ? Boolean(bank) && /^\d{10}$/.test(accountNumber) && accountName.trim().length >= 3 : address.trim().length >= 32
+  const ok = currency === 'NGN' ? Boolean(bank) && /^\d{10}$/.test(accountNumber) && accountName.trim().length >= 3 : /^G[A-Z2-7]{55}$/.test(address.trim())
 
   async function save() {
     if (!ok) return
     setBusy(true)
     try {
-      const body = currency === 'NGN' ? { currency, bankCode, bankName: bank!.name, accountNumber, accountName: accountName.trim() } : { currency, address: address.trim() }
+      const body = currency === 'NGN' ? { currency, bankCode, bankName: bank!.name, accountNumber, accountName: accountName.trim() } : { currency, address: address.trim(), ...(memo.trim() ? { memo: memo.trim() } : {}) }
       const a = await api<PayoutAccount>('/withdrawals/accounts', { method: 'POST', body })
       toast({ title: 'Payout details saved', body: `You can withdraw to them in ${cooldownHours} hours. That wait keeps your money safe if someone gets into your account.` })
       onAdded(a.id)
@@ -292,7 +293,7 @@ function AddAccount({ cooldownHours, usdc, onClose, onAdded }: { cooldownHours: 
         {(
           [
             ['NGN', 'Bank account (naira)'],
-            ['USDC', 'USDC address'],
+            ['USDC', 'USDC (Stellar)'],
           ] as const
         ).map(([k, l]) => {
           const soon = k === 'USDC' && !usdc
@@ -335,14 +336,19 @@ function AddAccount({ cooldownHours, usdc, onClose, onAdded }: { cooldownHours: 
       ) : (
         <div className="mt-5 space-y-3">
           <label className="block">
-            <span className="text-sm font-semibold">USDC address on Solana</span>
-            <span className="mt-0.5 block text-sm text-slate">From your exchange (choose USDC, Solana network) or your own wallet.</span>
-            <input value={address} onChange={(e) => setAddress(e.target.value.trim())} maxLength={44} className={cx(inputClass, 'mt-2 font-mono')} autoComplete="off" spellCheck={false} />
+            <span className="text-sm font-semibold">USDC address on Stellar</span>
+            <span className="mt-0.5 block text-sm text-slate">From your exchange (choose USDC, Stellar network) or a wallet like LOBSTR. It starts with G.</span>
+            <input value={address} onChange={(e) => setAddress(e.target.value.trim().toUpperCase())} maxLength={56} className={cx(inputClass, 'mt-2 font-mono')} autoComplete="off" spellCheck={false} />
           </label>
-          <p className="text-sm text-slate">Only Solana USDC addresses work. Sending to another network loses the money.</p>
+          <label className="block">
+            <span className="text-sm font-semibold">Memo (if your exchange shows one)</span>
+            <span className="mt-0.5 block text-sm text-slate">Exchanges may call it Memo or Tag. Without it, an exchange can’t tell the money is yours.</span>
+            <input value={memo} onChange={(e) => setMemo(e.target.value)} maxLength={28} className={cx(inputClass, 'mt-2 font-mono')} autoComplete="off" spellCheck={false} />
+          </label>
+          <p className="text-sm text-slate">Only Stellar USDC addresses work, and your wallet needs USDC added (a trustline). Sending to another network loses the money.</p>
         </div>
       )}
-      <p className="mt-5 text-sm text-slate">New details wait {cooldownHours} hours before money can go to them, and we’ll let you know they were added.</p>
+      <p className="mt-5 text-sm text-slate">New details wait {cooldownHours} hours before money can go to them, and we’ll let you know they were added. Withdrawals are requests: the team checks and sends each one within 2–3 working days.</p>
     </Sheet>
   )
 }
