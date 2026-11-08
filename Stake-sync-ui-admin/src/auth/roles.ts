@@ -11,3 +11,6 @@ export const RISK_ROLES: AdminRole[] = ['Super admin', 'Risk analyst']
 
 /** Approve or decline members' requests for credits (matches the API's grant_credits permission). */
 export const CREDIT_ROLES: AdminRole[] = ['Super admin', 'Support', 'Risk analyst']
+
+/** Approve, pay or reject withdrawals and set the payout rate (matches the API's manage_payouts permission). */
+export const PAYOUT_ROLES: AdminRole[] = ['Super admin']
