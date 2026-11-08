@@ -12,7 +12,7 @@ import { useAdminApi } from '../lib/useAdminApi'
 import { useCounts } from '../lib/useCounts'
 import { useToast } from '../toast/context'
 
-type Filter = 'all' | 'live' | 'flagged' | 'settling'
+type Filter = 'all' | 'live' | 'flagged' | 'settling' | 'ended'
 type Act = 'pause' | 'cancel'
 
 export function Challenges() {
@@ -26,7 +26,7 @@ export function Challenges() {
   const open = allChallenges.find((c) => c.id === params.get('c'))
 
   const matches = (c: AdminChallenge, f: Filter) =>
-    f === 'live' ? c.status === 'Live' || c.status === 'Open' : f === 'flagged' ? !!c.flagged : f === 'settling' ? c.status === 'Settling' : true
+    f === 'live' ? c.status === 'Live' || c.status === 'Open' : f === 'flagged' ? !!c.flagged : f === 'settling' ? c.status === 'Settling' : f === 'ended' ? c.status === 'Ended' : true
   const list = allChallenges.filter((c) => matches(c, filter))
   const total = counts?.challenges.total
   // Chip counts come from the platform totals where they exist; the list itself stops at 300 rows.
@@ -35,6 +35,7 @@ export function Challenges() {
     live: counts ? counts.challenges.open + counts.challenges.live : undefined,
     flagged: challenges ? allChallenges.filter((c) => c.flagged).length : undefined,
     settling: counts?.challenges.settling,
+    ended: counts?.challenges.ended,
   }
 
   return (
@@ -60,6 +61,7 @@ export function Challenges() {
             ['live', 'Open or live'],
             ['flagged', 'Flagged'],
             ['settling', 'Settling'],
+            ['ended', 'Ended'],
           ] as const
         ).map(([k, l]) => (
           <button
