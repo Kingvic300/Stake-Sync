@@ -130,13 +130,16 @@ function ChallengeProgress({ p, c, hosting, onChanged }: { p: Participation; c: 
   const missed = p.days.filter((d) => d.state === 'failed').length
   const strikesLeft = c.freeStrikes - p.strikesUsed
   const todayState = p.days[p.today - 1]?.state
+  // Past its last day (settling while the dispute window runs, then ended). Nothing is due any more.
+  const endsAt = (c as Challenge & { endsAt?: string }).endsAt
+  const ended = c.status === 'settling' || c.status === 'ended' || (!!endsAt && Date.now() >= Date.parse(endsAt))
   // Before day 1 there's no deadline or rank yet.
-  const notStarted = p.today < 1 || !p.nextDeadline
+  const notStarted = !ended && (p.today < 1 || !p.nextDeadline)
   const pct = count ? (p.count ?? 0) / (c.targetCount ?? 1) : 0
   // The latest day that went against you, so the dispute opens on it.
   const lastMiss = [...p.days].reverse().find((d) => d.day <= p.today && (d.state === 'failed' || d.state === 'unavailable'))
   // Fitness and photo challenges are proved here, not by a connected account.
-  const due = !notStarted && todayState !== 'verified'
+  const due = !notStarted && !ended && todayState !== 'verified'
   const camera = due && c.providers.includes('Camera')
   const reading = due && c.providers.includes('Reading')
   const photoDue = due && c.providers.includes('Photo') && todayState !== 'pending'
@@ -169,7 +172,7 @@ function ChallengeProgress({ p, c, hosting, onChanged }: { p: Participation; c: 
               </>
             ) : (
               <>
-                {notStarted ? `Starts ${shortDate(c.startsAt)}` : <>Day {p.today}</>}
+                {ended ? 'Ended' : notStarted ? `Starts ${shortDate(c.startsAt)}` : <>Day {p.today}</>}
                 <span className="text-slate"> / {c.durationDays}</span>
               </>
             )}
@@ -202,17 +205,21 @@ function ChallengeProgress({ p, c, hosting, onChanged }: { p: Participation; c: 
           <div
             className={cx(
               'flex items-center gap-3 rounded-2xl p-4',
-              todayState === 'verified' ? 'bg-cobalt-soft' : left.urgent ? 'bg-gold-soft' : 'bg-ground',
+              ended ? 'bg-ground' : todayState === 'verified' ? 'bg-cobalt-soft' : left.urgent ? 'bg-gold-soft' : 'bg-ground',
             )}
           >
-            {todayState === 'verified' ? (
+            {ended ? (
+              <Trophy size={20} className="text-slate" />
+            ) : todayState === 'verified' ? (
               <Check size={20} strokeWidth={3} className="text-cobalt-deep" />
             ) : (
               <Hourglass size={20} className={left.urgent ? 'text-gold-ink' : 'text-slate'} />
             )}
             <div className="min-w-0">
               <div className="font-semibold">
-                {notStarted ? `Starts ${shortDate(c.startsAt)}. Nothing is due yet.` : todayState === 'verified' ? 'Today is verified' : count ? `Due in ${left.label.replace(' left', '')}` : `Today: ${left.label}`}
+                {ended
+                  ? `Ended${endsAt ? ` ${shortDate(endsAt)}` : ''}. ${c.status === 'ended' ? 'Results are final.' : 'Results are being settled; disputes are still open.'}`
+                  : notStarted ? `Starts ${shortDate(c.startsAt)}. Nothing is due yet.` : todayState === 'verified' ? 'Today is verified' : count ? `Due in ${left.label.replace(' left', '')}` : `Today: ${left.label}`}
               </div>
               <div className="truncate text-sm text-slate">{p.history[0]?.detail}</div>
             </div>
@@ -266,15 +273,17 @@ function ChallengeProgress({ p, c, hosting, onChanged }: { p: Participation; c: 
             <Button size="sm" variant="ghost" onClick={() => setSharing(true)}>
               <Share2 size={15} /> Share
             </Button>
-            {c.freeze.allowed && (
+            {c.freeze.allowed && !ended && (
               <Button size="sm" variant="ghost" onClick={() => setFreeze(true)} disabled={frozen}>
                 <Snowflake size={15} /> {frozen ? 'Freeze scheduled' : 'Emergency freeze'}
               </Button>
             )}
-            <Button size="sm" variant="ghost" onClick={() => setRemind(true)}>
-              <CalendarPlus size={15} /> Reminder
-            </Button>
-            {lastMiss && (
+            {!ended && (
+              <Button size="sm" variant="ghost" onClick={() => setRemind(true)}>
+                <CalendarPlus size={15} /> Reminder
+              </Button>
+            )}
+            {lastMiss && c.status !== 'ended' && (
               <Button to={`/disputes?challenge=${encodeURIComponent(c.id)}&day=${lastMiss.day}`} size="sm" variant="ghost">
                 <Scale size={15} /> Dispute day {lastMiss.day}
               </Button>
@@ -572,7 +581,8 @@ function Finished({ items }: { items: PastItem[] }) {
       {items.map((h) => {
         const ok = h.result === 'Completed'
         return (
-          <li key={h.id} className="flex items-center gap-4 px-5 py-4 sm:px-7">
+          <li key={h.id}>
+            <Link to={`/c/${h.id}`} className="flex items-center gap-4 px-5 py-4 transition-colors hover:bg-ground sm:px-7">
             <span className={cx('grid size-10 shrink-0 place-items-center rounded-xl', ok ? 'bg-gold-soft text-gold-ink' : 'bg-tile text-slate')}>
               <Trophy size={18} />
             </span>
@@ -586,6 +596,7 @@ function Finished({ items }: { items: PastItem[] }) {
               {h.earned >= 0 ? '+' : '−'}
               {usd(Math.abs(h.earned), { cents: true })}
             </div>
+            </Link>
           </li>
         )
       })}
