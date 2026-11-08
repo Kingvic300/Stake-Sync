@@ -26,7 +26,7 @@ interface WithdrawalRow {
   rate: number
   amount: string
   to: string
-  destination: { bankCode?: string | null; bankName?: string | null; accountNumber?: string | null; accountName?: string | null; address?: string | null }
+  destination: { bankCode?: string | null; bankName?: string | null; accountNumber?: string | null; accountName?: string | null; address?: string | null; memo?: string | null }
   note: string | null
   reference: string | null
   paidAt: string | null
@@ -271,7 +271,7 @@ function Destination({ row }: { row: WithdrawalRow }) {
           ['Account number', d.accountNumber ?? '', true],
           ['Name on account', d.accountName ?? '', false],
         ]
-      : [['USDC address, Solana network', d.address ?? '', true]]
+      : [['USDC address, Stellar network (send from the treasury)', d.address ?? '', true], ...(d.memo ? ([['Memo (must be included)', d.memo, true]] as [string, string, boolean][]) : [])]
   return (
     <div className="mt-4 grid gap-2 rounded-2xl bg-ground p-4 sm:grid-cols-3">
       {fields.map(([k, v, copyable]) => (
@@ -325,7 +325,7 @@ function ActionSheet({ row, kind, onClose, onDone }: { row: WithdrawalRow; kind:
       <div className="space-y-4">
         <p className="text-[15px]">{paid ? `Only after the money left. Send ${row.amount} to ${row.to}, then paste the reference here.` : `The ${usd(row.credits, { cents: true })} in credits goes back to their balance and they see your note.`}</p>
         <label className="block">
-          <span className="text-sm font-semibold">{paid ? (row.currency === 'NGN' ? 'Bank transfer reference' : 'Solana transaction signature') : 'Note to the member'}</span>
+          <span className="text-sm font-semibold">{paid ? (row.currency === 'NGN' ? 'Bank transfer reference' : 'Stellar transaction hash') : 'Note to the member'}</span>
           {paid ? (
             <input value={text} onChange={(e) => setText(e.target.value)} maxLength={100} className={cx(inputClass, 'mt-2 font-mono')} autoComplete="off" />
           ) : (

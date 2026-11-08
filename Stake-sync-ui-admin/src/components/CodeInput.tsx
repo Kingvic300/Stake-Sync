@@ -1,4 +1,4 @@
-import type { Ref } from 'react'
+import { useState, type Ref } from 'react'
 import { cx } from '../lib/format'
 
 /**
@@ -21,11 +21,15 @@ export function CodeInput({
   label: string
   invalid?: boolean
 }) {
+  // Tracked in state: the boxes aren't siblings of the input, so CSS focus selectors can't reach them.
+  const [focused, setFocused] = useState(false)
   return (
     <div className="relative">
       <input
         ref={inputRef}
         aria-label={label}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         inputMode="numeric"
         autoComplete="one-time-code"
         maxLength={6}
@@ -35,21 +39,20 @@ export function CodeInput({
           onChange(v)
           if (v.length === 6 && v !== value) onComplete?.(v)
         }}
-        className="peer absolute inset-0 z-10 h-full w-full cursor-text opacity-0"
+        className="absolute inset-0 z-10 h-full w-full cursor-text opacity-0"
       />
       <div className="grid grid-cols-6 gap-2" aria-hidden>
         {Array.from({ length: 6 }, (_, i) => {
-          const active = i === Math.min(value.length, 5)
+          const active = focused && i === Math.min(value.length, 5)
           return (
             <span
               key={i}
               className={cx(
-                'grid h-14 place-items-center rounded-xl bg-surface font-display text-2xl font-bold tabular ring-1',
-                invalid ? 'ring-miss' : 'ring-line',
-                active && 'peer-focus:ring-2 peer-focus:ring-cobalt',
+                'grid h-14 place-items-center rounded-xl font-display text-2xl font-bold tabular transition-shadow',
+                active ? 'bg-cobalt-soft ring-2 ring-cobalt' : cx('bg-surface ring-1', invalid ? 'ring-miss' : focused ? 'ring-cobalt/40' : 'ring-line'),
               )}
             >
-              {value[i] ?? ''}
+              {value[i] ?? (active ? <span className="h-7 w-0.5 animate-pulse rounded-full bg-cobalt" /> : '')}
             </span>
           )
         })}
