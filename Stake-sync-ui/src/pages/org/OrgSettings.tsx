@@ -41,7 +41,7 @@ export function OrgSponsorshipPage() {
     <>
       <OrgHead
         title="Sponsorship"
-        intro="Reward pools your organization has paid into escrow. Only the people who finish share them."
+        intro="Reward pools your organization has paid for. Only the people who finish share them."
         actions={
           <Button to={`/create?host=${o.slug}`} className="col-span-2">
             <Plus size={18} /> Sponsored challenge
@@ -75,7 +75,7 @@ export function OrgSponsorshipPage() {
           <div className="border-t border-line px-5 py-10 text-center sm:px-7">
             <HandCoins size={28} className="mx-auto text-slate" />
             <p className="mt-3 font-semibold">No sponsored pools yet</p>
-            <p className="mx-auto mt-1 max-w-sm text-sm text-slate">Add a sponsor pool when you create a challenge for {o.name}. It’s paid from your wallet into escrow.</p>
+            <p className="mx-auto mt-1 max-w-sm text-sm text-slate">Add a sponsor pool when you create a challenge for {o.name}. It’s paid from your bought credits.</p>
           </div>
         ) : (
           <ul className="divide-y divide-line border-t border-line">

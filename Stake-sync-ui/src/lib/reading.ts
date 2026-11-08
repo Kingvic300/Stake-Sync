@@ -1,4 +1,5 @@
 import type { QuizQuestion, ReadingSettings } from '../data/types'
+import { plural } from './format'
 
 export interface Book {
   id: string
@@ -62,7 +63,7 @@ export function readingProblem(r: ReadingDraft, duration: number): string | null
   if (!r.book) return 'Upload the book everyone will read.'
   const p = parsePlan(r.plan, r.book.pageCount)
   if (p.bad.length) return `Fix the pages on day ${p.bad[0]}: use “first-last”, between 1 and ${r.book.pageCount}, up to 200 pages a day.`
-  if (p.days.length !== duration) return `Set pages for every day: ${p.days.length} of ${duration} days so far.`
+  if (p.days.length !== duration) return `Set pages for every day: ${p.days.length} of ${plural(duration, 'day')} so far.`
   if (r.quiz === 'ai' && !r.book.hasText) return 'This book has little selectable text (it may be scanned), so AI can’t write its quizzes. Choose “I’ll write the questions”.'
   if (r.quiz === 'host') {
     for (let i = 0; i < duration; i++) {

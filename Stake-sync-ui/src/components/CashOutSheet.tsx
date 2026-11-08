@@ -1,7 +1,7 @@
 import { Landmark, Plus, Trash2, Wallet as WalletIcon } from 'lucide-react'
 import { useState } from 'react'
 import { api, ApiError } from '../lib/api'
-import { cx, usd } from '../lib/format'
+import { cx, usd, plural } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import { useApiData } from '../lib/useApiData'
 import { useLedger } from '../state/ledger-context'
@@ -102,7 +102,7 @@ export function CashOutSheet({ onClose }: { onClose: () => void }) {
   const rate = account.currency === 'NGN' ? d.rates.NGN : 1
   const receive = rate && value > 0 ? (account.currency === 'NGN' ? `₦${(Math.floor(value * rate * 100) / 100).toLocaleString('en', { minimumFractionDigits: 2 })}` : `${value.toFixed(2)} USDC`) : null
   const problem = account.opensAt
-    ? `New payout details are held for ${d.limits.cooldownHours} hours to keep your money safe. This one opens ${opensText(account.opensAt)}.`
+    ? `New payout details are held for ${plural(d.limits.cooldownHours, 'hour')} to keep your money safe. This one opens ${opensText(account.opensAt)}.`
     : account.currency === 'NGN' && !d.rates.NGN
       ? 'Naira withdrawals are being set up. Choose a USDC address, or try again later.'
       : value > d.cashable
@@ -271,7 +271,7 @@ function AddAccount({ cooldownHours, usdc, onClose, onAdded }: { cooldownHours: 
     try {
       const body = currency === 'NGN' ? { currency, bankCode, bankName: bank!.name, accountNumber, accountName: accountName.trim() } : { currency, address: address.trim(), ...(memo.trim() ? { memo: memo.trim() } : {}) }
       const a = await api<PayoutAccount>('/withdrawals/accounts', { method: 'POST', body })
-      toast({ title: 'Payout details saved', body: `You can withdraw to them in ${cooldownHours} hours. That wait keeps your money safe if someone gets into your account.` })
+      toast({ title: 'Payout details saved', body: `You can withdraw to them in ${plural(cooldownHours, 'hour')}. That wait keeps your money safe if someone gets into your account.` })
       onAdded(a.id)
     } catch (e) {
       toast({ tone: 'error', title: 'Couldn’t save those details', body: e instanceof ApiError ? e.message : 'Please try again.' })
@@ -348,7 +348,7 @@ function AddAccount({ cooldownHours, usdc, onClose, onAdded }: { cooldownHours: 
           <p className="text-sm text-slate">Only Stellar USDC addresses work, and your wallet needs USDC added (a trustline). Sending to another network loses the money.</p>
         </div>
       )}
-      <p className="mt-5 text-sm text-slate">New details wait {cooldownHours} hours before money can go to them, and we’ll let you know they were added. Withdrawals are requests: the team checks and sends each one within 2–3 working days.</p>
+      <p className="mt-5 text-sm text-slate">New details wait {plural(cooldownHours, 'hour')} before money can go to them, and we’ll let you know they were added. Withdrawals are requests: the team checks and sends each one within 2–3 working days.</p>
     </Sheet>
   )
 }

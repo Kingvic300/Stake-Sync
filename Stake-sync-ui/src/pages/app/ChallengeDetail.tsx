@@ -25,7 +25,7 @@ import { DetailPageSkeleton, PanelSkeleton } from '../../components/Skeleton'
 import { Avatar, Button, Providers, ProviderMark } from '../../components/ui'
 import type { Challenge, FeedItem, LeaderRow, Participation, Person, Provider } from '../../data/types'
 import { api, ApiError } from '../../lib/api'
-import { cx, daysUntil, shortDate, usd } from '../../lib/format'
+import { cx, daysUntil, shortDate, usd, plural } from '../../lib/format'
 import { FEES, feesText, joinFee } from '../../lib/fees'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
 import { howChecked, stakeLabel } from '../../lib/styles'
@@ -86,7 +86,7 @@ function Locked({ c, onChanged }: { c: LockedChallenge; onChanged: () => void })
         <div className="mt-3 flex items-center gap-2.5 text-[15px]">
           <Avatar person={c.creator} size={28} />
           <span>
-            by <span className="font-semibold">{c.creator.name}</span> · {c.durationDays} days · starts {new Date(c.startsAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+            by <span className="font-semibold">{c.creator.name}</span> · {plural(c.durationDays, 'day')} · starts {new Date(c.startsAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
           </span>
         </div>
         <p className="mt-5 text-[15px] text-slate">
@@ -288,7 +288,7 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
             {[
               ['Stake', stakeLabel(c), ''],
               ['Sponsor pool', c.sponsorPool ? usd(c.sponsorPool) : 'None', c.sponsorPool ? 'text-gold-ink' : ''],
-              ['Length', `${c.durationDays} days`, ''],
+              ['Length', plural(c.durationDays, 'day'), ''],
               c.format === 'duel' ? ['Format', `1 on 1 · ${c.participants} of 2 in`, ''] : ['People', `${c.participants.toLocaleString('en-US')}${c.limit ? ` / ${c.limit}` : ''}`, ''],
             ].map(([k, v, tone]) => (
               <div key={k} className="bg-surface p-4">
@@ -413,7 +413,7 @@ function Rules({ c }: { c: RulesChallenge }) {
     ['Fees', c.fees?.summary ?? feesText(c.stakeMode !== 'none', c.currency === 'credits')],
     ['Free strikes', c.freeStrikes ? `${c.freeStrikes} missed ${c.mode === 'days' ? 'days' : 'checkpoints'} cost nothing` : 'None'],
     ['Penalties after that', penalties],
-    ['Emergency freeze', c.freeze.allowed ? `One freeze of up to ${c.freeze.days} days` : 'Not allowed'],
+    ['Emergency freeze', c.freeze.allowed ? `One freeze of up to ${plural(c.freeze.days, 'day')}` : 'Not allowed'],
     ['Verification', howChecked(c.providers)],
     ['Disputes', c.disputeRules ?? 'Open within 48 hours of a result. Affected money stays locked until resolved'],
     ['Who can join', c.eligibility ?? `${c.verificationLevel} level. ${c.privacy === 'public' ? 'Open to everyone' : c.privacy === 'org' ? 'Organization members only' : 'Invite only'}`],
@@ -438,7 +438,7 @@ function Rules({ c }: { c: RulesChallenge }) {
             <div className="font-display text-3xl font-bold text-gold tabular">{c.sponsorPool ? `+${usd(share, { cents: true })}` : '+ share of forfeits'}</div>
           </div>
           <p className="text-sm text-white/70 sm:self-end">
-            Estimate assumes about {finishers.toLocaleString('en-US')} finishers, plus{' '}
+            Estimate assumes about {plural(finishers, 'finisher')}, plus{' '}
             {100 - (c.fees?.platformSharePercent ?? FEES.platformSharePct)}% of forfeited {c.currency === 'credits' ? 'credits' : 'stakes'} shared at settlement.
           </p>
         </div>
@@ -512,7 +512,7 @@ function Leaderboard({ id }: { id: string }) {
                     <span className="font-medium">{r.you ? 'You' : r.person.name}</span>
                   </span>
                 </td>
-                <td className="py-3 text-right tabular">{r.completed} days</td>
+                <td className="py-3 text-right tabular">{plural(r.completed, 'day')}</td>
                 <td className="hidden py-3 pr-2 text-right tabular sm:table-cell">{r.consistency}%</td>
               </tr>
             </Fragment>

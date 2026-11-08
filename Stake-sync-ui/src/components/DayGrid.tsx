@@ -1,7 +1,7 @@
 import { Check, CloudOff, Heart, Scale, Snowflake, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { DayRecord, ProofState } from '../data/types'
-import { cx } from '../lib/format'
+import { cx, plural } from '../lib/format'
 import { proofMeta } from '../lib/styles'
 
 const sizes = {
@@ -97,7 +97,7 @@ export function Strikes({
     <span
       className={cx('inline-flex items-center gap-1', className)}
       role="img"
-      aria-label={`${left} of ${total} strikes left`}
+      aria-label={`${left} of ${plural(total, 'strike')} left`}
     >
       {Array.from({ length: total }, (_, i) => {
         const alive = i < left

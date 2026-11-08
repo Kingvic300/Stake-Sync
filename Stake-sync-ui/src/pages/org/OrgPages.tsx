@@ -11,7 +11,7 @@ import type { Challenge, OrgRole, Person } from '../../data/types'
 import { api, ApiError } from '../../lib/api'
 import type { ApiOrg } from '../../lib/useMyOrgs'
 import { useApiData } from '../../lib/useApiData'
-import { cx, usd } from '../../lib/format'
+import { cx, usd, plural } from '../../lib/format'
 import { gsap, prefersMotion, useMotion } from '../../lib/gsap'
 import { inputClass } from '../../lib/styles'
 import { useToast } from '../../toast/context'
@@ -47,7 +47,7 @@ export function OrgOverviewPage() {
     <>
       <OrgHead
         title="Overview"
-        intro={`${o.members.toLocaleString('en-US')} members, ${d.challenges.length} ${d.challenges.length === 1 ? 'challenge' : 'challenges'}${o.sponsored > 0 ? `, ${usd(o.sponsored)} sponsored to date` : ''}`}
+        intro={`${plural(o.members, 'member')}, ${plural(d.challenges.length, 'challenge')}${o.sponsored > 0 ? `, ${usd(o.sponsored)} sponsored to date` : ''}`}
         actions={
           <>
             <NewChallenge o={o} />
@@ -90,7 +90,7 @@ export function OrgMembersPage() {
   const { d, openSheet } = useOrgWorkspace()
   return (
     <>
-      <OrgHead title="Members" intro={`${d.org.members.toLocaleString('en-US')} people in ${d.org.name}.`} />
+      <OrgHead title="Members" intro={`${plural(d.org.members, 'person', 'people')} in ${d.org.name}.`} />
       <Members o={d.org} onInvite={() => openSheet('invite')} />
     </>
   )
@@ -135,9 +135,9 @@ function OrgOverview({ d }: { d: Dashboard }) {
 
       <dl className="grid grid-cols-2 overflow-hidden rounded-3xl bg-surface lg:grid-cols-4">
         {[
-          ['Participants', s.active.toLocaleString('en-US'), c.limit ? `of ${c.limit} spots in ${c.title}` : 'Across live challenges'],
+          ['Participants', s.active.toLocaleString('en-US'), c.limit ? `of ${plural(c.limit, 'spot')} in ${c.title}` : 'Across live challenges'],
           ['On track today', `${pct(s.onTrack, s.active)}%`, `${s.onTrack} ${s.onTrack === 1 ? 'person' : 'people'}`],
-          ['Sponsor pool', usd(c.sponsorPool), 'Held in escrow'],
+          ['Sponsor pool', usd(c.sponsorPool), 'Shared by finishers'],
           ['Est. per finisher', usd(c.sponsorPool / finishers, { cents: true }), `If ~${finishers} finish, from the sponsor pool`],
         ].map(([k, v, sub], i) => (
           <div key={k} className={cx('p-5 sm:p-6', i % 2 === 1 && 'border-l border-line', i >= 2 && 'border-t border-line lg:border-t-0', i === 2 && 'lg:border-l')}>
@@ -152,7 +152,7 @@ function OrgOverview({ d }: { d: Dashboard }) {
         <section className="rounded-3xl bg-surface p-5 sm:p-7">
           <div className="flex items-baseline justify-between gap-4">
             <h2 className="text-xl font-bold">Daily completion</h2>
-            <span className="text-sm text-slate">% verified, last {s.dailyCompletion.length} days</span>
+            <span className="text-sm text-slate">% verified, last {plural(s.dailyCompletion.length, 'day')}</span>
           </div>
           <div className="mt-6 flex h-52 items-end gap-2 sm:gap-4">
             {s.dailyCompletion.map((v, i) => (
@@ -243,7 +243,7 @@ function Challenges({ list }: { list: Challenge[] }) {
                   {c.title}
                 </Link>
                 <div className="text-sm text-slate">
-                  {c.durationDays} days, {c.providers.join(' + ')}
+                  {plural(c.durationDays, 'day')}, {c.providers.join(' + ')}
                 </div>
               </div>
               <Tag tone={live ? 'cobalt' : 'plain'}>{label}</Tag>
@@ -287,7 +287,7 @@ function Challenges({ list }: { list: Challenge[] }) {
                     {c.title}
                   </Link>
                   <div className="text-sm text-slate">
-                    {c.durationDays} days, {c.providers.join(' + ')}
+                    {plural(c.durationDays, 'day')}, {c.providers.join(' + ')}
                   </div>
                 </td>
                 <td className="py-4">
@@ -406,7 +406,7 @@ function Members({ o, onInvite }: { o: ApiOrg; onInvite: () => void }) {
           </tbody>
         </table>
         <p className="border-t border-line px-6 py-3 text-sm text-slate">
-          Showing {list.length} of {src.data.length.toLocaleString('en-US')} members
+          Showing {list.length} of {plural(src.data.length, 'member')}
         </p>
       </div>
     </div>

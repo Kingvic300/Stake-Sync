@@ -1,7 +1,7 @@
 import { Lock, Users } from 'lucide-react'
 import { Link } from 'react-router'
 import type { Challenge } from '../data/types'
-import { compact, cx, relative, usd } from '../lib/format'
+import { compact, cx, relative, usd, plural } from '../lib/format'
 import { stakeLabel } from '../lib/styles'
 import { ProviderMark, Tag } from './ui'
 
@@ -42,7 +42,7 @@ export function ChallengeRow({ c }: { c: Challenge }) {
         </div>
         <RowStat label="Stake" value={stakeLabel(c)} />
         <RowStat label="Sponsor pool" value={c.sponsorPool ? usd(c.sponsorPool) : '–'} gold={c.sponsorPool > 0} />
-        <RowStat label="Length" value={`${c.durationDays} days`} className="hidden lg:block" />
+        <RowStat label="Length" value={plural(c.durationDays, 'day')} className="hidden lg:block" />
         <div className="col-span-2 flex items-center justify-between gap-3 text-sm text-slate lg:col-span-1 lg:block lg:text-right">
           <span className="inline-flex items-center gap-1.5 lg:justify-end">
             <Users size={14} />

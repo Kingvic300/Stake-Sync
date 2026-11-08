@@ -1,5 +1,6 @@
 import type { Challenge, Provider, VerificationSettings } from '../data/types'
 import { postPlatformLabels } from './connections'
+import { plural } from './format'
 
 /** One line of the verification matrix as participants read it. */
 export interface MatrixRow {
@@ -28,7 +29,6 @@ export interface MatrixInput {
 export const LANGUAGES = ['Rust', 'TypeScript', 'JavaScript', 'Python', 'Go', 'Solidity', 'Move', 'Java', 'Kotlin', 'Swift', 'C++', 'C', 'C#', 'Ruby', 'PHP', 'Dart']
 
 const EXERCISE = { pushups: 'push-ups', situps: 'sit-ups', squats: 'squats' } as const
-const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
 const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`)
 
 /** What each verification method checks automatically, as matrix rows. */
@@ -124,7 +124,7 @@ function autoRows(p: Provider, m: MatrixInput): MatrixRow[] {
     }
     case 'Reading': {
       const r = v.reading
-      const pages = r?.plan.length ? `${Math.round(r.plan.reduce((s, [a, b]) => s + b - a + 1, 0) / r.plan.length)} pages a day` : 'the day’s pages'
+      const pages = r?.plan.length ? `${plural(Math.round(r.plan.reduce((s, [a, b]) => s + b - a + 1, 0) / r.plan.length), 'page')} a day` : 'the day’s pages'
       return [
         auto('read', `Read ${pages} of ${r?.bookTitle || 'the book'} for ${r?.minMinutes ?? 30}+ minutes`, 'The Stake-Sync reader', 'Time only counts with the reader open. A “still reading?” check pops up every 10 minutes; miss it and the timer pauses.'),
         auto('quiz', `Pass the day’s quiz with ${r?.passPercent ?? 60}% or more`, r?.quiz === 'host' ? 'Questions set by the host' : 'Questions written by AI from the day’s pages', `${r?.attempts ?? 2} ${(r?.attempts ?? 2) === 1 ? 'try' : 'tries'} a day.`),
@@ -184,7 +184,7 @@ export function outcomes(m: MatrixInput & { freeStrikes: number; penalties: numb
     }
   const misses = m.mode === 'days' ? m.durationDays - (m.requiredDays ?? m.durationDays) : 0
   return {
-    success: m.mode === 'days' ? `Meet every required rule on at least ${m.requiredDays ?? m.durationDays} of ${m.durationDays} days.` : `Reach ${plural(m.targetCount ?? 0, m.countUnit ?? 'unit')} by the end.`,
+    success: m.mode === 'days' ? `Meet every required rule on at least ${m.requiredDays ?? m.durationDays} of ${plural(m.durationDays, 'day')}.` : `Reach ${plural(m.targetCount ?? 0, m.countUnit ?? 'unit')} by the end.`,
     failure:
       m.mode === 'days'
         ? `Missing more than ${plural(misses, 'day')}. A day counts as missed when any required rule isn’t met.`

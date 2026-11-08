@@ -1,13 +1,14 @@
 import { Check, Copy, Crosshair, Eye, Lock, Plus, Search, ShieldCheck, Snowflake, Swords, Trash2, Users, X } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { AddMoneySheet } from '../../components/AddMoneySheet'
+import { BuyCreditsSheet } from '../../components/BuyCreditsSheet'
 import { Strikes } from '../../components/DayGrid'
 import { Avatar, Button, Field, ProviderMark, Tag, Toggle } from '../../components/ui'
 import { categories } from '../../data/categories'
 import { POST_PLATFORMS, PROVIDERS, providerKey, type Place, type PostPlatform, type Category, type ChessSettings, type Challenge, type Criterion, type Exercise, type Privacy, type Provider, type VerificationSettings } from '../../data/types'
 import { AtStake, RulesMatrix } from '../../components/RulesMatrix'
 import { LANGUAGES, matrixRows, outcomes, type MatrixInput } from '../../lib/matrix'
-import { cx, usd } from '../../lib/format'
+import { cx, usd, plural } from '../../lib/format'
 import { FEES, feesText } from '../../lib/fees'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
 import { inputClass } from '../../lib/styles'
@@ -225,7 +226,7 @@ const IDEAS: { draft: Partial<Draft> }[] = [
 function ideaSummary(i: Partial<Draft>) {
   const p = i.provider!
   const unit = (p === 'Chess.com' || p === 'Lichess') && i.chess?.winsOnly ? 'wins' : templates[p].unit
-  return `${providerLabel(p)} · ${i.mode === 'count' ? `${i.target} ${unit} in ${i.duration} days` : `${i.required} of ${i.duration} days`}`
+  return `${providerLabel(p)} · ${i.mode === 'count' ? `${i.target} ${unit} in ${plural(i.duration ?? 0, 'day')}` : `${i.required} of ${plural(i.duration ?? 0, 'day')}`}`
 }
 
 const LENGTHS = [1, 3, 7, 14, 21, 30, 56, 75, 90, 100]
@@ -395,8 +396,8 @@ const initial: Draft = {
   duration: 30,
   required: 25,
   target: 20,
-  // A week from today, so a new challenge has time to fill up.
-  start: new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10),
+  // Empty on purpose: the host picks the start date.
+  start: '',
   stakeMode: 'fixed',
   stake: 10,
   range: [5, 50],
@@ -469,18 +470,25 @@ function neededDays(d: Draft) {
 /** The headline requirement, built from the matrix so it says exactly what's checked. */
 function requirementText(d: Draft) {
   const t = templates[d.provider]
-  if (d.mode !== 'days') return `${d.target} ${t.count} in ${d.duration} days`
+  if (d.mode !== 'days') return `${d.target} ${t.count} in ${plural(d.duration, 'day')}`
   const rows = matrixRows(draftMatrix(d)).filter((r) => r.kind !== 'self' && r.required)
   const first = rows[0]?.rule ?? `${t.days[0].toUpperCase()}${t.days.slice(1)}`
   const scope = rows
     .slice(1)
     .filter((r) => r.key.startsWith('gh-'))
     .map((r) => r.rule.replace(/^Changes are in /, 'in ').replace(/^Changes touch /, 'touching ').replace(/^Commits go to /, 'to '))
-  return `${first}${scope.length ? `, ${scope.join(', ')}` : ''}, on at least ${neededDays(d)} of ${d.duration} days`
+  return `${first}${scope.length ? `, ${scope.join(', ')}` : ''}, on at least ${neededDays(d)} of ${plural(d.duration, 'day')}`
 }
 
 /** Credit stakes only count with a stake; without one there's nothing to pay in. */
 const inCredits = (d: Draft) => Boolean(d.credits) && d.stakeMode !== 'none'
+/**
+ * Where a sponsor pool can exist: bought-credit challenges (paid from bought credits), or USDC ones
+ * once real money is on. Welcome credits are play money and 1-on-1s are winner-takes-all, so neither has one.
+ */
+const poolAllowed = (d: Draft, realMoney: boolean) => d.format !== 'duel' && (inCredits(d) ? d.creditPool === 'bought' : realMoney)
+/** A pool amount in the challenge's own unit. */
+const poolText = (d: Draft, n = d.pool) => (inCredits(d) ? plural(n, 'credit') : usd(n))
 
 function verificationLevel(d: Draft) {
   const top = d.stakeMode === 'none' || inCredits(d) ? 0 : d.stakeMode === 'range' ? d.range[1] : d.stake
@@ -508,6 +516,7 @@ const earliestStart = (provider?: Provider) => {
 
 /** Why the start date can't be used, or null. Checked on the date's own step and again before publishing. */
 function startProblem(start: string, provider?: Provider) {
+  if (!start) return 'Pick a start date.'
   const min = earliestStart(provider)
   if (start < min)
     return provider === 'Reading'
@@ -619,10 +628,17 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
   const [topUp, setTopUp] = useState(false)
   // The idea picked in this session; nothing is selected until someone picks one.
   const [picked, setPicked] = useState<string | null>(null)
-  // Credits only until mainnet: every stake is in credits and there are no sponsor pools.
+  // Credits only until real money is on: every stake is in credits.
   useEffect(() => {
-    if (!ledger.realMoney && (!d.credits || d.pool > 0)) setD((v) => ({ ...v, credits: true, pool: 0 }))
-  }, [ledger.realMoney, d.credits, d.pool])
+    if (!ledger.realMoney && !d.credits) setD((v) => ({ ...v, credits: true }))
+  }, [ledger.realMoney, d.credits])
+  // Drop a pool the challenge can't have any more (e.g. switched to welcome credits or a 1-on-1).
+  const canPool = poolAllowed(d, ledger.realMoney)
+  useEffect(() => {
+    if (!canPool && d.pool > 0) setD((v) => ({ ...v, pool: 0 }))
+  }, [canPool, d.pool])
+  // Credit pools come from bought credits; USDC pools from the wallet.
+  const poolBalance = inCredits(d) ? ledger.creditsBought : ledger.available
 
   // Autosave, so “you can save and come back” is actually true.
   useEffect(() => {
@@ -680,18 +696,25 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
               ? 'Name the place and save its location (tap “I’m here” while you’re there), or let each person pick their own.'
               : null,
     Stake:
-      d.stakeMode === 'range' && d.range[0] >= d.range[1]
+      inCredits(d) && !d.creditPool
+        ? 'Choose welcome credits or bought credits.'
+        : d.stakeMode === 'range' && d.range[0] >= d.range[1]
         ? 'The highest stake has to be more than the lowest.'
         : d.provider === 'Friends' && d.stakeMode !== 'none' && !inCredits(d) && (d.stakeMode === 'range' ? d.range[1] : d.stake) > FRIEND_MAX_STAKE
           ? `Members confirm each other’s days here, so stakes go up to $${FRIEND_MAX_STAKE}.`
           : null,
     Strikes: null,
-    Rewards: !inCredits(d) && d.pool > ledger.available ? `Your sponsor pool (${usd(d.pool)}) is more than your balance (${usd(ledger.available, { cents: true })}). Lower it or add money.` : null,
+    Rewards:
+      canPool && d.pool > poolBalance
+        ? `Your sponsor pool (${poolText(d)}) is more than your ${inCredits(d) ? 'bought credits' : 'balance'} (${inCredits(d) ? plural(poolBalance, 'credit') : usd(poolBalance, { cents: true })}). Lower it or ${inCredits(d) ? 'buy credits' : 'add money'}.`
+        : null,
     Review: unverifiedHost
       ? `${unverifiedHost.name} isn’t verified yet. Go back to Basics and choose “Just me”.`
       : startProblem(d.start, d.provider)
         ? `${startProblem(d.start, d.provider)} Go back to Requirement to change it.`
-      : !inCredits(d) && d.pool > ledger.available ? `Your sponsor pool is more than your balance. Go back to Rewards to lower it.` : !agreed ? 'Tick the box to agree to the challenge rules and terms.' : null,
+      : inCredits(d) && !d.creditPool
+        ? 'Choose welcome or bought credits. Go back to Stake to pick one.'
+      : canPool && d.pool > poolBalance ? `Your sponsor pool is more than your ${inCredits(d) ? 'bought credits' : 'balance'}. Go back to Rewards to lower it.` : !agreed ? 'Tick the box to agree to the challenge rules and terms.' : null,
   }
   const valid = Object.fromEntries(steps.map((s) => [s, why[s] === null])) as Record<Step, boolean>
 
@@ -734,11 +757,11 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         stakeMode: d.stakeMode,
         ...(d.stakeMode === 'fixed' ? { stake: d.stake } : d.stakeMode === 'range' ? { range: d.range } : {}),
-        ...(inCredits(d) ? { currency: 'credits', creditPool: d.creditPool ?? 'welcome' } : {}),
+        ...(inCredits(d) ? { currency: 'credits', creditPool: d.creditPool } : {}),
         preset: d.preset,
         freeze: d.freeze,
         ...(d.freeze ? { freezeDays: d.freezeDays } : {}),
-        ...(d.pool > 0 && !inCredits(d) ? { pool: d.pool } : {}),
+        ...(d.pool > 0 && canPool ? { pool: d.pool } : {}),
         forfeits: d.forfeits,
         chat: d.chat,
       }
@@ -844,8 +867,8 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
             {step === 'Rules' && <RulesStep d={d} set={set} />}
             {step === 'Stake' && <StakeStep d={d} set={set} realMoney={ledger.realMoney} />}
             {step === 'Strikes' && <StrikesStep d={d} set={set} />}
-            {step === 'Rewards' && <Rewards d={d} set={set} available={ledger.available} onAddMoney={() => setTopUp(true)} realMoney={ledger.realMoney} />}
-            {step === 'Review' && <Review d={d} available={ledger.available} agreed={agreed} onAgree={setAgreed} />}
+            {step === 'Rewards' && <Rewards d={d} set={set} available={poolBalance} onAddMoney={() => setTopUp(true)} realMoney={ledger.realMoney} />}
+            {step === 'Review' && <Review d={d} available={poolBalance} agreed={agreed} onAgree={setAgreed} />}
           </div>
           <div className="sticky bottom-16 z-10 -mx-5 mt-10 flex items-center justify-between gap-3 rounded-b-3xl border-t border-line bg-surface px-5 py-4 sm:-mx-8 sm:px-8 md:bottom-0">
             <Button variant="ghost" onClick={() => go(i - 1)} disabled={i === 0}>
@@ -874,7 +897,7 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
         </div>
         <Preview d={d} hosts={hosts} />
       </div>
-      {topUp && <AddMoneySheet need={Math.max(0, d.pool - ledger.available)} onClose={() => setTopUp(false)} />}
+      {topUp && (inCredits(d) ? <BuyCreditsSheet onClose={() => setTopUp(false)} /> : <AddMoneySheet need={Math.max(0, d.pool - ledger.available)} onClose={() => setTopUp(false)} />)}
     </div>
   )
 }
@@ -1446,7 +1469,7 @@ function NameSuggestion({ d, set }: { d: Draft; set: SetFn }) {
     s.format === 'duel' && '1 on 1',
     s.category,
     s.provider && (s.provider === 'Photo' ? 'checked with a daily photo' : s.provider === 'Friends' ? 'confirmed by friends' : s.provider === 'Check-in' ? 'checked by location' : s.provider === 'Post' ? `checked from your posts${s.post?.tag ? ` with ${s.post.tag}` : ''}` : `checked with ${s.provider}`),
-    s.duration && `${s.duration} days`,
+    s.duration && plural(s.duration, 'day'),
   ].filter(Boolean)
   return (
     <div className="-mt-3 flex flex-col gap-3 rounded-2xl bg-cobalt-soft p-3 pl-4 ring-1 ring-cobalt/40 sm:flex-row sm:items-center">
@@ -1510,7 +1533,7 @@ function Requirement({ d, set }: { d: Draft; set: SetFn }) {
               set('duration', n)
               if (d.required > n) set('required', Math.round(n * 0.85))
             }}
-            options={LENGTHS.map((n) => ({ value: String(n), label: `${n} days` }))}
+            options={LENGTHS.map((n) => ({ value: String(n), label: plural(n, 'day') }))}
           />
         </Field>
         <Field label="Starts">
@@ -1549,7 +1572,7 @@ function Requirement({ d, set }: { d: Draft; set: SetFn }) {
 function StakeStep({ d, set, realMoney }: { d: Draft; set: SetFn; realMoney: boolean }) {
   return (
     <div className="space-y-6">
-      <StepHead title="What’s at stake" intro="Stakes are returned to everyone who finishes. They sit in escrow, never with you or us." />
+      <StepHead title="What’s at stake" intro="Stakes are in credits and come back to everyone who finishes. They’re locked to this challenge’s rules until it settles." />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-3">
         {(
           [
@@ -1570,15 +1593,15 @@ function StakeStep({ d, set, realMoney }: { d: Draft; set: SetFn; realMoney: boo
           <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
             {realMoney ? (
               <Choice on={!d.credits} onClick={() => set('credits', false)}>
-                <span className="block font-semibold">Real money</span>
-                <span className="text-sm text-slate">Real money, held in escrow</span>
+                <span className="block font-semibold">On-chain USDC</span>
+                <span className="text-sm text-slate">USDC stakes in an on-chain escrow</span>
               </Choice>
             ) : (
               <div aria-disabled className="rounded-2xl p-4 opacity-60">
                 <span className="block font-semibold">
-                  Real money <span className="ml-1 text-xs text-gold-ink">Coming soon</span>
+                  On-chain USDC <span className="ml-1 text-xs text-gold-ink">Coming soon</span>
                 </span>
-                <span className="text-sm text-slate">USDC stakes, held in escrow</span>
+                <span className="text-sm text-slate">USDC stakes in an on-chain escrow</span>
               </div>
             )}
             <Choice on={Boolean(d.credits)} onClick={() => set('credits', true)}>
@@ -1593,13 +1616,13 @@ function StakeStep({ d, set, realMoney }: { d: Draft; set: SetFn; realMoney: boo
           <legend className="text-sm font-semibold">Which credits</legend>
           <p className="mt-0.5 text-sm text-slate">Everyone stakes the same kind. The two never mix.</p>
           <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
-            <Choice on={(d.creditPool ?? 'welcome') === 'welcome'} onClick={() => set('creditPool', 'welcome')}>
+            <Choice on={d.creditPool === 'welcome'} onClick={() => set('creditPool', 'welcome')}>
               <span className="block font-semibold">Welcome credits</span>
               <span className="text-sm text-slate">Free play money. Winnings stay welcome credits</span>
             </Choice>
             <Choice on={d.creditPool === 'bought'} onClick={() => set('creditPool', 'bought')}>
               <span className="block font-semibold">Bought credits</span>
-              <span className="text-sm text-slate">Real money: winnings can be withdrawn, and joiners need a checked account</span>
+              <span className="text-sm text-slate">Bought with naira or USDC. Winnings can be withdrawn, and joiners need a checked account</span>
             </Choice>
           </div>
         </fieldset>
@@ -1667,7 +1690,7 @@ function StrikesStep({ d, set }: { d: Draft; set: SetFn }) {
       {d.stakeMode === 'none' && (
         <p className="text-sm text-slate">
           With no stake, penalties don’t apply. Once the free strikes are used, the next miss takes a participant out of the challenge.
-          {d.mode === 'days' && ` They need ${neededDays(d)} of ${d.duration} days.`}
+          {d.mode === 'days' && ` They need ${neededDays(d)} of ${plural(d.duration, 'day')}.`}
         </p>
       )}
       <div className="flex items-start justify-between gap-6 rounded-2xl bg-ground p-4">
@@ -1697,35 +1720,59 @@ function StrikesStep({ d, set }: { d: Draft; set: SetFn }) {
 
 function Rewards({ d, set, available, onAddMoney, realMoney }: { d: Draft; set: SetFn; available: number; onAddMoney: () => void; realMoney: boolean }) {
   const over = d.pool > available
+  const credits = inCredits(d)
+  // Why there's no pool here, if there can't be one.
+  const none =
+    d.format === 'duel'
+      ? '1-on-1s don’t have a sponsor pool: the winner takes the other person’s stake.'
+      : credits && d.creditPool !== 'bought'
+        ? d.creditPool === 'welcome'
+          ? 'Welcome-credit challenges don’t have a sponsor pool. To add one, choose bought credits on the Stake step.'
+          : 'Choose bought credits on the Stake step to add a sponsor pool.'
+        : !credits && !realMoney
+          ? 'Sponsor pools are paid in bought credits. Set a stake in bought credits on the Stake step to add one.'
+          : null
   return (
     <div className="space-y-6">
       <StepHead title="Rewards" intro="Finishers always get their stake back. Add a sponsor pool to give them something extra." />
-      {inCredits(d) || !realMoney ? (
-        <p className="rounded-2xl bg-ground p-4 text-[15px]">{realMoney ? 'Sponsor pools are real money, so credit challenges don’t have one.' : 'Sponsor pools are real money and are coming soon.'}</p>
+      {none ? (
+        <p className="rounded-2xl bg-ground p-4 text-[15px]">{none}</p>
       ) : (
         <>
-          <Field label="Sponsor pool" hint={`Funded from your balance when you publish. You have ${usd(available, { cents: true })}.`}>
+          <Field
+            label="Sponsor pool"
+            hint={
+              credits
+                ? `Paid from your bought credits when you publish. You have ${plural(available, 'bought credit')}.${d.host !== 'me' ? ` Organizations add a ${FEES.orgSponsorPct}% fee on top.` : ''} If nobody finishes or you cancel, it comes back to you.`
+                : `Funded from your balance when you publish. You have ${usd(available, { cents: true })}.`
+            }
+          >
             <div className="relative max-w-64">
-              <span className="absolute top-1/2 left-4 -translate-y-1/2 font-display text-lg font-semibold text-slate">$</span>
+              {!credits && <span className="absolute top-1/2 left-4 -translate-y-1/2 font-display text-lg font-semibold text-slate">$</span>}
               <input
                 inputMode="numeric"
                 value={d.pool || ''}
                 onChange={(e) => set('pool', Number(e.target.value.replace(/\D/g, '')) || 0)}
                 placeholder="0"
+                aria-label={credits ? 'Sponsor pool in credits' : 'Sponsor pool in dollars'}
                 aria-invalid={over}
-                className={cx(inputClass, 'pl-8 font-display text-lg font-semibold tabular', over && 'ring-miss')}
+                className={cx(inputClass, 'font-display text-lg font-semibold tabular', credits ? 'pr-20' : 'pl-8', over && 'ring-miss')}
               />
+              {credits && <span className="absolute top-1/2 right-4 -translate-y-1/2 text-sm font-semibold text-slate">credits</span>}
             </div>
           </Field>
           {over && (
             <p className="-mt-3 text-sm text-miss">
-              That’s more than your balance.{' '}
+              That’s more than your {credits ? 'bought credits' : 'balance'}.{' '}
               <button type="button" onClick={onAddMoney} className="font-semibold underline">
-                Add money
+                {credits ? 'Buy credits' : 'Add money'}
               </button>{' '}
               or lower the pool.
             </p>
           )}
+          {credits ? (
+            <p className="text-sm text-slate">Split equally between everyone who finishes, and paid as bought credits they can withdraw.</p>
+          ) : (
           <fieldset>
             <legend className="text-sm font-semibold">How the pool is split</legend>
             <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
@@ -1739,6 +1786,7 @@ function Rewards({ d, set, available, onAddMoney, realMoney }: { d: Draft; set: 
               </Choice>
             </div>
           </fieldset>
+          )}
         </>
       )}
       {d.stakeMode !== 'none' && (
@@ -2267,7 +2315,7 @@ function LeetcodeProblems({ d, set }: { d: Draft; set: SetFn }) {
       </fieldset>
       {d.lcSource !== 'any' && <p className="rounded-2xl bg-cobalt-soft p-3 text-sm text-cobalt-deep">Everyone gets the day’s problems each morning, in the app and by email. A day counts once each one has an accepted submission that day.</p>}
       {d.lcSource === 'list' && (
-        <Field label={`Problems for each day (${parsed.days.length} of ${d.duration} days)`} hint="One line per day. Paste LeetCode links or problem names; put several on a line, separated by commas, for more than one a day.">
+        <Field label={`Problems for each day (${parsed.days.length} of ${plural(d.duration, 'day')})`} hint="One line per day. Paste LeetCode links or problem names; put several on a line, separated by commas, for more than one a day.">
           <textarea
             rows={8}
             value={d.lcList}
@@ -2360,11 +2408,11 @@ function rulesList(d: Draft): [string, string][] {
   const p = presets[d.preset]
   return [
     ['Requirement', requirementText(d)],
-    ['Starts', new Date(d.start).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })],
-    ['Stake', d.stakeMode === 'none' ? 'No stake' : `${d.stakeMode === 'fixed' ? usd(d.stake) : `${usd(d.range[0])}–${usd(d.range[1])}`}${inCredits(d) ? (d.creditPool === 'bought' ? ' in bought credits' : ' in welcome credits') : ''}`],
+    ['Starts', d.start ? new Date(`${d.start}T00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) : 'Not picked yet'],
+    ['Stake', d.stakeMode === 'none' ? 'No stake' : `${d.stakeMode === 'fixed' ? usd(d.stake) : `${usd(d.range[0])}–${usd(d.range[1])}`}${inCredits(d) ? (d.creditPool === 'bought' ? ' in bought credits' : d.creditPool === 'welcome' ? ' in welcome credits' : ' in credits (kind not chosen)') : ''}`],
     ['Strikes', d.stakeMode === 'none' ? `${p.name}: ${p.free} free, then the next miss is out` : `${p.name}: ${p.free} free, then ${p.penalties.join('%, ')}%`],
-    ['Freeze', d.freeze ? `Up to ${d.freezeDays} days, once` : 'Not allowed'],
-    ['Sponsor pool', d.pool && !inCredits(d) ? `${usd(d.pool)}, ${d.split === 'equal' ? 'equal shares' : 'by progress'}` : 'None'],
+    ['Freeze', d.freeze ? `Up to ${plural(d.freezeDays, 'day')}, once` : 'Not allowed'],
+    ['Sponsor pool', d.pool ? (inCredits(d) ? `${poolText(d)}, equal shares` : `${usd(d.pool)}, ${d.split === 'equal' ? 'equal shares' : 'by progress'}`) : 'None'],
     ['Verification', `${d.provider}, ${verificationLevel(d)} level`],
     ['Who can join', d.format === 'duel' ? '1 on 1: you and one person with your code' : d.privacy === 'public' ? 'Anyone' : d.privacy === 'private' ? 'Private: only people with your link or code' : 'Organization members only'],
     ['Fees', feesText(d.stakeMode !== 'none', inCredits(d))],
@@ -2389,10 +2437,19 @@ function Review({ d, available, agreed, onAgree }: { d: Draft; available: number
           </div>
         ))}
       </dl>
-      {d.pool > 0 && !inCredits(d) && (
+      {d.pool > 0 && (
         <div className="rounded-2xl bg-ground p-4 text-[15px]">
-          Publishing moves <span className="font-semibold">{usd(d.pool)}</span> from your balance into this challenge’s escrow.
-          Balance after: <span className="font-semibold tabular">{usd(available - d.pool, { cents: true })}</span>.
+          {inCredits(d) ? (
+            <>
+              Publishing takes <span className="font-semibold">{poolText(d)}</span> from your bought credits for the sponsor pool{d.host !== 'me' ? `, plus the ${FEES.orgSponsorPct}% organization fee` : ''}. Bought credits after:{' '}
+              <span className="font-semibold tabular">{plural(Math.max(0, available - d.pool), 'credit')}</span>.
+            </>
+          ) : (
+            <>
+              Publishing moves <span className="font-semibold">{usd(d.pool)}</span> from your balance into this challenge’s escrow.
+              Balance after: <span className="font-semibold tabular">{usd(available - d.pool, { cents: true })}</span>.
+            </>
+          )}
         </div>
       )}
       <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-surface p-4 text-[15px] ring-1 ring-line">
@@ -2456,7 +2513,7 @@ function Preview({ d, hosts }: { d: Draft; hosts: MyOrg[] }) {
           </div>
           <div>
             <dt className="text-slate">Pool</dt>
-            <dd className="font-display text-base font-semibold text-gold-ink tabular">{d.pool && !inCredits(d) ? usd(d.pool) : '–'}</dd>
+            <dd className="font-display text-base font-semibold text-gold-ink tabular">{d.pool ? poolText(d) : '–'}</dd>
           </div>
           <div>
             <dt className="text-slate">Length</dt>
@@ -2498,9 +2555,9 @@ function Published({ d, root, created }: { d: Draft; root: RefObject<HTMLDivElem
         <h1 className="mt-6 text-4xl font-bold">{d.title} is live</h1>
         <p className="mt-3 text-lg text-slate">
           {d.privacy === 'public' ? 'It’s listed in Explore now.' : 'Share the link or code with the people you want in.'}
-          {d.pool > 0 && !created && ` ${usd(d.pool)} is in escrow for the sponsor pool.`}
+          {d.pool > 0 && (inCredits(d) ? ` Its sponsor pool holds ${poolText(d)}.` : !created && ` ${usd(d.pool)} is in escrow for the sponsor pool.`)}
         </p>
-        {created && d.pool > 0 && <FundPool id={created.id} amount={d.pool} org={d.host === 'me' ? undefined : d.host} />}
+        {created && d.pool > 0 && !inCredits(d) && <FundPool id={created.id} amount={d.pool} org={d.host === 'me' ? undefined : d.host} />}
         <div className="mt-8 space-y-2 text-left">
           <div className="flex items-center gap-2 rounded-2xl bg-surface p-2 pl-4">
             <span className="min-w-0 flex-1 truncate text-[15px]">{link}</span>

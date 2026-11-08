@@ -2,7 +2,6 @@ import { Link } from 'react-router'
 import { LegalPage, type LegalSection } from '../../components/LegalPage'
 
 // Drafts written for Stake-Sync's product model. They must be reviewed by counsel before launch.
-const UPDATED = 'October 30, 2026'
 
 const terms: LegalSection[] = [
   {
@@ -81,24 +80,33 @@ const terms: LegalSection[] = [
   },
   {
     id: 'stakes',
-    title: 'Stakes and escrow',
+    title: 'Credits and stakes',
     body: (
       <>
         <p>
-          A stake is commitment collateral in USDC that you choose to put into a challenge. When you join a staked
-          challenge, your stake moves from your balance into an escrow account controlled by the Stake-Sync program on the
-          Solana blockchain.
+          Stake-Sync runs on credits. One credit is worth one US dollar. There are two kinds, and they never mix in a
+          challenge:
         </p>
         <ul>
-          <li>We do not take custody of escrowed stakes, and our staff have no ability to withdraw them.</li>
-          <li>The program releases stakes only according to the rules that applied when the challenge began.</li>
-          <li>A stake is not a deposit, investment, savings product or wager on an outcome you don’t control.</li>
-          <li>Your stake is returned if you complete the challenge, less any penalties the rules allow.</li>
+          <li>
+            <strong>Bought credits</strong> are paid for, in naira or USDC. They, and anything you win in a bought-credit
+            challenge, can be withdrawn.
+          </li>
+          <li>
+            <strong>Welcome credits</strong> are a free gift for trying challenges. They are play money: they can’t be
+            withdrawn, sold or transferred, and winnings from welcome-credit challenges stay welcome credits.
+          </li>
         </ul>
         <p>
-          Transactions on Solana are generally final and irreversible. Make sure you understand a challenge’s rules before
-          you stake.
+          A stake is commitment collateral, in credits, that you choose to put into a challenge. When you join, your stake
+          is taken from your credits and locked to that challenge.
         </p>
+        <ul>
+          <li>A locked stake is paid out only according to the rules that applied when the challenge began.</li>
+          <li>Your stake is returned if you complete the challenge, less any penalties the rules allow.</li>
+          <li>If a challenge is cancelled before it starts, every stake and joining fee is returned in full.</li>
+          <li>A stake is not a deposit, investment, savings product or wager on an outcome you don’t control.</li>
+        </ul>
       </>
     ),
   },
@@ -153,8 +161,9 @@ const terms: LegalSection[] = [
           estimate shown before a challenge ends is only an estimate; the final amount is set when the challenge settles.
         </p>
         <p>
-          After settlement, the amount you can withdraw is shown as “Ready to claim”. You are responsible for any taxes
-          that apply to rewards you receive.
+          When a challenge settles, your stake (less any penalty) and your reward are added to your credits
+          automatically, in the same kind of credits the challenge used. You are responsible for any taxes that apply to
+          rewards you receive.
         </p>
       </>
     ),
@@ -170,38 +179,38 @@ const terms: LegalSection[] = [
         </p>
         <p>
           A moderator reviews the verification data and the provider’s information, and may ask you for more evidence. They
-          will either approve the result as complete or confirm the failure. Moderators can’t move escrowed funds; they can
-          only record the outcome the program then acts on.
+          will either approve the result as complete or confirm the failure. Moderators can’t move stakes; they only record
+          the outcome, and the challenge then settles under its rules.
         </p>
       </>
     ),
   },
   {
     id: 'payments',
-    title: 'Adding and withdrawing money',
+    title: 'Buying credits and withdrawing',
     body: (
       <>
-        <p>
-          Money goes in and out of Stake-Sync only as USDC on the Solana network. You add it by sending USDC to your
-          wallet address (for example from an exchange) or by connecting your own Solana wallet, and you withdraw by
-          sending it to a Solana address you choose. Stake-Sync doesn’t convert local currency.
-        </p>
+        <p>You can buy credits in two ways. Prices are shown before you pay.</p>
         <ul>
           <li>
-            <strong>Check the network.</strong> USDC sent on another network, or any other coin, may be lost, and we can’t
-            recover it.
+            <strong>In naira,</strong> by card (processed by Paystack) or by bank transfer. Card details go to Paystack,
+            not to us.
           </li>
           <li>
-            <strong>Your own Solana wallet.</strong> You approve each transaction in your wallet. You are responsible for
-            keeping your wallet and recovery phrase secure; we can’t recover them for you.
-          </li>
-          <li>
-            <strong>Exchanges.</strong> Buying, selling or withdrawing USDC on an exchange is between you and that exchange.
-            Its terms, fees and identity checks apply.
+            <strong>In USDC on the Stellar network,</strong> sent to the address shown in the app with your own memo. One
+            USDC buys one credit. USDC sent on another network, without the memo, or any other coin may not be credited,
+            and we may not be able to recover it.
           </li>
         </ul>
         <p>
-          Stake-Sync pays the Solana network fees for actions in the app. Withdrawals may take time to arrive.
+          You can withdraw bought credits to a Nigerian bank account in naira, or as USDC to a Stellar address you choose.
+          New payout details wait a short period before money can go to them. Each withdrawal is checked and sent within 2–3
+          working days, and you can cancel a request until it is approved. Where you withdraw in a different currency from
+          the one you paid in, we convert at the rate shown before you confirm.
+        </p>
+        <p>
+          Buying, selling or withdrawing USDC on an exchange is between you and that exchange; its terms, fees and identity
+          checks apply. Stellar transactions are final once sent.
         </p>
       </>
     ),
@@ -214,16 +223,16 @@ const terms: LegalSection[] = [
         <p>Stake-Sync charges two fees on challenges with stakes. Both are shown before you join and are part of the rules you accept:</p>
         <ul>
           <li>
-            <strong>Joining fee:</strong> 2% on top of your stake. A $20 stake costs $20.40. It’s held in escrow with
-            your stake and refunded in full if the challenge is cancelled.
+            <strong>Joining fee:</strong> 2% on top of your stake. A 20-credit stake costs 20.40 credits. It’s refunded
+            in full if the challenge is cancelled.
           </li>
           <li>
             <strong>Share of forfeits:</strong> of the stakes and penalties forfeited by people who miss days, Stake-Sync keeps
-            10% and everyone who finishes shares the other 90% equally. If nobody finishes, the forfeits go to Stake-Sync.
+            60% and everyone who finishes shares the other 40% equally. If nobody finishes, the forfeits go to Stake-Sync.
           </li>
           <li>
             <strong>Organization sponsor pools:</strong> organizations pay 5% on top of what they put in a challenge’s
-            pool. A $1,000 pool costs $1,050. The fee is refunded in full if the challenge is cancelled.
+            pool. A 1,000-credit pool costs 1,050 credits. The fee is refunded in full if the challenge is cancelled.
           </li>
         </ul>
         <p>
@@ -231,7 +240,7 @@ const terms: LegalSection[] = [
           sponsor prize money always goes in full to the people who finish. Because part of our revenue comes from forfeits,
           we earn more when people don’t finish; that’s why the rules, the strike limits and every result are fixed and
           checkable before and after you join. Fees for a challenge never change once it has started. Any fees your exchange
-          charges to buy, sell or withdraw USDC are separate (see “Adding and withdrawing money”).
+          charges to buy, sell or withdraw USDC are separate (see “Buying credits and withdrawing”).
         </p>
       </>
     ),
@@ -265,7 +274,9 @@ const terms: LegalSection[] = [
       <p>
         Organizations that run challenges or sponsor rewards agree to these Terms and to any separate organization agreement.
         Organizations are responsible for their challenges, announcements and how they moderate their communities. Sponsor
-        funds are held in escrow and paid out according to the challenge’s distribution rules.
+        pools are paid in bought credits when the challenge is published. They are shared equally by everyone who
+        finishes, returned to the sponsor if nobody finishes, and returned with the organization fee if the challenge is
+        cancelled.
       </p>
     ),
   },
@@ -274,21 +285,21 @@ const terms: LegalSection[] = [
     title: 'Risks you should understand',
     body: (
       <ul>
-        <li>Blockchain transactions are irreversible, and networks can be congested or unavailable.</li>
-        <li>Smart contracts can contain bugs, even after audits.</li>
         <li>
-          <strong>Your balance is in USDC, which follows the US dollar.</strong> It isn’t affected by your local currency’s
-          inflation, but it is affected by US dollar inflation, and its value in your local currency rises and falls with the
-          exchange rate.
+          <strong>Credits are not money in a bank.</strong> They are not a deposit, not legal tender and not covered by
+          deposit insurance. Only bought credits can be withdrawn.
         </li>
         <li>
-          <strong>USDC is issued by Circle, a private company,</strong> and is meant to be backed one-to-one by US dollars. It
-          is not legal tender, not a bank deposit and not covered by deposit insurance. Its price has briefly fallen below one
-          dollar before (in March 2023, during a US bank failure), and Circle can freeze USDC held at a specific address when
-          required by law.
+          <strong>Credits are priced in US dollars.</strong> Their value in naira rises and falls with the exchange rate,
+          so the naira amount you withdraw may differ from what you paid.
+        </li>
+        <li>
+          <strong>USDC is issued by Circle, a private company,</strong> and is meant to be backed one-to-one by US dollars.
+          It is not legal tender, its price has briefly fallen below one dollar before, and Circle can freeze USDC held at an
+          address when required by law. Stellar transactions are irreversible.
         </li>
         <li>Verification providers may change or remove the data we rely on.</li>
-        <li>Laws about digital assets are changing and may affect which features are available to you.</li>
+        <li>Laws about digital assets and online challenges are changing and may affect which features are available to you.</li>
       </ul>
     ),
   },
@@ -379,8 +390,10 @@ const privacy: LegalSection[] = [
           summaries. We never post to these accounts.
         </p>
         <p>
-          <strong>Wallet information:</strong> your public wallet address and on-chain activity related to Stake-Sync. We
-          never ask for, see or store your recovery phrase or private keys.
+          <strong>Payment information:</strong> your credit purchases and withdrawals, the bank account or Stellar address
+          you withdraw to, and the deposit memo we give you. Card payments are handled by Paystack; we never see your full
+          card number. If you send USDC, we see the sending Stellar address. We never ask for a wallet’s recovery phrase or
+          private keys.
         </p>
         <p>
           <strong>Usage and device information:</strong> pages and features you use, approximate location from your IP
@@ -427,8 +440,8 @@ const privacy: LegalSection[] = [
           private, hide active challenges, hide amounts staked and appear anonymously on leaderboards in your settings.
         </p>
         <p>
-          <strong>Blockchain data is public and permanent.</strong> Transactions involving your wallet and the Stake-Sync
-          program are recorded on Solana, where anyone can see them and nobody, including us, can delete them.
+          <strong>Blockchain data is public and permanent.</strong> If you buy credits or withdraw with USDC, that
+          transfer is recorded on the Stellar network, where anyone can see it and nobody, including us, can delete it.
         </p>
       </>
     ),
@@ -447,7 +460,7 @@ const privacy: LegalSection[] = [
             export results.
           </li>
           <li>
-            <strong>Service providers</strong> that host our systems, send email and help us detect fraud, under contracts
+            <strong>Service providers</strong> that host our systems, process payments (Paystack), send email and help us detect fraud, under contracts
             that limit how they use your data.
           </li>
           <li>
@@ -464,8 +477,8 @@ const privacy: LegalSection[] = [
     body: (
       <p>
         We keep your data while your account is open. After you close it, we delete or anonymize it within a reasonable
-        period, except where we must keep records longer for legal, tax, anti-fraud or dispute reasons. On-chain records
-        can’t be deleted.
+        period, except where we must keep records longer for legal, tax, anti-fraud or dispute reasons. USDC transfers
+        recorded on the Stellar network can’t be deleted.
       </p>
     ),
   },
@@ -496,7 +509,7 @@ const privacy: LegalSection[] = [
     body: (
       <p>
         We encrypt sensitive data, protect access tokens for connected accounts, validate webhook signatures and monitor for
-        abuse. No system is perfectly secure, so please use a strong password and keep your wallet secure.
+        abuse. No system is perfectly secure, so please use a strong password and turn on every protection your account offers.
       </p>
     ),
   },
@@ -544,16 +557,16 @@ const privacy: LegalSection[] = [
 export function Terms() {
   return (
     <LegalPage
+      doc="terms"
       title="Terms and Conditions"
-      updated={UPDATED}
-      other={{ to: '/privacy', label: 'Privacy Policy' }}
       sections={terms}
-      summary={
-        <p>
-          The short version: you keep control of your money, stakes sit in escrow under rules you accept up front, a
-          provider outage never counts against you, and one person gets one account. The full terms are below.
-        </p>
-      }
+      summary="What you agree to when you use Stake-Sync: how credits, stakes, verification, rewards and disputes work, and what we each promise."
+      highlights={[
+        { title: 'Stakes are locked to rules', body: 'Your stake is in credits and paid out only by the rules you accepted before joining.' },
+        { title: 'Outages never count', body: 'If a provider is down, that day can’t count against you.' },
+        { title: 'Bought credits are yours', body: 'Bought credits and what you win with them can be withdrawn. Welcome credits are play money.' },
+        { title: 'One person, one account', body: 'Extra accounts to win more are not allowed and get closed.' },
+      ]}
     />
   )
 }
@@ -561,16 +574,16 @@ export function Terms() {
 export function Privacy() {
   return (
     <LegalPage
+      doc="privacy"
       title="Privacy Policy"
-      updated={UPDATED}
-      other={{ to: '/terms', label: 'Terms and Conditions' }}
       sections={privacy}
-      summary={
-        <p>
-          The short version: we read only the activity needed to verify your challenges, we never see your wallet’s private
-          keys, we don’t sell your data, and you control what’s public. On-chain transactions are public by nature.
-        </p>
-      }
+      summary="What we collect, why we need it, who we share it with and the choices you have."
+      highlights={[
+        { title: 'Only what verification needs', body: 'We read just the activity that proves your challenges. We never post to your accounts.' },
+        { title: 'We never see card numbers', body: 'Paystack handles card payments. We never ask for a wallet’s private keys.' },
+        { title: 'We don’t sell your data', body: 'Not to advertisers, not to anyone.' },
+        { title: 'You control what’s public', body: 'Make your profile private, hide amounts or appear anonymously on leaderboards.' },
+      ]}
     />
   )
 }

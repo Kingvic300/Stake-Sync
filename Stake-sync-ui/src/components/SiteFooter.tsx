@@ -86,7 +86,7 @@ export function SiteFooter() {
           <p>© 2026 Stake-Sync. All rights reserved.</p>
           <p className="flex items-center gap-2">
             <ShieldCheck size={16} className="text-calm" />
-            Stakes are locked in escrow. Nobody at Stake-Sync can move them.
+            Stakes are locked to each challenge’s rules, and those rules can’t change once people join.
           </p>
         </div>
       </div>

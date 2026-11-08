@@ -13,7 +13,7 @@ import { useApiData } from '../../lib/useApiData'
 import { RetryPanel } from '../../components/RetryPanel'
 import { PanelSkeleton } from '../../components/Skeleton'
 import type { Challenge, Participation } from '../../data/types'
-import { cx, shortDate, usd } from '../../lib/format'
+import { cx, shortDate, usd, plural } from '../../lib/format'
 import { gsap, useMotion } from '../../lib/gsap'
 import { useCountdown } from '../../lib/useCountdown'
 import { useAuth } from '../../auth/context'
@@ -177,7 +177,7 @@ function ChallengeProgress({ p, c, hosting, onChanged }: { p: Participation; c: 
               </>
             )}
           </div>
-          <div className="text-sm text-slate">{count ? c.countUnit : `${c.requiredDays} days needed`}</div>
+          <div className="text-sm text-slate">{count ? c.countUnit : `${plural(c.requiredDays ?? c.durationDays, 'day')} needed`}</div>
         </div>
       </header>
 
@@ -447,7 +447,7 @@ function FreezeSheet({ c, p, onClose, onConfirm }: { c: Challenge; p: Participat
       ) : (
         <>
           <p className="text-[15px] text-slate">
-            A freeze pauses your requirements for {c.freeze.days} days when something serious comes up. You get one per
+            A freeze pauses your requirements for {plural(c.freeze.days, 'day')} when something serious comes up. You get one per
             challenge, and it can’t be undone.
           </p>
           <ul className="mt-5 space-y-2.5 text-[15px]">
@@ -550,7 +550,7 @@ function HostedCard({ h }: { h: Hosted }) {
         </div>
         <div>
           <dt className="text-slate">{c.status === 'open' ? 'Starts' : 'Length'}</dt>
-          <dd className="font-display text-xl font-semibold">{c.status === 'open' ? shortDate(c.startsAt) : `${c.durationDays} days`}</dd>
+          <dd className="font-display text-xl font-semibold">{c.status === 'open' ? shortDate(c.startsAt) : plural(c.durationDays, 'day')}</dd>
         </div>
         <div>
           <dt className="text-slate">To review</dt>

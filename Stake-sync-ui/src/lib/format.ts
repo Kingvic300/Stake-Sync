@@ -36,3 +36,8 @@ export function relative(iso: string) {
 export function cx(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(' ')
 }
+
+/** "1 day", "3 days", "1,200 people". Pass `many` for irregular plurals. */
+export function plural(n: number, one: string, many = `${one}s`) {
+  return `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
+}

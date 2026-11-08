@@ -8,7 +8,7 @@ import type { Achievement, Challenge, OrgRank, PersonRank } from '../data/types'
 import { useApiData } from '../lib/useApiData'
 import { Bone } from '../components/Skeleton'
 import type { DayRecord, Provider } from '../data/types'
-import { cx, usd } from '../lib/format'
+import { cx, usd, plural } from '../lib/format'
 import { buttonClass } from '../lib/styles'
 import { gsap, motionOK, useGSAP } from '../lib/gsap'
 import { color } from '../lib/tokens'
@@ -211,7 +211,7 @@ function Hero() {
           </div>
           <p className="mt-6 flex items-center gap-2 text-sm text-slate">
             <ShieldCheck size={16} className="text-calm" />
-            Stakes are locked in escrow. Nobody at Stake-Sync can move them.
+            Stakes are locked to each challenge’s rules, and those rules can’t change once people join.
           </p>
         </div>
 
@@ -374,8 +374,8 @@ function OpenNow() {
 /* ----------------------------------------------------------- Money path */
 
 const moneySteps = [
-  { title: 'You stake $20', body: 'Your stake moves from your balance into this challenge’s escrow when you join.', amount: '$20', tone: 'ink' },
-  { title: 'It’s locked, not ours', body: 'The escrow program holds it. Admins can’t withdraw it and the rules can’t change.', amount: '$20', tone: 'line' },
+  { title: 'You stake 20 credits', body: 'Your stake is taken from your credits and locked to this challenge when you join.', amount: '$20', tone: 'ink' },
+  { title: 'It’s locked to the rules', body: 'It can only be paid out the way the rules say, and the rules can’t change once people join.', amount: '$20', tone: 'line' },
   { title: 'Your days get verified', body: 'GitHub confirms each day. Misses use your free strikes before any penalty.', amount: '$20', tone: 'cobalt' },
   { title: 'Settle and claim', body: 'Your stake comes back with your share of the $5,000 sponsor pool.', amount: '$25.94', tone: 'gold' },
 ] as const
@@ -743,7 +743,7 @@ function Reputation() {
             <div className="min-w-0 flex-1">
               <div className="text-lg font-semibold">{top.person.name}</div>
               <div className="text-sm text-slate">
-                {top.completed} challenges completed, {top.rate.toFixed(1)}%
+                {plural(top.completed, 'challenge')} completed, {top.rate.toFixed(1)}%
               </div>
             </div>
             <div className="flex w-full items-baseline justify-between border-t border-line pt-4 sm:block sm:w-auto sm:border-0 sm:pt-0 sm:text-right">

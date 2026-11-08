@@ -14,12 +14,15 @@ const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
 
 /**
  * A date field with our own calendar instead of the browser's. Values are YYYY-MM-DD, like
- * <input type="date">. Days before `min` or after `max` can't be picked.
+ * <input type="date">. An empty value shows `placeholder` until someone picks a day. Days before
+ * `min` or after `max` can't be picked.
  */
-export function DatePicker({ value, onChange, min, max, label }: { value: string; onChange: (v: string) => void; min?: string; max?: string; label: string }) {
+export function DatePicker({ value, onChange, min, max, label, placeholder = 'Pick a date' }: { value: string; onChange: (v: string) => void; min?: string; max?: string; label: string; placeholder?: string }) {
   const [open, setOpen] = useState(false)
-  const selected = parse(value)
-  const [month, setMonth] = useState(() => new Date(selected.getFullYear(), selected.getMonth(), 1))
+  // With nothing picked yet, the calendar opens on the first month that can be picked.
+  const selected = value ? parse(value) : null
+  const shown = selected ?? (min ? parse(min) : new Date())
+  const [month, setMonth] = useState(() => new Date(shown.getFullYear(), shown.getMonth(), 1))
   const root = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -49,14 +52,14 @@ export function DatePicker({ value, onChange, min, max, label }: { value: string
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`${label}: ${selected.toDateString()}`}
+        aria-label={selected ? `${label}: ${selected.toDateString()}` : `${label}: not picked yet`}
         onClick={() => {
-          setMonth(new Date(selected.getFullYear(), selected.getMonth(), 1))
+          setMonth(new Date(shown.getFullYear(), shown.getMonth(), 1))
           setOpen((o) => !o)
         }}
         className={cx(inputClass, 'flex items-center justify-between text-left')}
       >
-        <span>{selected.toLocaleDateString('en-US', { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' })}</span>
+        {selected ? <span>{selected.toLocaleDateString('en-US', { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' })}</span> : <span className="text-slate">{placeholder}</span>}
         <CalendarDays size={18} className="text-slate" />
       </button>
 

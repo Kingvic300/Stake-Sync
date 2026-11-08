@@ -121,7 +121,7 @@ export function Organizations() {
         <ul data-reveal-group className="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-6 sm:grid-cols-2">
           {[
             ['Create challenges', 'Use templates or set your own requirement, verification and strike rules.'],
-            ['Sponsor rewards', 'Fund a reward pool. It’s held in escrow and paid out by the rules.'],
+            ['Sponsor rewards', 'Fund a reward pool in bought credits. It’s locked to the challenge and paid out by its rules.'],
             ['Invite members', 'Share an invite link or code, or invite people directly.'],
             ['Run internal challenges', 'Private challenges for your team, with or without stakes.'],
             ['Track progress', 'See who’s on track, who’s at risk and daily completion.'],
@@ -207,11 +207,11 @@ export function Organizations() {
               },
               {
                 q: 'Where does sponsor money go?',
-                a: 'Into the challenge’s escrow when you fund it, plus a 5% Stake-Sync fee that’s refunded if the challenge is cancelled. It’s paid out to finishers by the distribution rule you set, and anyone can verify it on-chain.',
+                a: 'It’s paid from your bought credits when you publish the challenge, plus a 5% Stake-Sync fee. Finishers split the pool equally, as credits they can withdraw. If nobody finishes, the pool comes back to you. If the challenge is cancelled, the pool and the fee both come back.',
               },
               {
                 q: 'How do we pay sponsorship?',
-                a: 'In USDC on the Solana network, from a crypto wallet or sent from an exchange to your organization balance.',
+                a: 'With bought credits. Buy them with naira (card or bank transfer) or USDC; one credit is one US dollar.',
               },
               {
                 q: 'Can we restrict a challenge to our members?',

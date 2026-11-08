@@ -5,7 +5,7 @@ import { Button, Field } from '../../components/ui'
 import type { QuizQuestion } from '../../data/types'
 import { evenPlan, parsePlan, type Book, type ReadingDraft } from '../../lib/reading'
 import { api, ApiError } from '../../lib/api'
-import { cx } from '../../lib/format'
+import { cx, plural } from '../../lib/format'
 import { inputClass } from '../../lib/styles'
 import { useToast } from '../../toast/context'
 
@@ -102,7 +102,7 @@ export function ReadingSetup({ r, duration, onChange }: { r: ReadingDraft; durat
               </Button>
             </div>
             <div className="mt-3">
-              <Field label={`Pages per day (${parsed?.days.length ?? 0} of ${duration} days)`} hint="One line per day, like 1-12. Skip covers and contents by starting later.">
+              <Field label={`Pages per day (${parsed?.days.length ?? 0} of ${plural(duration, 'day')})`} hint="One line per day, like 1-12. Skip covers and contents by starting later.">
                 <textarea value={r.plan} onChange={(e) => set({ plan: e.target.value })} rows={Math.min(10, Math.max(3, duration))} className={cx(inputClass, 'font-mono text-sm')} />
               </Field>
               {parsed && parsed.bad.length > 0 && (

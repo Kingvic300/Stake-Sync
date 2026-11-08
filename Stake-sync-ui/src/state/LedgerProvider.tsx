@@ -13,13 +13,13 @@ interface WalletSummary {
   forfeited: number
   lifetimeRewards: number
   wallets: { address: string; usdc: number | null }[]
-  credits: { balance: number; bought?: number; welcome?: number; locked: number; cashable?: number }
+  credits: { balance: number; bought?: number; welcome?: number; locked: number; cashable?: number; rewardsBought?: number; rewardsWelcome?: number }
   realMoney?: boolean
 }
 
 export function LedgerProvider({ children }: { children: ReactNode }) {
   const { live } = useAuth()
-  const [s, set] = useState({ available: 0, locked: 0, claimable: 0, forfeited: 0, lifetimeRewards: 0, credits: 0, creditsBought: 0, creditsWelcome: 0, cashable: 0, creditsLocked: 0, realMoney: false })
+  const [s, set] = useState({ available: 0, locked: 0, claimable: 0, forfeited: 0, lifetimeRewards: 0, credits: 0, creditsBought: 0, creditsWelcome: 0, cashable: 0, creditsLocked: 0, rewardsBought: 0, rewardsWelcome: 0, realMoney: false })
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
   const [walletBalances, setWalletBalances] = useState<Record<string, number | null>>({})
@@ -44,6 +44,8 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
           creditsWelcome: w.credits.welcome ?? w.credits.balance,
           cashable: w.credits.cashable ?? 0,
           creditsLocked: w.credits.locked,
+          rewardsBought: w.credits.rewardsBought ?? 0,
+          rewardsWelcome: w.credits.rewardsWelcome ?? 0,
           realMoney: w.realMoney ?? false,
         }))
         setWalletBalances(Object.fromEntries(w.wallets.map((x) => [x.address, x.usdc])))

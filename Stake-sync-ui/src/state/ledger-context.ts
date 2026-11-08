@@ -27,6 +27,10 @@ export interface Ledger {
   creditsWelcome: number
   /** What can be withdrawn right now */
   cashable: number
+  /** Lifetime winnings from bought-credit challenges (withdrawable) */
+  rewardsBought: number
+  /** Lifetime winnings from welcome-credit challenges (play money) */
+  rewardsWelcome: number
   /** Credits staked in challenges that haven't ended */
   creditsLocked: number
   /**

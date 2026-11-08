@@ -5,7 +5,7 @@ import { useApiData } from '../lib/useApiData'
 import { api, ApiError } from '../lib/api'
 import { useFieldError, useToast } from '../toast/context'
 import { postPlatformLabels } from '../lib/connections'
-import { cx } from '../lib/format'
+import { cx, plural } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import { clipSeconds, VIDEO_KEEP_DAYS } from '../lib/video'
 import { ImageDrop, type EvidenceImage } from './ImageDrop'
@@ -160,7 +160,7 @@ function VideoPick({ value, onChange }: { value: Clip | null; onChange: (c: Clip
       <div>
         <video src={value.url} controls playsInline className="aspect-video w-full rounded-2xl bg-ink object-contain" />
         <div className="mt-2 flex items-center justify-between text-sm text-slate">
-          <span>{Math.round(value.seconds)} seconds</span>
+          <span>{plural(Math.round(value.seconds), 'second')}</span>
           <button
             type="button"
             className="font-semibold text-cobalt hover:underline"
@@ -560,7 +560,7 @@ export function CheckinSheet({ c, onClose }: { c: Challenge; onClose: () => void
             {host ? `Be within ${c.verification?.checkin?.radiusM ?? 150} m of ${host.name}.` : `Be at your saved place (within ${c.verification?.checkin?.radiusM ?? 150} m).`} We use your phone’s location once, only when you tap the button.
           </p>
           {c.verification?.checkin?.minMinutes ? (
-            <p className="mt-3 text-sm text-slate">Check in when you arrive and again when you leave, at least {c.verification.checkin.minMinutes} minutes later.</p>
+            <p className="mt-3 text-sm text-slate">Check in when you arrive and again when you leave, at least {plural(c.verification.checkin.minMinutes, 'minute')} later.</p>
           ) : null}
           {error && <p className="sr-only">{error}</p>}
         </>

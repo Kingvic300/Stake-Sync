@@ -7,7 +7,7 @@ import { ScrollToTop } from '../components/ScrollToTop'
 import { Select } from '../components/Select'
 import { Bone, OrgSectionSkeleton } from '../components/Skeleton'
 import { Avatar, Button, Tag } from '../components/ui'
-import { cx } from '../lib/format'
+import { cx, plural } from '../lib/format'
 import { useApiData } from '../lib/useApiData'
 import { canManage, useMyOrgs, type ApiOrg } from '../lib/useMyOrgs'
 import type { Dashboard, OrgSheet, OrgWorkspace } from '../pages/org/context'
@@ -245,7 +245,7 @@ function Identity({ org, managed }: { org: ApiOrg | null; managed: ApiOrg[] }) {
             label="Organization"
             value={org.slug}
             onChange={(slug) => navigate(`/org/${slug}`)}
-            options={managed.map((m) => ({ value: m.slug, label: m.name, hint: `${m.members.toLocaleString('en-US')} members` }))}
+            options={managed.map((m) => ({ value: m.slug, label: m.name, hint: plural(m.members, 'member') }))}
           />
         )}
         <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate">

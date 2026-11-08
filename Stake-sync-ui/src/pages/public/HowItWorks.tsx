@@ -2,7 +2,7 @@ import { Check, Lock, Snowflake } from 'lucide-react'
 import { useRef, type RefObject } from 'react'
 import { DayGrid, Strikes } from '../../components/DayGrid'
 import { CtaBand, Faq, PageIntro, SectionHead } from '../../components/marketing'
-import { Button, ProviderMark, ProofChip } from '../../components/ui'
+import { Button, ProofChip } from '../../components/ui'
 import type { Challenge } from '../../data/types'
 import { useApiData } from '../../lib/useApiData'
 import { stakeLabel } from '../../lib/styles'
@@ -14,12 +14,12 @@ import { useReveal } from '../../lib/useReveal'
 const loop = [
   ['Discover', 'Browse challenges by category, stake, reward and how they’re verified.'],
   ['Join', 'Read every rule up front, then accept them before you commit.'],
-  ['Stake', 'Put down the stake from your balance. It goes into escrow, not to us.'],
+  ['Stake', 'Put down a stake in credits. It’s locked to the challenge’s rules until it ends.'],
   ['Perform', 'Do the work: code, run, solve, ship.'],
   ['Verify', 'The apps you already use (GitHub, Duolingo, Chess.com, LeetCode and more), your phone or a reviewed photo prove it.'],
   ['Interact', 'Chat, cheer people on and watch the leaderboard move.'],
   ['Complete', 'Hit the requirement by the end date.'],
-  ['Settle', 'The escrow program pays out by the rules everyone agreed to.'],
+  ['Settle', 'Credits are paid out by the rules everyone agreed to.'],
   ['Build reputation', 'A verified achievement lands on your profile.'],
 ]
 
@@ -58,7 +58,7 @@ export function HowItWorks() {
               },
               {
                 q: 'Can Stake-Sync take my stake?',
-                a: 'No. Stakes are locked in an escrow program on the blockchain. It only releases money according to the rules locked in when the challenge started. Admins have no withdrawal access.',
+                a: 'No. A stake is locked to its challenge and can only be paid out by the rules everyone accepted when they joined, and the rules can’t change once someone joins. Finish and it comes back to you, with any winnings.',
               },
               {
                 q: 'What if GitHub or LeetCode is down on my deadline?',
@@ -66,11 +66,11 @@ export function HowItWorks() {
               },
               {
                 q: 'Do I need to understand crypto?',
-                a: 'A little. We set up a balance for you, and you add money by buying USDC on an exchange such as Binance or Bybit and sending it to your balance on the Solana network. If you already have a crypto wallet, you can connect it instead.',
+                a: 'No. You buy credits with naira by card or bank transfer. If you already hold USDC, you can buy credits with that instead. One credit is one US dollar.',
               },
               {
-                q: 'Why USDC?',
-                a: 'USDC is a digital US dollar issued by Circle, so your stake isn’t eaten by naira inflation during a challenge. Its value in your own currency still moves with the exchange rate, and it isn’t a bank deposit. Stake-Sync charges nothing to add or withdraw USDC; your exchange may charge to buy, sell or withdraw it.',
+                q: 'What are credits?',
+                a: 'Credits are what you stake with. One credit is one US dollar. Bought credits, and anything you win with them, can be withdrawn to your bank account or as USDC. Welcome credits are a free gift for trying challenges: they’re play money and can’t be withdrawn. Credits aren’t a bank deposit.',
               },
               {
                 q: 'Are there challenges without a stake?',
@@ -221,7 +221,7 @@ function StakeSection() {
       <div className="mx-auto max-w-[120rem] px-4 py-20 sm:px-6 lg:px-12 2xl:px-16">
         <SectionHead
           title="Your stake is collateral, not a fee"
-          intro="It’s locked in escrow for the length of the challenge. Nobody at Stake-Sync can move it. Finish, and it comes back to you."
+          intro="It’s locked to the challenge for its whole length, under rules that can’t change once people join. Finish, and it comes back to you."
         />
         <div data-reveal-group className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-3">
           {kinds.map(([t, b, v]) => (
@@ -416,38 +416,32 @@ function AddMoneySection() {
     <section className="border-y border-line bg-surface">
       <div className="mx-auto max-w-[120rem] px-4 py-20 sm:px-6 lg:px-12 2xl:px-16">
         <SectionHead
-          title="Add money the way that suits you"
-          intro="When you sign up we ask whether you’ve used a crypto wallet before, then set you up accordingly."
+          title="Buy credits the way that suits you"
+          intro="One credit is one US dollar. Pay in naira or USDC; both land as the same credits."
         />
         <div data-reveal-group className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-2">
           <div className="rounded-3xl bg-ground p-6 sm:p-8">
-            <h3 className="text-2xl font-bold">New to crypto</h3>
-            <p className="mt-2 text-slate">
-              We set up your balance behind the scenes. Buy USDC on any exchange and send it to your balance on the
-              Solana network.
-            </p>
+            <h3 className="text-2xl font-bold">Pay in naira</h3>
+            <p className="mt-2 text-slate">Use your card or a bank transfer. Credits are added as soon as the payment clears.</p>
             <div className="mt-6 flex items-center justify-between rounded-2xl bg-surface p-4">
-              <span className="font-display text-xl font-semibold tabular">20 USDC</span>
+              <span className="font-semibold">Card or bank transfer</span>
               <span className="text-slate">arrives as</span>
-              <span className="font-display text-xl font-semibold tabular">$20.00</span>
+              <span className="font-display text-xl font-semibold tabular">credits</span>
             </div>
           </div>
           <div className="rounded-3xl bg-ground p-6 sm:p-8">
-            <h3 className="text-2xl font-bold">Already have a wallet</h3>
-            <p className="mt-2 text-slate">
-              Connect Phantom, Solflare or Backpack and top up from it. Your wallet also unlocks on-chain
-              challenges.
-            </p>
-            <div className="mt-6 flex items-center gap-3 rounded-2xl bg-surface p-4">
-              <ProviderMark provider="Solana" size={20} />
-              <span className="font-semibold">Phantom connected</span>
-              <span className="ml-auto text-slate tabular">7Gk3…q9Xa</span>
+            <h3 className="text-2xl font-bold">Pay in USDC</h3>
+            <p className="mt-2 text-slate">Already hold USDC? Send it to your deposit address and it becomes credits, one for one.</p>
+            <div className="mt-6 flex items-center justify-between rounded-2xl bg-surface p-4">
+              <span className="font-display text-xl font-semibold tabular">20 USDC</span>
+              <span className="text-slate">arrives as</span>
+              <span className="font-display text-xl font-semibold tabular">20 credits</span>
             </div>
           </div>
         </div>
         <p className="mt-6 text-[15px] text-slate">
-          Either way, joining a challenge moves your stake from your balance into escrow. Creating a sponsored challenge
-          does the same with the reward pool.
+          Either way, bought credits and your winnings can be withdrawn to your bank or as USDC. Joining a challenge
+          locks your stake to it; a sponsor pool is paid from bought credits when you publish.
         </p>
       </div>
     </section>

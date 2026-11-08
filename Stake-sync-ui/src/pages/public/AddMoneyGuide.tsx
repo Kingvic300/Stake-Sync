@@ -3,31 +3,28 @@ import { useRef, type ReactNode } from 'react'
 import { CtaBand, Faq, PageIntro, SectionHead } from '../../components/marketing'
 import { Button } from '../../components/ui'
 import { cx } from '../../lib/format'
-import { network } from '../../lib/network'
 import { useReveal } from '../../lib/useReveal'
 
-const fromExchange = [
-  ['Copy your Stake-Sync address', 'Open Wallet, tap Add money and copy the address under Send USDC. It’s the same every time.'],
-  ['Buy USDC on an exchange', 'Binance, Bybit, KuCoin, OKX and Coinbase all sell it. Pay by card, bank transfer or P2P in your local currency.'],
-  ['Start a withdrawal of USDC', 'In the exchange, go to Withdraw (sometimes called Send), pick USDC and paste your address.'],
-  ['Choose the Solana network', 'The exchange lists several networks for USDC. Pick Solana (it may say SOL or SPL). Any other network can lose the money.'],
-  ['Check the address and send', 'Compare the first and last four characters with your Stake-Sync address. Your first time, send a small amount to test.'],
-  ['Watch it arrive', 'It usually shows in your balance within a minute. The exchange takes a small withdrawal fee; Stake-Sync charges nothing to add money.'],
+const inNaira = [
+  ['Open Wallet and tap Buy credits', 'Pick Card or Bank transfer and enter how many credits you want. One credit is one US dollar.'],
+  ['Pay in naira', 'The checkout shows the naira price before you pay. Cards go through Paystack; bank transfers go to the account shown.'],
+  ['Credits land in your balance', 'Usually within a minute of the payment clearing. They’re bought credits: stake them, or withdraw them later.'],
 ]
 
-const fromWallet = [
-  ['Open Phantom, Solflare or Backpack', 'Any Solana wallet works, as long as it holds USDC.'],
-  ['Send USDC to your Stake-Sync address', 'Or skip the copying: in Wallet, tap Add money, then Connect a wallet, and use that wallet directly.'],
-  ['Only holding SOL?', 'Connect the wallet and tap Convert SOL to USDC. Your wallet approves the swap and you keep a little SOL for its fee.'],
+const inUsdc = [
+  ['Get your memo', 'In Wallet, tap Buy credits, then Stellar, then Get my memo. Copy the Stellar address and your memo number.'],
+  ['Send USDC on the Stellar network', 'From an exchange (Binance, Bybit, KuCoin, OKX, Coinbase) or a Stellar wallet such as LOBSTR or Freighter. Paste the address, and put your memo in the Memo (or Memo ID, or Tag) field.'],
+  ['Check and send', 'Compare the first and last four characters of the address. Your first time, send a small amount to test.'],
+  ['Watch it arrive', 'Stellar settles in seconds. 1 USDC becomes 1 bought credit. Stake-Sync charges nothing; the exchange may take a small withdrawal fee.'],
 ]
 
 const cashOut = [
-  ['Copy your exchange’s USDC deposit address', 'In the exchange, go to Deposit, pick USDC and choose the Solana network. Copy that address.'],
-  ['Withdraw from Stake-Sync', 'In Wallet, tap Withdraw, paste the address and enter the amount. Your wallet approves it.'],
-  ['Sell on the exchange', 'Once it arrives, sell the USDC for your local currency and withdraw to your bank, or keep it as dollars.'],
+  ['Add where the money goes', 'In Wallet, tap Withdraw, then add a Nigerian bank account (paid in naira) or a Stellar USDC address. New details wait a short while before money can go to them, to keep your account safe.'],
+  ['Ask for the amount', 'Withdraw any bought credits, including winnings from bought-credit challenges. Welcome credits are play money and can’t be withdrawn.'],
+  ['We send it', 'The team checks each request and sends it within 2–3 working days. You can cancel until it’s approved, and we’ll tell you when it goes.'],
 ]
 
-/** Step-by-step guide to adding USDC to a Stake-Sync balance, and taking it out again. */
+/** Step-by-step guide to buying credits with naira or USDC on Stellar, and withdrawing them. */
 export function AddMoneyGuide() {
   const root = useRef<HTMLDivElement>(null)
   useReveal(root)
@@ -35,8 +32,8 @@ export function AddMoneyGuide() {
   return (
     <div ref={root}>
       <PageIntro
-        title="Add money in a few minutes"
-        intro="Your Stake-Sync balance is held in USDC, a digital US dollar, on the Solana network. Send it from an exchange or a crypto wallet, and only you can move it."
+        title="Buy credits in a few minutes"
+        intro="Everything on Stake-Sync runs on credits. One credit is one US dollar. Pay in naira by card or bank transfer, or send USDC on the Stellar network."
       >
         <Button to="/wallet" size="lg">
           Open my wallet
@@ -48,54 +45,33 @@ export function AddMoneyGuide() {
           <div className="flex items-start gap-4 rounded-3xl bg-gold-soft p-6 text-gold-ink sm:p-8">
             <AlertTriangle size={22} className="mt-0.5 shrink-0" />
             <div>
-              <h2 className="font-sans text-lg font-semibold">Two rules that keep your money safe</h2>
+              <h2 className="font-sans text-lg font-semibold">Sending USDC? Two rules keep it safe</h2>
               <ul className="mt-2 space-y-1 text-[16px]">
-                <li>Send only USDC. Other coins sent to your address can’t be used and may be lost.</li>
-                <li>Always choose the Solana network. USDC sent on another network can be lost.</li>
+                <li>Send only USDC, on the Stellar network. XLM, other coins or other networks aren’t credited and may be lost.</li>
+                <li>Always include your memo. It’s how we know the money is yours.</li>
               </ul>
             </div>
           </div>
         </div>
       </section>
 
-      <Steps icon={<Landmark size={20} />} title="From an exchange" intro="The usual way if you’re buying USDC for the first time." steps={fromExchange} />
-      <Steps
-        icon={<WalletIcon size={20} />}
-        title="From a crypto wallet"
-        intro="Already hold crypto on Solana? Send it straight across."
-        steps={fromWallet}
-        shaded
-      />
+      <Steps icon={<Landmark size={20} />} title="Pay in naira" intro="The simplest way: your card or a bank transfer." steps={inNaira} />
+      <Steps icon={<WalletIcon size={20} />} title="Pay in USDC" intro="Already hold USDC? Send it on Stellar from an exchange or wallet." steps={inUsdc} shaded />
 
-      {network.test && (
-        <section className="mx-auto max-w-[120rem] px-4 pt-20 sm:px-6 lg:px-12 2xl:px-16">
-          <div className="rounded-3xl bg-cobalt-soft p-6 sm:p-8">
-            <h2 className="font-sans text-lg font-semibold">Testing on devnet?</h2>
-            <p className="mt-2 text-[16px] text-slate">
-              Devnet uses free test USDC with no real value. Get some from{' '}
-              <a href="https://faucet.circle.com" target="_blank" rel="noreferrer" className="font-semibold text-cobalt underline">
-                Circle’s faucet
-              </a>
-              : choose USDC and Solana Devnet, then paste your Stake-Sync address. Test USDC only works on devnet, and real USDC only works on mainnet.
-            </p>
-          </div>
-        </section>
-      )}
-
-      <Steps icon={<ArrowUpRight size={20} />} title="Taking money out" intro="Winnings and refunds land in your balance. Send them to an exchange to turn them into cash." steps={cashOut} />
+      <Steps icon={<ArrowUpRight size={20} />} title="Taking money out" intro="Bought credits and what you win with them can go to your bank or out as USDC." steps={cashOut} />
 
       <section className="mx-auto max-w-[120rem] px-4 py-20 sm:px-6 lg:px-12 2xl:px-16">
         <SectionHead title="Questions" />
         <div className="mt-8">
           <Faq
             items={[
-              { q: 'Do I need SOL for fees?', a: 'No. Stake-Sync pays the network fees for joining, sponsoring, claiming and withdrawing. You only need SOL if you send or convert money from your own wallet outside Stake-Sync.' },
-              { q: 'How long does it take?', a: 'Solana confirms in seconds, so it usually shows within a minute. Some exchanges hold withdrawals for a few minutes of their own checks.' },
+              { q: 'What’s the difference between bought and welcome credits?', a: 'Bought credits are paid for, and so is anything you win with them: you can withdraw them. Welcome credits are a free gift for trying challenges. They’re play money, can’t be withdrawn, and the two never mix in one challenge.' },
+              { q: 'Do I need XLM for fees?', a: 'Only your exchange or wallet’s own network fee when you send USDC, which is a fraction of a cent on Stellar. Stake-Sync charges nothing to buy credits with USDC.' },
               {
                 q: 'My USDC hasn’t arrived',
                 a: (
                   <>
-                    Check the withdrawal in your exchange: it should say completed, with the Solana network and your full address. If it does and your balance still hasn’t changed after 15 minutes, email{' '}
+                    Check the withdrawal in your exchange: it should say completed, on the Stellar network, with our address and your memo. Then open Buy credits, Stellar, and tap I’ve sent it. Still nothing after 15 minutes? Email{' '}
                     <a href="mailto:stakesync2@gmail.com" className="font-semibold text-cobalt underline">
                       stakesync2@gmail.com
                     </a>{' '}
@@ -103,13 +79,13 @@ export function AddMoneyGuide() {
                   </>
                 ),
               },
-              { q: 'I sent it on the wrong network', a: 'Contact the exchange you sent from first; some can recover it. Stake-Sync can’t reach money sent on another network.' },
+              { q: 'I forgot the memo, or used the wrong network', a: 'Email us with the transaction ID. Without a memo we can usually match it by hand and refund it. Money sent on another network can only be recovered by the exchange you sent it from, if at all.' },
               {
                 q: 'Is my money safe in Stake-Sync?',
                 a: (
                   <span className="inline-flex items-start gap-2">
                     <ShieldCheck size={18} className="mt-1 shrink-0 text-calm" />
-                    Your balance sits in a wallet only you control. When you join a challenge, the stake moves into an escrow on Solana that pays out by the rules you accepted. Stake-Sync can’t spend it.
+                    A stake is locked to its challenge and paid out only by the rules everyone accepted, which can’t change once people join. Withdrawals go only to the bank account or address you saved, after a safety wait for new details.
                   </span>
                 ),
               },
@@ -118,7 +94,7 @@ export function AddMoneyGuide() {
         </div>
       </section>
 
-      <CtaBand title="Ready to put something on the line?" body="Create an account, add USDC and join your first challenge." />
+      <CtaBand title="Ready to put something on the line?" body="Create an account, buy credits and join your first challenge." />
     </div>
   )
 }

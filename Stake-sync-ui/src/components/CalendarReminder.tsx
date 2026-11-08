@@ -2,7 +2,7 @@ import { CalendarPlus, Check } from 'lucide-react'
 import { useState } from 'react'
 import type { Challenge } from '../data/types'
 import { downloadIcs, googleCalendarUrl, planFor } from '../lib/calendar'
-import { cx } from '../lib/format'
+import { cx, plural } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import { Sheet } from './Sheet'
 import { Button } from './ui'
@@ -41,7 +41,7 @@ function lastDay(first: string, count: number) {
 function hoursBeforeClose(time: string) {
   const [h, m] = time.split(':').map(Number)
   const mins = 23 * 60 + 59 - (h * 60 + m)
-  return mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60 ? `${mins % 60}m ` : ''}before the day closes` : `${mins} minutes before the day closes`
+  return mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60 ? `${mins % 60}m ` : ''}before the day closes` : `${plural(mins, 'minute')} before the day closes`
 }
 
 /** Adds a daily reminder before each day's deadline to the person's own calendar app. */

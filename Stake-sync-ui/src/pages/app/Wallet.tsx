@@ -89,23 +89,32 @@ export function Wallet() {
       {!ledger.realMoney ? (
         <section className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
           <div className="rounded-3xl bg-ink p-6 text-white sm:p-8">
-            <div className="text-sm text-white/70">Credits</div>
+            <div className="text-sm text-white/70">Bought credits</div>
             {ledger.ready ? (
               <div className="mt-1 font-display text-5xl font-bold tabular sm:text-6xl" data-credits>
-                {usd(ledger.credits, { cents: true })}
+                {usd(ledger.creditsBought, { cents: true })}
               </div>
             ) : (
               <Bone dark className="mt-2 h-14 w-56" />
             )}
             {ledger.ready ? (
-              <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-sm text-white/70">
-                <span>
-                  <span className="font-semibold text-white tabular">{usd(ledger.creditsBought, { cents: true })}</span> bought, can be withdrawn
-                </span>
-                <span>
-                  <span className="font-semibold text-white tabular">{usd(ledger.creditsWelcome, { cents: true })}</span> welcome, play money
-                </span>
-              </div>
+              <>
+                <div className="mt-1 text-sm text-white/70">
+                  Yours to stake or withdraw. Winnings from bought-credit challenges land here
+                  {ledger.rewardsBought > 0 && (
+                    <>
+                      {' '}
+                      (<span className="font-semibold text-white tabular">{usd(ledger.rewardsBought, { cents: true })}</span> won so far)
+                    </>
+                  )}
+                  .
+                </div>
+                {ledger.creditsWelcome > 0 && (
+                  <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1 text-xs text-white/60">
+                    <span className="font-semibold text-white/80 tabular">{usd(ledger.creditsWelcome, { cents: true })}</span> welcome credits, play money only
+                  </div>
+                )}
+              </>
             ) : (
               <Bone dark className="mt-2 h-4 w-72" />
             )}
@@ -267,6 +276,17 @@ export function Wallet() {
 
       <section className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <div>
+          {!ledger.realMoney ? (
+            <>
+              <h2 className="text-2xl font-bold">How you buy credits</h2>
+              <p className="mt-1 text-slate">One credit is one US dollar. Both ways land as bought credits you can stake or withdraw.</p>
+              <ul className="mt-4 space-y-2">
+                <PayMethod icon={<Landmark size={18} />} title="Pay in naira" body="By card or bank transfer" active />
+                <PayMethod icon={<WalletIcon size={18} />} title="Send USDC" body="From any exchange or Stellar wallet, on the Stellar network" active />
+              </ul>
+            </>
+          ) : (
+          <>
           <h2 className="text-2xl font-bold">How you add money</h2>
           <p className="mt-1 text-slate">Switch any time. Both end up in your balance as USDC.</p>
           <ul className="mt-4 space-y-2">
@@ -283,6 +303,8 @@ export function Wallet() {
               active={session?.walletPath === 'connect'}
             />
           </ul>
+          </>
+          )}
           <Link to="/add-money" target="_blank" className="mt-3 inline-block text-sm font-semibold text-cobalt hover:underline">
             Step-by-step guide to adding and taking out money
           </Link>

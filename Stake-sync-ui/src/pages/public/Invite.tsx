@@ -9,7 +9,7 @@ import type { Challenge } from '../../data/types'
 import { api, ApiError } from '../../lib/api'
 import { resolveInvite, type InviteInfo } from '../../lib/invite'
 import { useApiData } from '../../lib/useApiData'
-import { shortDate, usd } from '../../lib/format'
+import { shortDate, usd, plural } from '../../lib/format'
 import { gsap, motionOK, useGSAP } from '../../lib/gsap'
 import { rememberNext } from '../../lib/next'
 import { stakeLabel } from '../../lib/styles'
@@ -141,7 +141,7 @@ function ChallengeInviteCard({ c, code }: { c: Challenge & { joined?: boolean };
               </div>
               <div>
                 <dt className="text-sm text-slate">Length</dt>
-                <dd className="font-display text-xl font-semibold tabular">{c.durationDays} days</dd>
+                <dd className="font-display text-xl font-semibold tabular">{plural(c.durationDays, 'day')}</dd>
               </div>
               <div>
                 <dt className="text-sm text-slate">Free strikes</dt>
@@ -155,7 +155,7 @@ function ChallengeInviteCard({ c, code }: { c: Challenge & { joined?: boolean };
             <Providers providers={c.providers} />
             <p className="flex items-center gap-2 text-sm text-slate">
               <Users size={16} />
-              {c.participants.toLocaleString('en-US')} joined{spots !== null && `, ${spots} spots left`}
+              {c.participants.toLocaleString('en-US')} joined{spots !== null && `, ${plural(spots, 'spot')} left`}
             </p>
           </div>
         </section>

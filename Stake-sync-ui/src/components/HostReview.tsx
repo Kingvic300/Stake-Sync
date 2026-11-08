@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useAuth } from '../auth/context'
 import type { Person, ProofState } from '../data/types'
 import { api, ApiError, BASE } from '../lib/api'
-import { cx } from '../lib/format'
+import { cx, plural } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import { useApiData } from '../lib/useApiData'
 import { useToast } from '../toast/context'
@@ -112,7 +112,7 @@ export function HostReview({ challengeId }: { challengeId: string }) {
           <h2 className="text-xl font-bold">Uploaded proofs</h2>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
             <p className="text-[15px] text-slate">
-              {waiting.length ? `${waiting.length} waiting for you.` : 'Nothing waiting.'} Anything you don’t review within {reviewDeadlineHours} hours of the
+              {waiting.length ? `${waiting.length} waiting for you.` : 'Nothing waiting.'} Anything you don’t review within {plural(reviewDeadlineHours, 'hour')} of the
               day ending is checked against the challenge rules instead. Proofs our checks flagged always need a person.
             </p>
             <div className="flex gap-1 rounded-xl bg-ground p-1" role="group" aria-label="Show">

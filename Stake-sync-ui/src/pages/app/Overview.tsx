@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../../auth/context'
 import { DayDot, Strikes } from '../../components/DayGrid'
 import { AddMoneySheet } from '../../components/AddMoneySheet'
+import { BuyCreditsSheet } from '../../components/BuyCreditsSheet'
 import { JoinCodeSheet } from '../../components/JoinCode'
 import { Button, Panel, ProviderMark } from '../../components/ui'
 import type { Challenge, Notice, Participation } from '../../data/types'
@@ -12,7 +13,7 @@ import { RetryPanel } from '../../components/RetryPanel'
 import { AppPageSkeleton } from '../../components/Skeleton'
 import { useApiData } from '../../lib/useApiData'
 import { useInbox } from '../../notifications/context'
-import { cx, daysUntil, shortDate, usd, usdShort } from '../../lib/format'
+import { cx, daysUntil, shortDate, usd, usdShort, plural } from '../../lib/format'
 import { gsap, useMotion } from '../../lib/gsap'
 import { stakeLabel } from '../../lib/styles'
 import { useCountdown } from '../../lib/useCountdown'
@@ -233,11 +234,12 @@ function Balance() {
       <div className="relative">
         {!ledger.realMoney ? (
           <>
-            <div className="text-sm text-white/70">Credits</div>
+            <div className="text-sm text-white/70">Bought credits</div>
             <div className="mt-1 font-display text-4xl font-bold tabular sm:text-5xl" data-credits>
-              {usd(ledger.credits, { cents: true })}
+              {usd(ledger.creditsBought, { cents: true })}
             </div>
-            <div className="text-sm text-white/70">{ledger.creditsLocked > 0 ? `${usd(ledger.creditsLocked, { cents: true })} more staked in challenges` : 'Ready to stake'}</div>
+            <div className="text-sm text-white/70">Yours to stake or withdraw{ledger.creditsLocked > 0 ? `. ${usd(ledger.creditsLocked, { cents: true })} more staked in challenges` : ''}</div>
+            <WelcomeLine amount={ledger.creditsWelcome} />
             <div className="mt-6 grid grid-cols-2 gap-2">
               <Button variant="gold" to="/explore">
                 Find a challenge
@@ -246,7 +248,7 @@ function Balance() {
                 Buy credits
               </Button>
             </div>
-            {adding && <AddMoneySheet onClose={() => setAdding(false)} />}
+            {adding && <BuyCreditsSheet onClose={() => setAdding(false)} />}
           </>
         ) : (
           <>
@@ -308,9 +310,17 @@ function Stats({ active }: { active: number }) {
   const rate = me?.completionRate ?? 0
   const items = [
     { label: 'Commitment score', count: score, digits: 0, text: String(score), sub: me?.entered ? 'Grows as you finish challenges' : 'Finish a challenge to start building it', up: false },
-    { label: 'Completion rate', count: rate, digits: 1, suffix: '%', text: me?.completionRate === null ? '—' : `${rate.toFixed(1)}%`, sub: `${me?.completed ?? 0} of ${me?.entered ?? 0} challenges` },
-    { label: 'Active challenges', count: active, digits: 0, text: String(active), sub: `${usd(ledger.locked)} staked` },
-    { label: 'Rewards earned', count: ledger.lifetimeRewards, digits: 2, prefix: '$', text: usd(ledger.lifetimeRewards, { cents: true }), sub: 'Lifetime' },
+    { label: 'Completion rate', count: rate, digits: 1, suffix: '%', text: me?.completionRate === null ? '—' : `${rate.toFixed(1)}%`, sub: `${me?.completed ?? 0} of ${plural(me?.entered ?? 0, 'challenge')}` },
+    { label: 'Active challenges', count: active, digits: 0, text: String(active), sub: `${usd(ledger.locked + ledger.creditsLocked)} staked` },
+    // Bought-credit winnings lead: they're real and can be withdrawn. Welcome winnings are play money.
+    {
+      label: 'Rewards earned',
+      count: ledger.lifetimeRewards - ledger.rewardsWelcome,
+      digits: 2,
+      prefix: '$',
+      text: usd(ledger.lifetimeRewards - ledger.rewardsWelcome, { cents: true }),
+      sub: ledger.rewardsWelcome > 0 ? `Lifetime, withdrawable. Plus ${usd(ledger.rewardsWelcome, { cents: true })} in welcome credits` : 'Lifetime, withdrawable',
+    },
   ]
   return (
     <dl className="mt-5 grid grid-cols-2 overflow-hidden rounded-3xl bg-surface lg:grid-cols-4">
@@ -351,7 +361,7 @@ function ThisWeek({ items }: { items: MineItem[] }) {
     <Panel>
       <div className="flex items-baseline justify-between gap-4">
         <h2 className="text-2xl font-bold">This week</h2>
-        <span className="text-sm text-slate tabular">{verified} days verified</span>
+        <span className="text-sm text-slate tabular">{plural(verified, 'day')} verified</span>
       </div>
       <div data-week className="mt-6 overflow-x-auto">
         <table className="w-full border-separate border-spacing-y-2">
@@ -485,5 +495,15 @@ function Recommended() {
         ))}
       </div>
     </section>
+  )
+}
+
+/** Welcome credits stay in the background: a small line under the bought balance. */
+function WelcomeLine({ amount }: { amount: number }) {
+  if (amount <= 0) return null
+  return (
+    <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1 text-xs text-white/60">
+      <span className="font-semibold text-white/80 tabular">{usd(amount, { cents: true })}</span> welcome credits, play money only
+    </div>
   )
 }
