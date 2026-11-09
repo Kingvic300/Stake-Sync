@@ -1,5 +1,6 @@
 import { KitEventType, Networks, StellarWalletsKit, type ISupportedWallet } from '@creit.tech/stellar-wallets-kit'
 import { defaultModules } from '@creit.tech/stellar-wallets-kit/modules/utils'
+import { WALLET_CONNECT_ID, WalletConnectModule, WalletConnectTargetChain } from '@creit.tech/stellar-wallets-kit/modules/wallet-connect'
 import { api, ApiError } from '../../lib/api'
 import type { SignBytes } from '../sendUsdc'
 
@@ -11,11 +12,71 @@ let started = false
 
 export const PASSPHRASE = Networks.PUBLIC
 
+/** Reown (WalletConnect) project ID from cloud.reown.com. Empty = no WalletConnect option. */
+const WC_PROJECT_ID = (import.meta.env.VITE_WALLETCONNECT_PROJECT_ID as string | undefined)?.trim() ?? ''
+export { WALLET_CONNECT_ID }
+export const hasWalletConnect = !!WC_PROJECT_ID
+
+function walletConnect() {
+  const origin = window.location.origin
+  return new WalletConnectModule({
+    projectId: WC_PROJECT_ID,
+    metadata: { name: 'Stake-Sync', description: 'Stake on your goals. Show up, get paid.', url: origin, icons: [`${origin}/favicon.svg`] },
+    allowedChains: [WalletConnectTargetChain.PUBLIC],
+  })
+}
+
 export function startKit() {
   if (started) return
   started = true
-  StellarWalletsKit.init({ modules: defaultModules(), network: Networks.PUBLIC })
+  // xBull's browser extension doesn't work with the kit's connector; with WalletConnect set up,
+  // xBull connects through that instead (scan the QR code in the xBull app).
+  const modules = hasWalletConnect ? [...defaultModules({ filterBy: (m) => m.productId !== 'xbull' }), walletConnect()] : defaultModules()
+  StellarWalletsKit.init({ modules, network: Networks.PUBLIC })
   adaptXbull()
+}
+
+/**
+ * WalletConnect starts its relay client in the background, so right after a page load it isn't ready
+ * yet. Waits (up to 10s) when it's the wallet in use, so connecting or signing doesn't fail early.
+ */
+export async function walletConnectReady() {
+  if (!hasWalletConnect) return
+  for (let i = 0; i < 40; i++) {
+    const wc = (await StellarWalletsKit.refreshSupportedWallets()).find((w) => w.id === WALLET_CONNECT_ID)
+    if (wc?.isAvailable) return
+    await new Promise((r) => setTimeout(r, 250))
+  }
+  throw new Error('WalletConnect didn’t start. Check your connection and try again.')
+}
+
+/**
+ * Calls back when someone closes WalletConnect's QR window without connecting, so the picker can
+ * stop waiting. Returns the unsubscribe.
+ */
+export function onWalletConnectClosed(cb: () => void): () => void {
+  try {
+    const m = StellarWalletsKit.selectedModule as unknown as { modal?: { subscribeState?: (f: (s: { open: boolean }) => void) => () => void } }
+    let opened = false
+    return (
+      m.modal?.subscribeState?.((s) => {
+        if (s.open) opened = true
+        else if (opened) cb()
+      }) ?? (() => {})
+    )
+  } catch {
+    return () => {}
+  }
+}
+
+async function readyForSelected() {
+  let id: string | undefined
+  try {
+    id = StellarWalletsKit.selectedModule?.productId
+  } catch {
+    // No wallet selected yet.
+  }
+  if (id === WALLET_CONNECT_ID) await walletConnectReady()
 }
 
 type Fn = (...a: unknown[]) => Promise<unknown>
@@ -97,6 +158,7 @@ export function describeWalletError(e: unknown, walletName?: string) {
   // An extension older than the connector expects, e.g. xBull's `getAddress is not a function`.
   if (/is not a function|undefined is not|cannot read prop/i.test(text)) return `${walletName ?? 'This wallet'}’s extension looks out of date. Update it (or pick another wallet), then try again.`
   if (/locked|unlock/i.test(text)) return `Unlock ${w}, then try again.`
+  if (/no walletconnect session|session.*expired/i.test(text)) return 'Your WalletConnect session ended. Disconnect, then connect your wallet again.'
   if (/timeout|timed out/i.test(text)) return `${walletName ?? 'Your wallet'} didn’t answer. Open it and try again.`
   return text && text !== '[object Object]' ? text : 'The wallet couldn’t complete that. Try again.'
 }
@@ -109,6 +171,7 @@ export function stellarSigner(address: string): SignBytes {
   return async (bytes) => {
     adaptXbull()
     try {
+      await readyForSelected()
       const { signedTxXdr } = await StellarWalletsKit.signTransaction(toB64(bytes), { networkPassphrase: PASSPHRASE, address })
       return fromB64(signedTxXdr)
     } catch (e) {
@@ -121,6 +184,7 @@ export function stellarSigner(address: string): SignBytes {
 export async function signStellarMessage(address: string, message: Uint8Array) {
   adaptXbull()
   try {
+    await readyForSelected()
     const { signedMessage } = await StellarWalletsKit.signMessage(new TextDecoder().decode(message), { networkPassphrase: PASSPHRASE, address })
     // Wallets return the signature as base64 (most) or hex (some).
     return /^[0-9a-f]{128}$/i.test(signedMessage) ? Uint8Array.from(signedMessage.match(/../g)!.map((h) => parseInt(h, 16))) : fromB64(signedMessage)

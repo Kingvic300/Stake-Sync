@@ -1,9 +1,9 @@
 import { AlertCircle, ArrowUpRight, ChevronDown, ChevronRight, Loader2, ShieldCheck } from 'lucide-react'
-import { useEffect, useId, useState, useSyncExternalStore } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { Sheet } from '../../components/Sheet'
 import { Bone } from '../../components/Skeleton'
 import { cx } from '../../lib/format'
-import { adaptXbull, describeWalletError, StellarWalletsKit, type SupportedWallet } from './kit'
+import { adaptXbull, describeWalletError, onWalletConnectClosed, StellarWalletsKit, type SupportedWallet, WALLET_CONNECT_ID, walletConnectReady } from './kit'
 import { finish, isOpenFor, registerHost, subscribe } from './picker-store'
 
 /**
@@ -33,6 +33,7 @@ function rememberRecent(id: string) {
 
 /** What kind of wallet it is, in words. */
 function kind(w: SupportedWallet) {
+  if (w.id === WALLET_CONNECT_ID) return 'xBull and other phone wallets. Scan a QR code'
   if (w.id === 'albedo') return 'Web wallet, no install needed'
   if (w.id === 'xbull') return 'Extension or web app'
   if (w.id === 'lobstr') return 'Extension'
@@ -56,6 +57,8 @@ function Picker({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<{ id: string; text: string } | null>(null)
   const [more, setMore] = useState(false)
+  // Each connect attempt's number; a late answer from an attempt that was given up on is ignored.
+  const attempt = useRef(0)
 
   useEffect(() => {
     let alive = true
@@ -69,22 +72,37 @@ function Picker({ onClose }: { onClose: () => void }) {
 
   async function choose(w: SupportedWallet) {
     if (busy) return
-    if (!w.isAvailable) {
+    const wc = w.id === WALLET_CONNECT_ID
+    if (!w.isAvailable && !wc) {
       window.open(w.url, '_blank', 'noopener')
       return
     }
+    const mine = ++attempt.current
     setBusy(w.id)
     setError(null)
+    let stopWatching = () => {}
     try {
       if (w.id === 'xbull') adaptXbull()
+      if (wc) await walletConnectReady()
       StellarWalletsKit.setWallet(w.id)
+      // Closing the QR window doesn't end WalletConnect's wait, so stop waiting here instead.
+      if (wc)
+        stopWatching = onWalletConnectClosed(() => {
+          if (attempt.current !== mine) return
+          attempt.current++
+          setBusy(null)
+        })
       const { address } = await StellarWalletsKit.fetchAddress()
+      if (attempt.current !== mine) return
       if (!address) throw new Error(`${w.name} didn’t share an address.`)
       rememberRecent(w.id)
       finish({ address, id: w.id, name: w.name, icon: w.icon || null })
     } catch (e) {
+      if (attempt.current !== mine) return
       setError({ id: w.id, text: describeWalletError(e, w.name) })
       setBusy(null)
+    } finally {
+      stopWatching()
     }
   }
 
@@ -100,8 +118,10 @@ function Picker({ onClose }: { onClose: () => void }) {
     const r = recent.indexOf(w.id)
     return r === -1 ? 100 : r
   }
-  const ready = (wallets ?? []).filter((w) => w.isAvailable).sort((a, b) => rank(a) - rank(b))
-  const missing = (wallets ?? []).filter((w) => !w.isAvailable)
+  // WalletConnect counts as ready even while its client is still starting; choose() waits for it.
+  const usable = (w: SupportedWallet) => w.isAvailable || w.id === WALLET_CONNECT_ID
+  const ready = (wallets ?? []).filter(usable).sort((a, b) => rank(a) - rank(b))
+  const missing = (wallets ?? []).filter((w) => !usable(w))
 
   return (
     <Sheet title="Connect a Stellar wallet" onClose={onClose} width={440}>
@@ -200,7 +220,7 @@ function WalletRow({ wallet, recent, busy, disabled, failed, onClick }: { wallet
           <span className="truncate font-semibold">{wallet.name}</span>
           {recent && <span className="rounded-full bg-calm-soft px-2 py-0.5 text-xs font-semibold text-calm">Last used</span>}
         </span>
-        <span className="block truncate text-sm text-slate">{busy ? `Approve the request in ${wallet.name}` : failed ? 'Tap to try again' : kind(wallet)}</span>
+        <span className="block truncate text-sm text-slate">{busy ? (wallet.id === WALLET_CONNECT_ID ? 'Scan the QR code with xBull or your wallet app' : `Approve the request in ${wallet.name}`) : failed ? 'Tap to try again' : kind(wallet)}</span>
       </span>
       {busy ? <Loader2 size={18} className="shrink-0 animate-spin text-cobalt" /> : <ChevronRight size={18} className="shrink-0 text-slate" />}
     </button>
