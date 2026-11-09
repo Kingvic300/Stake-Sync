@@ -3,7 +3,7 @@ import { useEffect, useId, useState, useSyncExternalStore } from 'react'
 import { Sheet } from '../../components/Sheet'
 import { Bone } from '../../components/Skeleton'
 import { cx } from '../../lib/format'
-import { describeWalletError, StellarWalletsKit, type SupportedWallet } from './kit'
+import { adaptXbull, describeWalletError, StellarWalletsKit, type SupportedWallet } from './kit'
 import { finish, isOpenFor, registerHost, subscribe } from './picker-store'
 
 /**
@@ -76,6 +76,7 @@ function Picker({ onClose }: { onClose: () => void }) {
     setBusy(w.id)
     setError(null)
     try {
+      if (w.id === 'xbull') adaptXbull()
       StellarWalletsKit.setWallet(w.id)
       const { address } = await StellarWalletsKit.fetchAddress()
       if (!address) throw new Error(`${w.name} didn’t share an address.`)
