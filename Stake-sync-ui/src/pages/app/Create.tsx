@@ -698,6 +698,10 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
     Stake:
       inCredits(d) && !d.creditPool
         ? 'Choose welcome credits or bought credits.'
+        : d.stakeMode === 'fixed' && !(d.stake >= MIN_STAKE)
+        ? `The stake has to be at least ${usd(MIN_STAKE)}.`
+        : d.stakeMode === 'range' && d.range[0] < MIN_STAKE
+        ? `The lowest stake has to be at least ${usd(MIN_STAKE)}.`
         : d.stakeMode === 'range' && d.range[0] >= d.range[1]
         ? 'The highest stake has to be more than the lowest.'
         : d.provider === 'Friends' && d.stakeMode !== 'none' && !inCredits(d) && (d.stakeMode === 'range' ? d.range[1] : d.stake) > FRIEND_MAX_STAKE
@@ -1569,7 +1573,13 @@ function Requirement({ d, set }: { d: Draft; set: SetFn }) {
   )
 }
 
+/** Quick picks for a fixed stake; any whole amount from MIN_STAKE up can be typed instead. */
+const STAKE_PRESETS = [5, 10, 20, 50]
+/** Smallest stake (the server enforces the same). */
+const MIN_STAKE = 1
+
 function StakeStep({ d, set, realMoney }: { d: Draft; set: SetFn; realMoney: boolean }) {
+  const [other, setOther] = useState(() => !STAKE_PRESETS.includes(d.stake))
   return (
     <div className="space-y-6">
       <StepHead title="What’s at stake" intro="Stakes are in credits and come back to everyone who finishes. They’re locked to this challenge’s rules until it settles." />
@@ -1630,22 +1640,51 @@ function StakeStep({ d, set, realMoney }: { d: Draft; set: SetFn; realMoney: boo
       {d.stakeMode === 'fixed' && (
         <fieldset>
           <legend className="text-sm font-semibold">Stake amount</legend>
+          <p className="mt-0.5 text-sm text-slate">Minimum {usd(MIN_STAKE)} per person.</p>
           <div className="mt-2.5 flex flex-wrap gap-2">
-            {[5, 10, 20, 50].map((n) => (
+            {STAKE_PRESETS.map((n) => (
               <button
                 key={n}
                 type="button"
-                aria-pressed={d.stake === n}
-                onClick={() => set('stake', n)}
+                aria-pressed={!other && d.stake === n}
+                onClick={() => {
+                  setOther(false)
+                  set('stake', n)
+                }}
                 className={cx(
                   'h-12 min-w-20 rounded-xl px-4 font-display text-lg font-semibold tabular ring-1 ring-inset',
-                  d.stake === n ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate',
+                  !other && d.stake === n ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate',
                 )}
               >
                 {usd(n)}
               </button>
             ))}
+            <button
+              type="button"
+              aria-pressed={other}
+              onClick={() => setOther(true)}
+              className={cx('h-12 min-w-20 rounded-xl px-4 text-base font-semibold ring-1 ring-inset', other ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate')}
+            >
+              Other
+            </button>
           </div>
+          {other && (
+            <label className="mt-3 block max-w-48">
+              <span className="sr-only">Stake amount in dollars</span>
+              <span className="relative block">
+                <span className="pointer-events-none absolute inset-y-0 left-4 flex items-center font-display text-lg font-semibold text-slate">$</span>
+                <input
+                  inputMode="numeric"
+                  autoFocus
+                  placeholder={String(MIN_STAKE)}
+                  value={d.stake || ''}
+                  onChange={(e) => set('stake', Number(e.target.value.replace(/\D/g, '').slice(0, 6)) || 0)}
+                  aria-invalid={d.stake < MIN_STAKE}
+                  className={cx(inputClass, 'pl-8 font-display text-lg font-semibold tabular')}
+                />
+              </span>
+            </label>
+          )}
         </fieldset>
       )}
       {d.stakeMode === 'range' && (
