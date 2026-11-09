@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore, type ComponentProps } from 'react'
 import { useAuth } from '../../auth/context'
 import { CopyAddress } from '../../components/CopyAddress'
 import { Button } from '../../components/ui'
@@ -11,7 +11,9 @@ import { shortAddress } from '../config'
 import { SendForm } from '../SendForm'
 import type { SignBytes } from '../sendUsdc'
 import { makeMainWallet } from '../walletApi'
-import { describeWalletError, KitEventType, signStellarMessage, startKit, stellarSigner, StellarWalletsKit } from './kit'
+import { KitEventType, signStellarMessage, startKit, stellarSigner, StellarWalletsKit } from './kit'
+import { pickStellarWallet } from './picker-store'
+import { StellarPickerHost } from './WalletPicker'
 
 // ---------- connection state, shared by every Stellar component on the page ----------
 
@@ -71,22 +73,19 @@ export function useStellar() {
     },
     () => state,
   )
-  const toast = useToast()
-
+  // Errors are shown inside the picker, on the wallet that failed.
   const connect = useCallback(async () => {
     set({ connecting: true })
     try {
-      const { address } = await StellarWalletsKit.authModal()
-      const m = StellarWalletsKit.selectedModule
-      set({ address, walletName: m?.productName ?? 'Stellar wallet', walletIcon: m?.productIcon ?? null })
-      remember(state)
-    } catch (e) {
-      const msg = describeWalletError(e)
-      if (!/declined/.test(msg)) toast({ tone: 'error', title: 'Wallet not connected', body: msg, inbox: false })
+      const picked = await pickStellarWallet()
+      if (picked) {
+        set({ address: picked.address, walletName: picked.name, walletIcon: picked.icon })
+        remember(state)
+      }
     } finally {
       set({ connecting: false })
     }
-  }, [toast])
+  }, [])
 
   const disconnect = useCallback(async () => {
     await StellarWalletsKit.disconnect().catch(() => undefined)
@@ -142,7 +141,7 @@ const money = (n: number, digits = 2) => n.toLocaleString('en-US', { minimumFrac
 // ---------- wallet panel ----------
 
 /** Connect, confirm ownership and see balances, for the Stellar network. */
-export function StellarWalletBody({ onDone, onSuccess, compact }: { onDone?: (usdc: number) => void; onSuccess?: (usdc: number) => void; compact?: boolean }) {
+function StellarWalletBodyInner({ onDone, onSuccess, compact }: { onDone?: (usdc: number) => void; onSuccess?: (usdc: number) => void; compact?: boolean }) {
   const { address, walletName, walletIcon, connecting, connect, disconnect } = useStellar()
   const { balances, loading, error, refresh } = useStellarBalances(address)
   const { session, live } = useAuth()
@@ -273,7 +272,7 @@ function LinkStellarWallet({ address, walletName }: { address: string; walletNam
 
 // ---------- signing and sending ----------
 
-export function StellarSign({ label, busyLabel, disabled, className, onSign, primary }: { label: string; busyLabel?: string; disabled?: boolean; className?: string; onSign: (sign: SignBytes) => Promise<void>; primary?: string }) {
+function StellarSignInner({ label, busyLabel, disabled, className, onSign, primary }: { label: string; busyLabel?: string; disabled?: boolean; className?: string; onSign: (sign: SignBytes) => Promise<void>; primary?: string }) {
   const { address, connecting, connect, signer } = useStellar()
   const [busy, setBusy] = useState(false)
   const cls = cx('w-full', className)
@@ -307,7 +306,7 @@ export function StellarSign({ label, busyLabel, disabled, className, onSign, pri
   )
 }
 
-export function StellarSendBody({ amount, amountOk, onSent }: { amount: number; amountOk: boolean; onSent: (to: string) => void }) {
+function StellarSendBodyInner({ amount, amountOk, onSent }: { amount: number; amountOk: boolean; onSent: (to: string) => void }) {
   const { address, connecting, connect, signer } = useStellar()
   const primary = useAuth().session?.wallets?.[0]
   if (!primary) {
@@ -327,4 +326,33 @@ export function StellarSendBody({ amount, amountOk, onSent }: { amount: number; 
     </p>
   ) : undefined
   return <SendForm amount={amount} amountOk={amountOk} sign={signer} blocked={blocked} onSent={onSent} />
+}
+
+// ---------- exports, each carrying the wallet picker so "Connect" works wherever they're shown ----------
+
+export function StellarWalletBody(props: ComponentProps<typeof StellarWalletBodyInner>) {
+  return (
+    <>
+      <StellarWalletBodyInner {...props} />
+      <StellarPickerHost />
+    </>
+  )
+}
+
+export function StellarSign(props: ComponentProps<typeof StellarSignInner>) {
+  return (
+    <>
+      <StellarSignInner {...props} />
+      <StellarPickerHost />
+    </>
+  )
+}
+
+export function StellarSendBody(props: ComponentProps<typeof StellarSendBodyInner>) {
+  return (
+    <>
+      <StellarSendBodyInner {...props} />
+      <StellarPickerHost />
+    </>
+  )
 }
