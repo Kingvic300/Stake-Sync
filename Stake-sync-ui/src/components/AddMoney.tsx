@@ -8,6 +8,12 @@ import { WalletSkeleton } from './Skeleton'
 import { Button } from './ui'
 import { network } from '../lib/network'
 
+/** Smallest top-up worth sending: below this, network and exchange fees eat most of it. */
+export const MIN_ADD_USD = 1
+
+/** Whether `a` is an address on the network this app runs on (an old Solana wallet isn't, on Stellar). */
+const onThisNetwork = (a: string) => (network.chain === 'stellar' ? /^G[A-Z2-7]{55}$/.test(a) : /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a))
+
 // All Solana code lives in this chunk; it only downloads when someone picks the wallet path.
 const WalletPanel = lazy(() => import('../wallet/WalletPanel'))
 const EmbeddedSetup = lazy(() => import('../wallet/embedded/EmbeddedSetup'))
@@ -43,7 +49,8 @@ function ToAddress({ onDone, onSuccess, compact }: { onDone?: (usdc: number) => 
   const ledger = useLedger()
   const [ownWallet, setOwnWallet] = useState(!embeddedWalletsEnabled)
   const switchToOwnWallet = useCallback(() => setOwnWallet(true), [])
-  const address = session?.wallets?.[0]
+  // Never show an address from another network: USDC sent to it on this one can be lost.
+  const address = session?.wallets?.find(onThisNetwork)
 
   useEffect(() => {
     if (address) onSuccess?.(ledger.available)
@@ -54,7 +61,9 @@ function ToAddress({ onDone, onSuccess, compact }: { onDone?: (usdc: number) => 
       <div>
         <p className="text-slate">
           {ownWallet
-            ? 'Connect your crypto wallet (Phantom, Solflare or Backpack). Money you add goes straight into it.'
+            ? network.chain === 'stellar'
+              ? 'Connect your Stellar wallet (LOBSTR, Freighter, xBull and others). Money you add goes straight into it.'
+              : 'Connect your crypto wallet (Phantom, Solflare or Backpack). Money you add goes straight into it.'
             : 'We’ll set up your Stake-Sync balance in a few seconds. Only you can move what’s in it; no app or passwords to write down.'}
         </p>
         <div className="mt-4">
@@ -77,6 +86,9 @@ function ToAddress({ onDone, onSuccess, compact }: { onDone?: (usdc: number) => 
         <p className="mt-2 font-mono text-[15px] break-all">{address}</p>
         <CopyAddress address={address} className="mt-2 -ml-1.5" />
       </div>
+      <p className="mt-4 rounded-2xl bg-gold-soft px-4 py-3 text-sm text-gold-ink">
+        <strong>Minimum ${MIN_ADD_USD.toFixed(2)}.</strong> Send at least {MIN_ADD_USD} USDC. Less than that is mostly lost to exchange withdrawal fees.
+      </p>
       <ul className="mt-4 space-y-1.5 text-sm text-slate">
         <li>Buy USDC on any exchange (for example Binance, Bybit or KuCoin), then withdraw it to this address.</li>
         <li>
