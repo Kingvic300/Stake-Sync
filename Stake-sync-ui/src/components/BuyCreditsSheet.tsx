@@ -1,5 +1,5 @@
 import { Check, Coins, Copy, CreditCard, Landmark } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { api, ApiError } from '../lib/api'
 import { cx } from '../lib/format'
 import { inputClass } from '../lib/styles'
@@ -16,8 +16,6 @@ interface DepositInfo {
   usdc: { enabled: boolean; address: string | null }
   /** USDC on Stellar: everyone sends to one account, each with their own memo. */
   stellar?: { enabled: boolean; address: string | null; memo: string | null }
-  /** Naira by bank transfer, turned into USDC by Linq. Registered = phone given; verified = NIN checked. */
-  naira?: { enabled: boolean; registered: boolean; verified: boolean; min: number; max: number }
 }
 interface CardInfo {
   card: boolean
@@ -27,7 +25,7 @@ interface CardInfo {
   max?: number
 }
 
-type Way = 'bank' | 'naira' | 'usdc' | 'stellar' | 'card'
+type Way = 'bank' | 'usdc' | 'stellar' | 'card'
 
 const naira = (n: number) => `₦${n.toLocaleString('en', { maximumFractionDigits: 2 })}`
 
@@ -40,7 +38,6 @@ export function BuyCreditsSheet({ onClose }: { onClose: () => void }) {
   const card = useApiData<CardInfo>('/credits/purchase')
   const ways: [Way, string][] = [
     ...(deposit.data?.bank.enabled ? ([['bank', 'Bank transfer']] as [Way, string][]) : []),
-    ...(deposit.data?.naira?.enabled ? ([['naira', 'Naira']] as [Way, string][]) : []),
     ...(deposit.data?.usdc.enabled ? ([['usdc', deposit.data.stellar?.enabled ? 'Solana' : 'USDC']] as [Way, string][]) : []),
     ...(deposit.data?.stellar?.enabled ? ([['stellar', 'Stellar']] as [Way, string][]) : []),
     ...(card.data?.card ? ([['card', 'Card']] as [Way, string][]) : []),
@@ -78,7 +75,7 @@ export function BuyCreditsSheet({ onClose }: { onClose: () => void }) {
       ) : (
         <>
           {tabs.length > 1 && (
-            <div className={cx('grid gap-1 rounded-xl bg-ground p-1', tabs.length >= 5 ? 'grid-cols-5' : tabs.length === 4 ? 'grid-cols-4' : tabs.length === 3 ? 'grid-cols-3' : 'grid-cols-2')} role="tablist" aria-label="How to pay">
+            <div className={cx('grid gap-1 rounded-xl bg-ground p-1', tabs.length >= 4 ? 'grid-cols-4' : tabs.length === 3 ? 'grid-cols-3' : 'grid-cols-2')} role="tablist" aria-label="How to pay">
               {tabs.map(([k, l, soon]) => (
                 <button
                   key={k}
@@ -98,7 +95,6 @@ export function BuyCreditsSheet({ onClose }: { onClose: () => void }) {
           )}
           <div className="mt-5">
             {way === 'bank' && deposit.data && <Bank info={deposit.data.bank} onChange={deposit.refresh} />}
-            {way === 'naira' && deposit.data?.naira && <Naira info={deposit.data.naira} onChange={deposit.refresh} />}
             {way === 'usdc' && deposit.data && <Usdc address={deposit.data.usdc.address} onChange={deposit.refresh} />}
             {way === 'stellar' && deposit.data?.stellar && <Stellar info={deposit.data.stellar} onChange={deposit.refresh} />}
             {way === 'card' && card.data && <Card info={card.data} />}
@@ -303,265 +299,6 @@ function Stellar({ info, onChange }: { info: NonNullable<DepositInfo['stellar']>
       </ul>
       <Button variant="secondary" className="mt-5 w-full" busy={checking} onClick={() => void check()}>
         I’ve sent it
-      </Button>
-    </div>
-  )
-}
-
-interface NairaOrder {
-  id: string
-  accountNumber: string
-  bankName: string
-  accountName: string
-  amountNgn: number
-  fee: number
-  credits: number
-  rate: number
-  expiresAt: string
-  state: 'open' | 'paid' | 'failed' | 'credited' | 'abandoned'
-}
-
-/**
- * Naira by bank transfer, converted to USDC by Linq and credited 1:1. Three steps, each once:
- * phone, NIN (verified by the provider, never stored by us), then an order with its own account
- * number and a deadline. The order survives a refresh, since people leave for their bank app.
- */
-function Naira({ info, onChange }: { info: NonNullable<DepositInfo['naira']>; onChange: () => void }) {
-  if (!info.registered) return <NairaPhone onDone={onChange} />
-  if (!info.verified) return <NairaNin onDone={onChange} />
-  return <NairaBuy info={info} />
-}
-
-function useSubmit() {
-  const toast = useToast()
-  const [busy, setBusy] = useState(false)
-  const run = async (fn: () => Promise<void>, what: string) => {
-    setBusy(true)
-    try {
-      await fn()
-    } catch (e) {
-      toast({ tone: 'error', title: what, body: e instanceof ApiError ? e.message : 'Please try again.' })
-    } finally {
-      setBusy(false)
-    }
-  }
-  return { busy, run }
-}
-
-function NairaPhone({ onDone }: { onDone: () => void }) {
-  const [phone, setPhone] = useState('')
-  const submit = useSubmit()
-  const ok = /^(\+?234|0)[789][01]\d{8}$/.test(phone.replace(/[\s-]/g, ''))
-  return (
-    <div>
-      <p className="text-[15px]">Pay in naira from any Nigerian bank. Our payment partner turns it into USDC and you get 1 credit per dollar.</p>
-      <p className="mt-3 text-sm text-slate">First, a one-time setup: your phone number, then your NIN.</p>
-      <label className="mt-5 block">
-        <span className="text-sm font-semibold">Phone number</span>
-        <input inputMode="tel" autoComplete="tel" placeholder="08031234567" value={phone} onChange={(e) => setPhone(e.target.value)} className={cx(inputClass, 'mt-2 tabular')} />
-      </label>
-      <Button
-        className="mt-5 w-full"
-        busy={submit.busy}
-        disabled={!ok}
-        onClick={() =>
-          void submit.run(async () => {
-            await api('/credits/deposit/naira/customer', { method: 'POST', body: { phone } })
-            onDone()
-          }, 'Couldn’t save your number')
-        }
-      >
-        Continue
-      </Button>
-    </div>
-  )
-}
-
-function NairaNin({ onDone }: { onDone: () => void }) {
-  const toast = useToast()
-  const [nin, setNin] = useState('')
-  const submit = useSubmit()
-  return (
-    <div>
-      <p className="text-[15px]">Verify your identity with your NIN. You only do this once.</p>
-      <p className="mt-3 text-sm text-slate">Your NIN goes straight to our licensed payment partner for the check. Stake Sync never stores it.</p>
-      <label className="mt-5 block">
-        <span className="text-sm font-semibold">NIN</span>
-        <input inputMode="numeric" autoComplete="off" maxLength={11} placeholder="11 digits" value={nin} onChange={(e) => setNin(e.target.value.replace(/\D/g, '').slice(0, 11))} className={cx(inputClass, 'mt-2 font-mono tabular')} />
-      </label>
-      <p className="mt-2 text-sm text-slate">Use your own NIN. Each NIN can only be verified for one account, ever.</p>
-      <Button
-        className="mt-5 w-full"
-        busy={submit.busy}
-        disabled={nin.length !== 11}
-        onClick={() =>
-          void submit.run(async () => {
-            const r = await api<{ verified: boolean }>('/credits/deposit/naira/kyc', { method: 'POST', body: { nin } })
-            if (r.verified) {
-              toast({ title: 'You’re verified' })
-              onDone()
-            } else toast({ tone: 'error', title: 'Not verified yet', body: 'Check the number and try again.' })
-          }, 'Couldn’t verify your NIN')
-        }
-      >
-        Verify NIN
-      </Button>
-    </div>
-  )
-}
-
-function NairaBuy({ info }: { info: NonNullable<DepositInfo['naira']> }) {
-  const active = useApiData<{ order: NairaOrder | null }>('/credits/deposit/naira/orders/active')
-  const [order, setOrder] = useState<NairaOrder | null>(null)
-  const current = order ?? active.data?.order ?? null
-  if (!active.data && !active.error) return <Bone className="h-40 w-full" />
-  if (current) return <NairaPay order={current} onUpdate={setOrder} onReset={() => { setOrder(null); active.setData(() => ({ order: null })) }} />
-  return <NairaAmount info={info} onOrder={setOrder} />
-}
-
-function NairaAmount({ info, onOrder }: { info: NonNullable<DepositInfo['naira']>; onOrder: (o: NairaOrder) => void }) {
-  const quote = useApiData<{ ngnPerCredit: number }>('/credits/deposit/naira/quote')
-  const [credits, setCredits] = useState(10)
-  const submit = useSubmit()
-  const ok = Number.isInteger(credits) && credits >= info.min && credits <= info.max
-  const rate = quote.data?.ngnPerCredit ?? 0
-  return (
-    <div>
-      <label className="block">
-        <span className="text-sm font-semibold">Credits to buy</span>
-        <span className="mt-0.5 block text-sm text-slate">
-          Between {info.min} and {info.max}. 1 credit = $1.
-        </span>
-        <input inputMode="numeric" value={credits || ''} onChange={(e) => setCredits(Number(e.target.value.replace(/\D/g, '')) || 0)} className={cx(inputClass, 'mt-2 font-display text-lg font-semibold tabular')} />
-      </label>
-      <p className="mt-3 text-sm text-slate">{rate ? <>About {naira(credits * rate)} at {naira(rate)} per credit. The exact amount is fixed when you continue.</> : quote.error ? 'Couldn’t load today’s rate.' : 'Loading today’s rate…'}</p>
-      <Button
-        className="mt-5 w-full"
-        busy={submit.busy}
-        disabled={!ok}
-        onClick={() =>
-          void submit.run(async () => {
-            onOrder(await api<NairaOrder>('/credits/deposit/naira/orders', { method: 'POST', body: { credits } }))
-          }, 'Couldn’t start the payment')
-        }
-      >
-        Get account to pay
-      </Button>
-    </div>
-  )
-}
-
-function useNow(ms: number) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), ms)
-    return () => window.clearInterval(t)
-  }, [ms])
-  return now
-}
-
-function NairaPay({ order, onUpdate, onReset }: { order: NairaOrder; onUpdate: (o: NairaOrder) => void; onReset: () => void }) {
-  const ledger = useLedger()
-  // A ref, so the poll below isn't restarted by every render (the countdown renders each second).
-  const refreshLedger = useRef(ledger.refresh)
-  useEffect(() => {
-    refreshLedger.current = ledger.refresh
-  }, [ledger.refresh])
-  const submit = useSubmit()
-  const now = useNow(1000)
-  const left = Math.max(0, Math.floor((new Date(order.expiresAt).getTime() - now) / 1000))
-  const expired = order.state === 'open' && left === 0
-  const finished = order.state === 'credited' || order.state === 'failed' || order.state === 'abandoned'
-
-  // Poll while it's in flight: every 15s, so credits show up without reopening the sheet.
-  useEffect(() => {
-    if (finished) return
-    let stop = false
-    const tick = async () => {
-      try {
-        const o = await api<NairaOrder>(`/credits/deposit/naira/orders/${encodeURIComponent(order.id)}`)
-        if (stop) return
-        if (o.state === 'credited') refreshLedger.current()
-        onUpdate(o)
-      } catch {
-        // Next tick tries again.
-      }
-    }
-    const t = window.setInterval(() => void tick(), 15_000)
-    return () => {
-      stop = true
-      window.clearInterval(t)
-    }
-  }, [order.id, finished, onUpdate])
-
-  const startOver = () =>
-    void submit.run(async () => {
-      if (order.state === 'open') await api(`/credits/deposit/naira/orders/${encodeURIComponent(order.id)}`, { method: 'DELETE' })
-      onReset()
-    }, 'Couldn’t start over')
-
-  if (order.state === 'credited') {
-    return (
-      <div>
-        <p className="text-lg font-semibold">${order.credits.toFixed(2)} in credits added</p>
-        <p className="mt-2 text-[15px] text-slate">Your naira arrived and your credits are ready.</p>
-        <Button className="mt-5 w-full" onClick={onReset}>
-          Buy more
-        </Button>
-      </div>
-    )
-  }
-  if (order.state === 'paid') {
-    return (
-      <div>
-        <p className="text-lg font-semibold">Payment received</p>
-        <p className="mt-2 text-[15px] text-slate">We’re adding your {order.credits} credits now. This usually takes a minute or two, and you’ll get a notification.</p>
-      </div>
-    )
-  }
-  if (order.state === 'failed' || order.state === 'abandoned' || expired) {
-    return (
-      <div>
-        <p className="text-lg font-semibold">This payment window has closed</p>
-        <p className="mt-2 text-[15px] text-slate">
-          <strong>Don’t send money to that account any more.</strong> If you already paid, it’s refunded to you by our payment partner, or email stakesync2@gmail.com with the time and amount.
-        </p>
-        <Button className="mt-5 w-full" busy={submit.busy} onClick={startOver}>
-          Start again
-        </Button>
-      </div>
-    )
-  }
-  const mm = String(Math.floor(left / 60)).padStart(2, '0')
-  const ss = String(left % 60).padStart(2, '0')
-  return (
-    <div>
-      <p className="text-[15px]">
-        Send <strong>exactly {naira(order.amountNgn)}</strong> in one transfer to this account before the timer runs out.
-      </p>
-      <div className="mt-3 divide-y divide-line rounded-2xl px-4 ring-1 ring-line ring-inset">
-        <CopyRow label="Amount" value={String(order.amountNgn)} />
-        <CopyRow label="Account number" value={order.accountNumber} />
-        <div className="py-3">
-          <div className="text-xs text-slate">Bank</div>
-          <div className="font-semibold">{order.bankName}</div>
-        </div>
-        {order.accountName && (
-          <div className="py-3">
-            <div className="text-xs text-slate">Account name</div>
-            <div className="font-semibold">{order.accountName}</div>
-          </div>
-        )}
-      </div>
-      <p className={cx('mt-4 rounded-2xl p-4 text-[15px]', left < 300 ? 'bg-gold-soft text-gold-ink' : 'bg-ground')}>
-        Time left: <strong className="tabular">{mm}:{ss}</strong>. After that this account stops accepting payment.
-      </p>
-      <ul className="mt-4 space-y-2 text-[15px]">
-        <li>You’ll get {order.credits} credits. Send less and you get fewer.</li>
-        <li>This page updates on its own. You can close it and come back.</li>
-      </ul>
-      <Button variant="secondary" className="mt-5 w-full" busy={submit.busy} onClick={startOver}>
-        Cancel and start over
       </Button>
     </div>
   )
