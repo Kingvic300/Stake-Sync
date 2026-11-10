@@ -5,7 +5,7 @@ import { ReasonSheet } from '../components/ReasonSheet'
 import { Sheet } from '../components/Sheet'
 import { Avatar, Button, PageHeader, ProviderMark, Tag } from '../components/ui'
 import type { AdminUser } from '../data/admin'
-import { cx, usd } from '../lib/format'
+import { cx, cr } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import { api } from '../lib/api'
 import { useAdminApi } from '../lib/useAdminApi'
@@ -120,7 +120,7 @@ export function Users() {
                 <td className="hidden py-3 lg:table-cell">{u.level}</td>
                 <td className="hidden py-3 text-right tabular xl:table-cell">{u.active}</td>
                 <td className="hidden py-3 text-right tabular xl:table-cell">{u.completed}</td>
-                <td className="hidden py-3 text-right tabular md:table-cell">{usd(u.staked)}</td>
+                <td className="hidden py-3 text-right tabular md:table-cell">{cr(u.staked)}</td>
                 <td className="py-3 pl-6">
                   <RiskPill n={u.risk} />
                 </td>
@@ -191,7 +191,7 @@ function UserSheet({ u, onClose, onAct }: { u: AdminUser; onClose: () => void; o
           ['Level', u.level],
           ['Active', String(u.active)],
           ['Finished', String(u.completed)],
-          ['Staked now', usd(u.staked)],
+          ['Staked now', cr(u.staked)],
         ].map(([k, v]) => (
           <div key={k} className="bg-surface p-3.5">
             <dt className="text-xs text-slate">{k}</dt>
@@ -220,7 +220,7 @@ function UserSheet({ u, onClose, onAct }: { u: AdminUser; onClose: () => void; o
           Suspend account
         </Button>
       </div>
-      <p className="mt-4 text-sm text-slate">No admin action can move this person’s escrowed money.</p>
+      <p className="mt-4 text-sm text-slate">No admin action can move this person’s staked credits.</p>
     </Sheet>
   )
 }

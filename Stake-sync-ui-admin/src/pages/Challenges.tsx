@@ -6,7 +6,7 @@ import { PanelSkeleton } from '../components/Skeleton'
 import { Sheet } from '../components/Sheet'
 import { Button, PageHeader, ProviderMark, Tag } from '../components/ui'
 import type { AdminChallenge } from '../data/admin'
-import { cx, money, plural, usd } from '../lib/format'
+import { cr, cx, money, plural, usd } from '../lib/format'
 import { api } from '../lib/api'
 import { useAdminApi } from '../lib/useAdminApi'
 import { useCounts } from '../lib/useCounts'
@@ -145,7 +145,7 @@ export function Challenges() {
                 </td>
                 <td className="py-3 text-right tabular">{c.participants.toLocaleString('en-US')}</td>
                 <td className="hidden py-3 text-right tabular md:table-cell">{held(c)}</td>
-                <td className="hidden py-3 text-right text-gold-ink tabular lg:table-cell">{c.sponsor ? usd(c.sponsor) : '–'}</td>
+                <td className="hidden py-3 text-right text-gold-ink tabular lg:table-cell">{c.sponsor ? (c.currency === 'credits' ? cr(c.sponsor) : usd(c.sponsor)) : '–'}</td>
                 <td className="hidden py-3 text-right tabular xl:table-cell">{c.verifyRate}%</td>
                 <td className="px-5 py-3 text-right tabular">{c.disputes}</td>
               </tr>
@@ -202,7 +202,7 @@ function ChallengeSheet({ c, paused, canCancel, onClose, onAct }: { c: AdminChal
         {[
           ['Participants', c.participants.toLocaleString('en-US')],
           ['In escrow', held(c)],
-          ['Sponsor pool', c.sponsor ? usd(c.sponsor) : 'None'],
+          ['Sponsor pool', c.sponsor ? (c.currency === 'credits' ? cr(c.sponsor) : usd(c.sponsor)) : 'None'],
           ['Auto-verified', `${c.verifyRate}%`],
         ].map(([k, v]) => (
           <div key={k} className="bg-surface p-4">

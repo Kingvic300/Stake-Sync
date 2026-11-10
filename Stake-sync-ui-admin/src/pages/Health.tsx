@@ -26,7 +26,7 @@ export function Health() {
 
   return (
     <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16">
-      <PageHeader title="Verification health" intro="How each verification source is doing. When one fails, declare an outage so nobody is penalised for it." />
+      <PageHeader title="Verification health" intro="How each verification source is doing. When one fails, declare an outage so nobody is penalized for it." />
 
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {providers.map((p) => {

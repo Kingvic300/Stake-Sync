@@ -37,10 +37,16 @@ export function cx(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(' ')
 }
 
+/** Credits (1 credit = 1 USDC): "20 credits", "1 credit", "12.50 credits". Stakes, balances, pools and credit requests use this. */
+export function cr(n: number) {
+  const whole = Number.isInteger(Math.round(n * 100) / 100)
+  return `${n.toLocaleString('en-US', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 })} ${Math.abs(n) === 1 ? 'credit' : 'credits'}`
+}
+
 /** An amount in its own unit: USDC as dollars, credits as credits, anything else as that currency. */
 export function money(n: number, unit: string, opts: { compact?: boolean } = {}) {
   if (unit === 'USDC') return opts.compact ? usdShort(n) : usd(n, { cents: true })
-  if (unit === 'credits') return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 2, notation: opts.compact && Math.abs(n) >= 100_000 ? 'compact' : 'standard' }).format(n)} cr`
+  if (unit === 'credits') return opts.compact ? `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 2, notation: Math.abs(n) >= 100_000 ? 'compact' : 'standard' }).format(n)} cr` : cr(n)
   try {
     return new Intl.NumberFormat('en-NG', { style: 'currency', currency: unit, notation: opts.compact && Math.abs(n) >= 100_000 ? 'compact' : 'standard', maximumFractionDigits: 2 }).format(n)
   } catch {

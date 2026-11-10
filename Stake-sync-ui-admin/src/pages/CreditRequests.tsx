@@ -6,7 +6,7 @@ import { PanelSkeleton } from '../components/Skeleton'
 import { Avatar, Button, PageHeader, Tag } from '../components/ui'
 import type { Person } from '../data/types'
 import { api } from '../lib/api'
-import { cx, usd } from '../lib/format'
+import { cx, cr } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import { timeAgo } from '../lib/time'
 import { useAdminApi } from '../lib/useAdminApi'
@@ -49,7 +49,7 @@ export function CreditRequests() {
     <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16">
       <PageHeader
         title="Credit requests"
-        intro="Members asking for more credits while buying them isn’t open. Look at their balance, how long they’ve been here and their risk before deciding. The person sees your note."
+        intro="Members asking for free credits. Look at their balance, how long they’ve been here and their risk before deciding. The person sees your note."
       />
       <div className="flex flex-wrap gap-1" role="tablist" aria-label="Request status">
         {tabs.map(([k, l]) => (
@@ -89,7 +89,7 @@ export function CreditRequests() {
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="font-display text-2xl font-bold tabular">{usd(r.amount)}</div>
+                    <div className="font-display text-2xl font-bold tabular">{cr(r.amount)}</div>
                     <div className="text-sm text-slate">asked {timeAgo(r.createdAt)}</div>
                   </div>
                 </div>
@@ -98,8 +98,8 @@ export function CreditRequests() {
 
                 <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line sm:grid-cols-4">
                   {[
-                    ['Balance now', usd(r.balance, { cents: true })],
-                    ['Granted, last 90 days', usd(r.granted90d)],
+                    ['Balance now', cr(r.balance)],
+                    ['Granted, last 90 days', cr(r.granted90d)],
                     ['Requests so far', String(r.requestsTotal)],
                     ['Member since', r.user ? new Date(r.user.joined).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '–'],
                   ].map(([k, v]) => (
@@ -126,7 +126,7 @@ export function CreditRequests() {
                     )
                   ) : (
                     <p className="text-sm text-slate">
-                      {r.status === 'approved' ? `Granted ${usd(r.granted ?? r.amount)}` : 'Declined'}
+                      {r.status === 'approved' ? `Granted ${cr(r.granted ?? r.amount)}` : 'Declined'}
                       {r.decidedBy ? ` by ${r.decidedBy}` : ''}
                       {r.decidedAt ? `, ${timeAgo(r.decidedAt)}` : ''}
                       {r.note ? `. “${r.note}”` : ''}
@@ -158,7 +158,7 @@ function DecideSheet({ row, approve, onClose, onDone }: { row: CreditRequestRow;
     setBusy(true)
     try {
       await api(`/admin/credit-requests/${row.id}`, { method: 'POST', body: { approve, note: note.trim(), ...(approve && amount !== row.amount ? { amount } : {}) } })
-      toast({ title: approve ? `Granted ${usd(amount)}` : 'Request declined', body: row.user ? `@${row.user.handle}` : undefined })
+      toast({ title: approve ? `Granted ${cr(amount)}` : 'Request declined', body: row.user ? `@${row.user.handle}` : undefined })
       onDone()
       onClose()
     } catch (e) {
@@ -174,7 +174,7 @@ function DecideSheet({ row, approve, onClose, onDone }: { row: CreditRequestRow;
       width={480}
       footer={
         <Button className="w-full" busy={busy} disabled={!ok} onClick={() => void submit()}>
-          {approve ? `Grant ${usd(amount)}` : 'Decline request'}
+          {approve ? `Grant ${cr(amount)}` : 'Decline request'}
         </Button>
       }
     >
@@ -182,7 +182,7 @@ function DecideSheet({ row, approve, onClose, onDone }: { row: CreditRequestRow;
         {approve && (
           <fieldset>
             <legend className="text-sm font-semibold">Amount</legend>
-            <p className="mt-0.5 text-sm text-slate">They asked for {usd(row.amount)}. You can grant less.</p>
+            <p className="mt-0.5 text-sm text-slate">They asked for {cr(row.amount)}. You can grant less.</p>
             <div className="mt-2 grid grid-cols-3 gap-2">
               {options.map((a) => (
                 <button
@@ -192,7 +192,7 @@ function DecideSheet({ row, approve, onClose, onDone }: { row: CreditRequestRow;
                   onClick={() => setAmount(a)}
                   className={cx('h-11 rounded-xl font-semibold tabular ring-1 ring-inset', amount === a ? 'bg-cobalt-soft ring-2 ring-cobalt' : 'ring-line hover:ring-slate')}
                 >
-                  {usd(a)}
+                  {cr(a)}
                 </button>
               ))}
             </div>

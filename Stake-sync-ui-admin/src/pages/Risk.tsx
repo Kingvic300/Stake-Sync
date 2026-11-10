@@ -5,7 +5,7 @@ import { PanelSkeleton } from '../components/Skeleton'
 import { Tabs } from '../components/Tabs'
 import { Avatar, Button, PageHeader } from '../components/ui'
 import type { RiskFlag } from '../data/admin'
-import { cx, usd } from '../lib/format'
+import { cx, cr } from '../lib/format'
 import { timeAgo } from '../lib/time'
 import { useAdmin } from '../state/context'
 import { useToast } from '../toast/context'
@@ -95,7 +95,7 @@ export function Risk() {
                     <div>
                       <div className="text-lg font-semibold">@{r.user.handle}</div>
                       <div className="text-sm text-slate">
-                        Flagged {timeAgo(r.raised)}. {r.value > 0 ? `${usd(r.value)} staked` : 'Nothing staked'}
+                        Flagged {timeAgo(r.raised)}. {r.value > 0 ? `${cr(r.value)} staked` : 'Nothing staked'}
                       </div>
                     </div>
                   </div>

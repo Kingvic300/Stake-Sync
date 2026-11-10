@@ -5,7 +5,7 @@ import { PanelSkeleton } from '../components/Skeleton'
 import { Tabs } from '../components/Tabs'
 import { Avatar, Button, PageHeader, ProviderMark } from '../components/ui'
 import type { AdminDispute, DisputeStatus } from '../data/admin'
-import { cx, usd } from '../lib/format'
+import { cx, cr } from '../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../lib/gsap'
 import { isOverdue, stamp, untilLabel } from '../lib/time'
 import { useAdmin } from '../state/context'
@@ -71,7 +71,7 @@ export function Disputes() {
     try {
       if (a === 'approve') {
         await setDispute(current.id, 'Approved', reason)
-        toast({ title: 'Completion approved', body: `Day ${current.day} counts for ${current.user.name}. ${usd(current.locked)} released back to their stake.` })
+        toast({ title: 'Completion approved', body: `Day ${current.day} counts for ${current.user.name}. ${cr(current.locked)} released back to their stake.` })
       } else if (a === 'fail') {
         await setDispute(current.id, 'Failure confirmed', reason)
         if (current.locked > FOUR_EYES_OVER) {
@@ -92,7 +92,7 @@ export function Disputes() {
     <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16">
       <PageHeader
         title="Disputes"
-        intro="Users contesting a verification result. Money affected stays locked until you decide. Aim to decide within 24 hours."
+        intro="Users contesting a verification result. Credits affected stay locked until you decide. Aim to decide within 24 hours."
         actions={
           <span className="hidden items-center gap-2 text-sm text-slate md:inline-flex">
             <Keyboard size={16} /> J / K to move, A approve, F fail, E evidence
@@ -180,8 +180,8 @@ export function Disputes() {
                   <div className="flex items-start gap-3 rounded-2xl bg-ground p-4 text-[15px]">
                     <Lock size={18} className="mt-0.5 shrink-0 text-slate" />
                     <span>
-                      <span className="font-semibold">{usd(current.locked)} is locked in escrow</span> until this is decided. You record the decision; the contract releases or
-                      applies it. You can’t move the money yourself.
+                      <span className="font-semibold">{cr(current.locked)} stay locked in escrow</span> until this is decided. You record the decision; the contract releases or
+                      applies it. You can’t move the credits yourself.
                     </span>
                   </div>
                 )}
@@ -252,7 +252,7 @@ export function Disputes() {
           }
           effect={
             action === 'approve' ? (
-              <>Day {current.day} will count as verified for {current.user.name}. The {usd(current.locked)} on hold returns to their stake.</>
+              <>Day {current.day} will count as verified for {current.user.name}. The {cr(current.locked)} on hold returns to their stake.</>
             ) : action === 'fail' ? (
               <>Day {current.day} stays missed for {current.user.name}. Their strikes and the challenge’s penalty rules then apply. They’ll see your reason.</>
             ) : (

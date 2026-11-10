@@ -202,7 +202,7 @@ export function Treasury() {
           <div className="mt-4 flex items-start gap-3 rounded-2xl bg-surface p-4 text-[15px] text-slate">
             <Lock size={18} className="mt-0.5 shrink-0 text-ink" />
             <p>
-              <span className="font-semibold text-ink">Nobody can move this money from the admin app.</span> The treasury is a company wallet (a multisig such as Squads is
+              <span className="font-semibold text-ink">Nobody can move this money from the admin app.</span> The treasury is a company wallet (a multisig account is
               strongly recommended). Spending from it needs the wallet’s own signers, in their wallet app.
             </p>
           </div>
@@ -320,7 +320,7 @@ export function Treasury() {
               running ones still pay the old treasury. Keep the old wallet until they’ve all settled.
             </p>
             <ol className="mt-4 list-decimal space-y-2 pl-5 text-[15px] marker:font-semibold">
-              <li>Create the new company wallet. A Squads multisig, so no single person can spend, is the safe choice. The contract admin key should be a multisig too.</li>
+              <li>Create the new company wallet. A Stellar multisig account, so no single person can spend, is the safe choice. The contract admin key should be a multisig too.</li>
               <li>
                 The contract admin wallet
                 {data.program && (

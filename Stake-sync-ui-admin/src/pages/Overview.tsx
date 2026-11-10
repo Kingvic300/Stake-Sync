@@ -5,7 +5,7 @@ import { useAdminAuth } from '../auth/context'
 import { CountUp } from '../components/CountUp'
 import { Bone } from '../components/Skeleton'
 import { ProviderMark } from '../components/ui'
-import { compact, cx, usd } from '../lib/format'
+import { compact, cx, cr } from '../lib/format'
 import { gsap, useMotion } from '../lib/gsap'
 import { useAdmin } from '../state/context'
 import { statusStyle } from '../lib/adminStyles'
@@ -62,7 +62,7 @@ export function Overview() {
       label: 'Credit requests',
       icon: HandCoins,
       n: creditRequests?.length ?? 0,
-      note: oldestCredit ? `${usd(creditTotal)} asked, oldest ${timeAgo(oldestCredit.createdAt)}` : 'Nothing waiting',
+      note: oldestCredit ? `${cr(creditTotal)} asked, oldest ${timeAgo(oldestCredit.createdAt)}` : 'Nothing waiting',
       // Members wait on these; a day without an answer is too long.
       urgent: Boolean(oldestCredit && Date.now() - new Date(oldestCredit.createdAt).getTime() > 86_400_000),
     },
@@ -77,7 +77,7 @@ export function Overview() {
       value: kpis?.creditsHeld?.bought,
       loading: kpisLoading,
       digits: 2,
-      sub: kpis ? `In running challenges, pools included. ${usd(kpis.creditsHeld?.welcome ?? 0)} welcome credits too` : undefined,
+      sub: kpis ? `In running challenges, pools included. ${(kpis.creditsHeld?.welcome ?? 0).toLocaleString('en-US')} welcome credits too` : undefined,
       to: '/challenges',
     },
     { label: 'Sponsor pools', value: kpis?.sponsorPools, loading: kpisLoading, digits: 2, sub: 'In running bought-credit challenges' },
@@ -99,7 +99,7 @@ export function Overview() {
           <AlertTriangle size={20} className="text-gold-ink" />
           <p className="min-w-0 flex-1 text-[15px] text-gold-ink">
             <span className="font-semibold">{troubled.map((t) => t.provider).join(', ')} {troubled.length === 1 ? 'is' : 'are'} having trouble.</span>{' '}
-            {troubled[0].incident?.reason ?? 'Checks are retrying.'} Results stay pending, so nobody is penalised.
+            {troubled[0].incident?.reason ?? 'Checks are retrying.'} Results stay pending, so nobody is penalized.
           </p>
           <Link to="/health" className="text-sm font-semibold text-gold-ink underline">
             Open verification health
@@ -224,7 +224,7 @@ export function Overview() {
           </section>
         </div>
       </div>
-      <p className="mt-8 text-sm text-slate">Credit totals come from the credits ledger. Stakes and sponsor pools are paid out only by each challenge’s rules. {kpis ? `${usd(kpis.sponsorPools)} is in sponsor pools.` : ''}</p>
+      <p className="mt-8 text-sm text-slate">Credit totals come from the credits ledger. Stakes and sponsor pools are paid out only by each challenge’s rules. {kpis ? `${cr(kpis.sponsorPools)} is in sponsor pools.` : ''}</p>
     </div>
   )
 }

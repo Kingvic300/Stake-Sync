@@ -7,7 +7,7 @@ import { PanelSkeleton } from '../components/Skeleton'
 import { Avatar, Button, PageHeader, Tag } from '../components/ui'
 import type { Person } from '../data/types'
 import { api } from '../lib/api'
-import { cx, usd, plural } from '../lib/format'
+import { cx, cr, plural } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import { timeAgo } from '../lib/time'
 import { useAdminApi } from '../lib/useAdminApi'
@@ -115,9 +115,9 @@ export function Withdrawals() {
         <dl className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line sm:grid-cols-5">
           {[
             ['Naira per credit', config.rates.ngnPerCreditSell ? `₦${config.rates.ngnPerCreditSell.toLocaleString('en')} out${config.rates.ngnPerCreditBuy ? `, ₦${config.rates.ngnPerCreditBuy.toLocaleString('en')} in` : ''}` : 'Not set: naira closed'],
-            ['Smallest', usd(config.limits.minUsd)],
-            ['Per person a day', usd(config.limits.dailyMaxUsd)],
-            ['Two admins from', usd(config.limits.dualApprovalUsd)],
+            ['Smallest', cr(config.limits.minUsd)],
+            ['Per person a day', cr(config.limits.dailyMaxUsd)],
+            ['Two admins from', cr(config.limits.dualApprovalUsd)],
             ['New details wait', plural(config.limits.cooldownHours, 'hour')],
           ].map(([k, v]) => (
             <div key={k} className="bg-surface p-3">
@@ -167,7 +167,7 @@ export function Withdrawals() {
                     <div className="text-right">
                       <div className="font-display text-2xl font-bold tabular">{r.amount}</div>
                       <div className="text-sm text-slate">
-                        {usd(r.credits, { cents: true })} in credits{r.currency === 'NGN' ? ` at ₦${r.rate.toLocaleString('en')}` : ''}, asked {timeAgo(r.createdAt)}
+                        {cr(r.credits)}{r.currency === 'NGN' ? ` at ₦${r.rate.toLocaleString('en')}` : ''}, asked {timeAgo(r.createdAt)}
                       </div>
                     </div>
                   </div>
@@ -176,7 +176,7 @@ export function Withdrawals() {
 
                   <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line sm:grid-cols-4">
                     {[
-                      ['Withdrawable now', usd(r.cashableNow, { cents: true })],
+                      ['Withdrawable now', cr(r.cashableNow)],
                       ['Account added', r.accountAgeHours === null ? '–' : r.accountAgeHours < 48 ? `${plural(r.accountAgeHours, 'hour')} ago` : `${Math.floor(r.accountAgeHours / 24)} days ago`],
                       ['Name checked by bank', r.currency === 'USDC' ? 'Not needed' : r.nameVerified ? 'Yes' : 'No: check it'],
                       ['Approvals', `${r.approvedBy.length} of ${r.approvalsNeeded}${r.approvedBy.length ? ` (${r.approvedBy.join(', ')})` : ''}`],
@@ -323,7 +323,7 @@ function ActionSheet({ row, kind, onClose, onDone }: { row: WithdrawalRow; kind:
       }
     >
       <div className="space-y-4">
-        <p className="text-[15px]">{paid ? `Only after the money left. Send ${row.amount} to ${row.to}, then paste the reference here.` : `The ${usd(row.credits, { cents: true })} in credits goes back to their balance and they see your note.`}</p>
+        <p className="text-[15px]">{paid ? `Only after the money left. Send ${row.amount} to ${row.to}, then paste the reference here.` : `${cr(row.credits)} return to their balance, and they see your note.`}</p>
         <label className="block">
           <span className="text-sm font-semibold">{paid ? (row.currency === 'NGN' ? 'Bank transfer reference' : 'Stellar transaction hash') : 'Note to the member'}</span>
           {paid ? (
@@ -396,8 +396,8 @@ function ConfigSheet({ config, onClose, onDone }: { config: Config; onClose: () 
           <span className="mt-0.5 block text-sm text-slate">Must be at least the payout rate. Leave empty to use CREDIT_PRICE from the server settings.</span>
           <input type="number" inputMode="decimal" min={1} step="0.01" value={buy} onChange={(e) => setBuy(e.target.value)} placeholder="e.g. 1600" aria-invalid={Boolean(buy) && buyNum < rateNum} className={cx(inputClass, 'mt-2 tabular')} />
         </label>
-        {num('minUsd', 'Smallest withdrawal, $', 'In credits.')}
-        {num('dailyMaxUsd', 'Most per person in 24 hours, $', 'Counts everything not rejected or cancelled.')}
+        {num('minUsd', 'Smallest withdrawal, in credits', 'In credits.')}
+        {num('dailyMaxUsd', 'Most per person in 24 hours, in credits', 'Counts everything not rejected or cancelled.')}
         {num('dualApprovalUsd', 'Two admins from, $', 'At or above this, a second admin has to approve.')}
         {num('cooldownHours', 'New payout details wait, hours', 'Protects people whose account was taken over.')}
         <label className="block">

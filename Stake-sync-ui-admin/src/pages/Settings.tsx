@@ -86,7 +86,7 @@ export function Settings() {
 
   return (
     <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16">
-      <PageHeader title="Settings" intro="Platform rules that apply to every challenge. Changes are logged, and changes to money rules need a second admin." />
+      <PageHeader title="Settings" intro="Platform rules that apply to every challenge. Changes are logged, and changes to stake or penalty rules need a second admin." />
 
       <div className="grid gap-5 xl:grid-cols-2">
         <section className="rounded-3xl bg-surface p-5 sm:p-7">
@@ -142,7 +142,7 @@ export function Settings() {
           )}
           <div className="mt-4 grid gap-3 lg:grid-cols-[1fr_auto] lg:items-end">
             <Field label="Message">
-              <input value={banner} onChange={(e) => setBanner(e.target.value)} maxLength={240} placeholder="Stellar is slow right now. Results are pending and nobody will be penalised." className={inputClass} />
+              <input value={banner} onChange={(e) => setBanner(e.target.value)} maxLength={240} placeholder="Stellar is slow right now. Results are pending and nobody will be penalized." className={inputClass} />
             </Field>
             <Button disabled={!apiEnabled || banner.trim().length < 10} onClick={() => void publishBanner(banner.trim())}>Publish banner</Button>
           </div>
