@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router'
 import { personOf, useAuth } from '../auth/context'
 import { Avatar } from '../components/ui'
 import { useApiData } from '../lib/useApiData'
-import { cx, usd } from '../lib/format'
+import { cx, cr } from '../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../lib/gsap'
 import { useMyOrgs } from '../lib/useMyOrgs'
 import { useUnreadMessages } from '../lib/orgMessages'
@@ -120,7 +120,7 @@ export function AccountMenu() {
             <Item to={`/u/${handle}`} icon={<User size={18} />} onClick={close}>
               Your profile
             </Item>
-            <Item to="/wallet" icon={<Wallet size={18} />} onClick={close} trail={<span className="text-sm text-slate tabular">{usd(available, { cents: true })}</span>}>
+            <Item to="/wallet" icon={<Wallet size={18} />} onClick={close} trail={<span className="text-sm text-slate tabular">{cr(available)}</span>}>
               Wallet
             </Item>
             <Item to="/leaderboard" icon={<Trophy size={18} />} onClick={close}>

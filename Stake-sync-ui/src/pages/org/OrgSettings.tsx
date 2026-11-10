@@ -7,7 +7,7 @@ import { PanelSkeleton } from '../../components/Skeleton'
 import { Avatar, Button, Field, Tag } from '../../components/ui'
 import type { Challenge, Person } from '../../data/types'
 import { api, ApiError } from '../../lib/api'
-import { cx, usd } from '../../lib/format'
+import { cx, cr } from '../../lib/format'
 import { inputClass } from '../../lib/styles'
 import { refreshMyOrgs, type ApiOrg } from '../../lib/useMyOrgs'
 import { useApiData } from '../../lib/useApiData'
@@ -50,9 +50,9 @@ export function OrgSponsorshipPage() {
       />
       <dl className="grid grid-cols-2 overflow-hidden rounded-3xl bg-surface lg:grid-cols-3">
         {[
-          ['Sponsored to date', usd(o.sponsored)],
+          ['Sponsored to date', cr(o.sponsored)],
           ['Open pools', String(pools.length)],
-          ['In open pools', usd(pools.reduce((n, c) => n + c.sponsorPool, 0))],
+          ['In open pools', cr(pools.reduce((n, c) => n + c.sponsorPool, 0))],
         ].map(([k, v], i) => (
           <div key={k} className={cx('p-5 sm:p-6', i === 1 && 'border-l border-line', i === 2 && 'col-span-2 border-t border-line lg:col-span-1 lg:border-t-0 lg:border-l')}>
             <dt className="text-sm text-slate">{k}</dt>
@@ -90,7 +90,7 @@ export function OrgSponsorshipPage() {
                   </span>
                 </span>
                 {s.reclaimed && <Tag>Reclaimed</Tag>}
-                <span className="font-display text-lg font-semibold text-gold-ink tabular">{usd(s.amount)}</span>
+                <span className="font-display text-lg font-semibold text-gold-ink tabular">{cr(s.amount)}</span>
               </li>
             ))}
           </ul>

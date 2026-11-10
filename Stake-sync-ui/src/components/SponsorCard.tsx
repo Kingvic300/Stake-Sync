@@ -2,7 +2,7 @@ import { Gift } from 'lucide-react'
 import { useState } from 'react'
 import type { Challenge } from '../data/types'
 import { api, ApiError } from '../lib/api'
-import { cx, plural, usd } from '../lib/format'
+import { cx, plural, cr } from '../lib/format'
 import { FEES } from '../lib/fees'
 import { inputClass } from '../lib/styles'
 import { canManage, useMyOrgs } from '../lib/useMyOrgs'
@@ -126,12 +126,12 @@ function SponsorSheet({ c, onClose, onDone }: { c: Challenge; onClose: () => voi
         {fee > 0 && (
           <div className="flex justify-between">
             <dt className="text-slate">Organization fee ({FEES.orgSponsorPct}%)</dt>
-            <dd className="tabular">{usd(fee, { cents: true })}</dd>
+            <dd className="tabular">{cr(fee)}</dd>
           </div>
         )}
         <div className="flex justify-between">
           <dt className="text-slate">Your bought credits</dt>
-          <dd className="font-semibold tabular">{usd(ledger.creditsBought, { cents: true })}</dd>
+          <dd className="font-semibold tabular">{cr(ledger.creditsBought)}</dd>
         </div>
       </dl>
       {short && (

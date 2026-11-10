@@ -1,7 +1,7 @@
 import { Lock, Users } from 'lucide-react'
 import { Link } from 'react-router'
 import type { Challenge } from '../data/types'
-import { compact, cx, relative, usd, plural } from '../lib/format'
+import { compact, cx, relative, cr, plural } from '../lib/format'
 import { creditKind, stakeLabel } from '../lib/styles'
 import { ProviderMark, Tag } from './ui'
 
@@ -68,7 +68,7 @@ export function ChallengeRow({ c }: { c: Challenge }) {
           <p className="truncate text-[15px] text-slate">{c.summary}</p>
         </div>
         <RowStat label="Stake" value={stakeLabel(c, { amountOnly: true })} />
-        <RowStat label="Sponsor pool" value={c.sponsorPool ? usd(c.sponsorPool) : '–'} gold={c.sponsorPool > 0} />
+        <RowStat label="Sponsor pool" value={c.sponsorPool ? cr(c.sponsorPool) : '–'} gold={c.sponsorPool > 0} />
         <RowStat label="Length" value={plural(c.durationDays, 'day')} className="hidden lg:block" />
         <div className="col-span-2 flex items-center justify-between gap-3 text-sm text-slate lg:col-span-1 lg:block lg:text-right">
           <span className="inline-flex items-center gap-1.5 lg:justify-end">
@@ -125,7 +125,7 @@ export function SponsoredBlock({ c }: { c: Challenge }) {
       <dl className="relative mt-8 grid grid-cols-3 gap-4">
         <div>
           <dt className="text-sm text-white/70">Pool</dt>
-          <dd className="font-display text-2xl font-semibold text-gold tabular">{usd(c.sponsorPool)}</dd>
+          <dd className="font-display text-2xl font-semibold text-gold tabular">{cr(c.sponsorPool)}</dd>
         </div>
         <div>
           <dt className="text-sm text-white/70">Stake</dt>

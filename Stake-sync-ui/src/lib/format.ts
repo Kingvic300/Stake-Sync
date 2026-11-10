@@ -8,10 +8,30 @@ export function usd(n: number, opts: { cents?: boolean } = {}) {
   }).format(n)
 }
 
-/** Money for tight spaces: exact up to $100,000, then $1.2M / $3.4B style. */
+/** Real dollars (USDC in an outside wallet) for tight spaces: exact up to $100,000, then $1.2M style. */
 export function usdShort(n: number) {
   if (Math.abs(n) < 100_000) return usd(n, { cents: true })
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 2 }).format(n)
+}
+
+/** The number part of a credit amount: "20", "12.50", "1,240". */
+export function crNum(n: number) {
+  const whole = Number.isInteger(Math.round(n * 100) / 100)
+  return n.toLocaleString('en-US', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 })
+}
+
+/**
+ * Stakes, balances, pools and rewards are in credits (1 credit = 1 USDC), never dollars:
+ * "20 credits", "1 credit", "12.50 credits".
+ */
+export function cr(n: number) {
+  return `${crNum(n)} ${Math.abs(n) === 1 ? 'credit' : 'credits'}`
+}
+
+/** Credits for tight spaces: exact up to 100,000, then "1.2M credits". */
+export function crShort(n: number) {
+  if (Math.abs(n) < 100_000) return cr(n)
+  return `${new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 }).format(n)} credits`
 }
 
 export function compact(n: number) {

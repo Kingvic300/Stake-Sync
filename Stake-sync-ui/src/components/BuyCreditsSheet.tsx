@@ -1,7 +1,7 @@
 import { Check, Coins, Copy, CreditCard, Landmark } from 'lucide-react'
 import { useState } from 'react'
 import { api, ApiError } from '../lib/api'
-import { cx } from '../lib/format'
+import { cr, cx } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import { useApiData } from '../lib/useApiData'
 import { useLedger } from '../state/ledger-context'
@@ -214,7 +214,7 @@ function Usdc({ address, onChange }: { address: string | null; onChange: () => v
     try {
       const r = await api<{ credited: number }>('/credits/deposit/usdc/check', { method: 'POST' })
       ledger.refresh()
-      toast(r.credited > 0 ? { title: `$${r.credited.toFixed(2)} in credits added` } : { title: 'Nothing new yet', body: 'Transfers usually land within a minute. Check again shortly.' })
+      toast(r.credited > 0 ? { title: `${cr(r.credited)} added` } : { title: 'Nothing new yet', body: 'Transfers usually land within a minute. Check again shortly.' })
     } catch (e) {
       toast({ tone: 'error', title: 'Couldn’t check', body: e instanceof ApiError ? e.message : 'Please try again.' })
     } finally {
@@ -264,7 +264,7 @@ function Stellar({ info, onChange }: { info: NonNullable<DepositInfo['stellar']>
     try {
       const r = await api<{ credited: number }>('/credits/deposit/stellar/check', { method: 'POST' })
       ledger.refresh()
-      toast(r.credited > 0 ? { title: `$${r.credited.toFixed(2)} in credits added` } : { title: 'Nothing new yet', body: 'Stellar transfers land in seconds. If you sent it with the memo, check again in a minute.' })
+      toast(r.credited > 0 ? { title: `${cr(r.credited)} added` } : { title: 'Nothing new yet', body: 'Stellar transfers land in seconds. If you sent it with the memo, check again in a minute.' })
     } catch (e) {
       toast({ tone: 'error', title: 'Couldn’t check', body: e instanceof ApiError ? e.message : 'Please try again.' })
     } finally {

@@ -148,7 +148,7 @@ export function EditProfileSheet({ onClose }: { onClose: () => void }) {
 
         <fieldset>
           <legend className="text-sm font-semibold">Profile theme</legend>
-          <p className="mt-0.5 text-sm text-slate">The colours of your profile, as everyone sees it.</p>
+          <p className="mt-0.5 text-sm text-slate">The colors of your profile, as everyone sees it.</p>
           <div className="mt-3 grid grid-cols-4 gap-2">
             {(Object.keys(THEMES) as ThemeKey[]).map((k) => (
               <button

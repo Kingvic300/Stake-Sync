@@ -24,7 +24,7 @@ const codeSites: Partial<Record<Provider, { field: string; hint: string; where: 
   LeetCode: {
     field: 'LeetCode username',
     why: 'Stake-Sync reads your public LeetCode submissions to check each day automatically. We never ask for your LeetCode password, and we can’t change anything on your account.',
-    find: 'On LeetCode, click your picture in the top right. Your username is the grey text under your name, and the last part of your profile link: leetcode.com/u/your-username.',
+    find: 'On LeetCode, click your picture in the top right. Your username is the gray text under your name, and the last part of your profile link: leetcode.com/u/your-username.',
     example: 'e.g. kingvic',
     keep: 'Keep “Recent AC Problems and Submission Details” turned On (Edit Profile, “Curate your profile”). If it’s off, we can’t see your solved problems and your days can’t be verified.',
     hint: 'From your profile link: leetcode.com/u/username',
@@ -45,7 +45,7 @@ const codeSites: Partial<Record<Provider, { field: string; hint: string; where: 
     find: 'Your handle is the name shown at the top right when you’re signed in to Codeforces, and the last part of codeforces.com/profile/your-handle.',
     example: 'e.g. tourist',
     hint: 'From your profile link: codeforces.com/profile/handle',
-    where: 'your first name, last name or organisation on Codeforces (Settings → Social)',
+    where: 'your first name, last name or organization on Codeforces (Settings → Social)',
     open: () => 'https://codeforces.com/settings/social',
     openLabel: 'Open Codeforces Settings → Social',
     steps: [

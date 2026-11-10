@@ -4,7 +4,7 @@ import { useRef } from 'react'
 import { CtaBand, Faq, PageIntro, SectionHead } from '../../components/marketing'
 import { Avatar, Button, ProviderMark } from '../../components/ui'
 import type { OrgRank } from '../../data/types'
-import { cx, usd } from '../../lib/format'
+import { cx, cr } from '../../lib/format'
 import { useApiData } from '../../lib/useApiData'
 import { useReveal } from '../../lib/useReveal'
 
@@ -82,7 +82,7 @@ export function Organizations() {
                   </div>
                   <div>
                     <dt className="text-slate">Sponsored</dt>
-                    <dd className="font-display text-xl font-semibold text-gold-ink tabular">{usd(o.sponsored)}</dd>
+                    <dd className="font-display text-xl font-semibold text-gold-ink tabular">{cr(o.sponsored)}</dd>
                   </div>
                 </dl>
               </li>

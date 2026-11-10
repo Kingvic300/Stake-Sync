@@ -14,7 +14,7 @@ import { Button, Field, PageHeader } from '../../components/ui'
 import { useMine } from '../../data/useMine'
 import { useApiData } from '../../lib/useApiData'
 import { signAndSubmit, type SignBytes } from '../../wallet/sendUsdc'
-import { cx, usd, usdShort } from '../../lib/format'
+import { cx, cr, crNum, crShort, usd } from '../../lib/format'
 import { FEES } from '../../lib/fees'
 import { prefersMotion } from '../../lib/gsap'
 import { inputBase } from '../../lib/styles'
@@ -66,7 +66,7 @@ export function Wallet() {
         refresh()
         toast(
           r.status === 'success'
-            ? { title: `$${r.credits.toFixed(2)} in credits added` }
+            ? { title: `${cr(r.credits)} added` }
             : r.status === 'pending'
               ? { title: 'Payment still processing', body: 'Your credits are added as soon as Paystack confirms it, usually within a few minutes.' }
               : { title: 'Payment not finished', body: 'Nothing was charged. You can try again from Buy credits.' },
@@ -98,7 +98,7 @@ export function Wallet() {
             <div className="text-sm text-white/70">Bought credits</div>
             {ledger.ready ? (
               <div className="mt-1 font-display text-5xl font-bold tabular sm:text-6xl" data-credits>
-                {usd(ledger.creditsBought, { cents: true })}
+                {cr(ledger.creditsBought)}
               </div>
             ) : (
               <Bone dark className="mt-2 h-14 w-56" />
@@ -110,14 +110,14 @@ export function Wallet() {
                   {ledger.rewardsBought > 0 && (
                     <>
                       {' '}
-                      (<span className="font-semibold text-white tabular">{usd(ledger.rewardsBought, { cents: true })}</span> won so far)
+                      (<span className="font-semibold text-white tabular">{cr(ledger.rewardsBought)}</span> won so far)
                     </>
                   )}
                   .
                 </div>
                 {ledger.creditsWelcome > 0 && (
                   <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1 text-xs text-white/60">
-                    <span className="font-semibold text-white/80 tabular">{usd(ledger.creditsWelcome, { cents: true })}</span> welcome credits, play money only
+                    <span className="font-semibold text-white/80 tabular">{crNum(ledger.creditsWelcome)}</span> welcome credits, play money only
                   </div>
                 )}
               </>
@@ -158,7 +158,7 @@ export function Wallet() {
           <div className="text-sm text-white/70">Available balance</div>
           {ledger.ready ? (
             <div className="mt-1 font-display text-5xl font-bold tabular sm:text-6xl" data-available>
-              {usdShort(ledger.available)}
+              {crShort(ledger.available)}
             </div>
           ) : ledger.failed ? (
             <div className="mt-1 font-display text-5xl font-bold text-white/70 sm:text-6xl">—</div>
@@ -196,7 +196,7 @@ export function Wallet() {
               <Trophy size={16} /> Ready to claim
             </dt>
             <dd className={cx('mt-2 font-display text-2xl font-semibold tabular', ledger.claimable > 0 && 'text-gold-ink')}>
-              {usd(ledger.claimable, { cents: true })}
+              {cr(ledger.claimable)}
             </dd>
             <dd className="mt-auto pt-3">
               <Button size="sm" variant={ledger.claimable > 0 ? 'gold' : 'secondary'} disabled={ledger.claimable === 0} onClick={claim}>
@@ -238,7 +238,7 @@ export function Wallet() {
                       </Link>
                     </td>
                     <td className="py-4 text-right font-display font-semibold tabular">
-                      {p.stake > 0 ? `${usd(p.stake)}${c.currency === 'credits' ? ' credits' : ''}` : 'No stake'}
+                      {p.stake > 0 ? `${cr(p.stake)}` : 'No stake'}
                     </td>
                     <td className="py-4 pl-4 sm:pl-8">
                       <span className="inline-flex items-center gap-1.5 text-sm">
@@ -320,7 +320,7 @@ export function Wallet() {
           </>
           )}
           <Link to="/add-money" target="_blank" className="mt-3 inline-block text-sm font-semibold text-cobalt hover:underline">
-            Step-by-step guide to adding and taking out money
+            Step-by-step guide to buying and withdrawing credits
           </Link>
         </div>
 
@@ -331,8 +331,8 @@ export function Wallet() {
               {(
                 [
                   ['all', 'All'],
-                  ['in', 'Money in'],
-                  ['out', 'Money out'],
+                  ['in', 'Credits in'],
+                  ['out', 'Credits out'],
                 ] as const
               ).map(([k, l]) => (
                 <button
@@ -356,7 +356,7 @@ export function Wallet() {
               ))}
             </ul>
           ) : (
-            <p className="mt-4 rounded-3xl bg-surface px-5 py-10 text-center text-slate">Money in and out shows up here.</p>
+            <p className="mt-4 rounded-3xl bg-surface px-5 py-10 text-center text-slate">Credits in and out show up here.</p>
           )}
         </div>
       </section>
@@ -390,13 +390,13 @@ function Credits({ onAsk, status }: { onAsk: () => void; status: ReactNode }) {
         <div className="text-sm font-semibold text-gold-ink">Credits</div>
         {ledger.ready ? (
           <div className="font-display text-3xl font-bold tabular" data-credits>
-            {usd(ledger.credits, { cents: true })}
+            {cr(ledger.credits)}
           </div>
         ) : (
           <Bone className="mt-1 h-9 w-32" />
         )}
         <p className="mt-1 text-sm text-gold-ink">
-          {ledger.creditsLocked > 0 && `${usd(ledger.creditsLocked, { cents: true })} more is staked in challenges. `}
+          {ledger.creditsLocked > 0 && `${cr(ledger.creditsLocked)} more is staked in challenges. `}
           Stake them on credit challenges; anything you win comes back as credits. Credits can’t be withdrawn or sent.
         </p>
         {status}
@@ -419,7 +419,7 @@ function Tile({ icon, label, value, sub }: { icon: ReactNode; label: string; val
       <dt className="flex items-center gap-2 text-sm text-slate">
         {icon} {label}
       </dt>
-      <dd className="mt-2 font-display text-2xl font-semibold tabular">{usd(value, { cents: true })}</dd>
+      <dd className="mt-2 font-display text-2xl font-semibold tabular">{cr(value)}</dd>
       <dd className="mt-1 text-sm text-slate">{sub}</dd>
     </div>
   )
@@ -473,13 +473,13 @@ function ClaimRow({ claim, onClaimed }: { claim: Claim; onClaimed: () => void })
       setDone(true)
       toast(
         c.status === 'pending'
-          ? { tone: 'info', title: 'Claim sent', body: `The network is still confirming ${usd(claim.amount, { cents: true })} from ${claim.title}. It shows in your wallet once it lands.` }
-          : { title: claim.kind === 'refund' ? 'Refund received' : 'Money claimed', body: `${usd(claim.amount, { cents: true })} from ${claim.title} is in your wallet.` },
+          ? { tone: 'info', title: 'Claim sent', body: `The network is still confirming ${cr(claim.amount)} from ${claim.title}. It shows in your wallet once it lands.` }
+          : { title: claim.kind === 'refund' ? 'Refund received' : 'Credits claimed', body: `${cr(claim.amount)} from ${claim.title} is in your wallet.` },
       )
       onClaimed()
     } catch (err) {
       const declined = /reject|declin|cancel/i.test(String(err))
-      toast({ tone: 'error', title: declined ? 'Claim cancelled' : 'Couldn’t claim', body: err instanceof ApiError ? err.message : declined ? 'Nothing moved. You can claim any time.' : 'Your money is safe in escrow. Please try again.', inbox: false })
+      toast({ tone: 'error', title: declined ? 'Claim cancelled' : 'Couldn’t claim', body: err instanceof ApiError ? err.message : declined ? 'Nothing moved. You can claim any time.' : 'Your credits are safe in escrow. Please try again.', inbox: false })
     }
   }
   return (
@@ -495,8 +495,8 @@ function ClaimRow({ claim, onClaimed }: { claim: Claim; onClaimed: () => void })
         {done ? (
           <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-calm">Claimed</span>
         ) : (
-          <Suspense fallback={<Button className="w-full" busy>Claim {usd(claim.amount, { cents: true })}</Button>}>
-            <SignButton label={`Claim ${usd(claim.amount, { cents: true })}`} onSign={run} />
+          <Suspense fallback={<Button className="w-full" busy>Claim {cr(claim.amount)}</Button>}>
+            <SignButton label={`Claim ${cr(claim.amount)}`} onSign={run} />
           </Suspense>
         )}
       </div>
@@ -526,7 +526,7 @@ function TxnRow({ t }: { t: HistoryRow }) {
       <div className="text-right">
         <div className={cx('font-display font-semibold tabular', incoming && 'text-calm')}>
           {incoming ? '+' : '−'}
-          {usd(Math.abs(t.amount), { cents: true })}
+          {cr(Math.abs(t.amount))}
           {t.currency === 'credits' && <span className="ml-1 text-sm font-normal text-slate">credits</span>}
         </div>
         {t.signature && (

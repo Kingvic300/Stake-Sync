@@ -9,7 +9,7 @@ import type { Challenge } from '../../data/types'
 import { api, ApiError } from '../../lib/api'
 import { resolveInvite, type InviteInfo } from '../../lib/invite'
 import { useApiData } from '../../lib/useApiData'
-import { shortDate, usd, plural } from '../../lib/format'
+import { shortDate, crNum, plural } from '../../lib/format'
 import { gsap, motionOK, useGSAP } from '../../lib/gsap'
 import { rememberNext } from '../../lib/next'
 import { stakeLabel } from '../../lib/styles'
@@ -130,7 +130,7 @@ function ChallengeInviteCard({ c, code }: { c: Challenge & { joined?: boolean };
                   <Lock size={12} /> {c.privacy === 'org' ? 'Members only' : 'Invite only'}
                 </Tag>
               )}
-              {c.sponsorPool > 0 && <Tag tone="gold">{usd(c.sponsorPool)} pool</Tag>}
+              {c.sponsorPool > 0 && <Tag tone="gold">{crNum(c.sponsorPool)}-credit pool</Tag>}
             </div>
             <h1 className="mt-4 text-4xl font-bold sm:text-5xl">{c.title}</h1>
             <p className="mt-3 text-lg text-slate">{c.summary}</p>

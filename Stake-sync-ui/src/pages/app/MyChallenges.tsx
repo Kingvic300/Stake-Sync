@@ -13,7 +13,7 @@ import { useApiData } from '../../lib/useApiData'
 import { RetryPanel } from '../../components/RetryPanel'
 import { PanelSkeleton } from '../../components/Skeleton'
 import type { Challenge, Participation } from '../../data/types'
-import { cx, shortDate, usd, plural } from '../../lib/format'
+import { cx, shortDate, cr, plural } from '../../lib/format'
 import { gsap, useMotion } from '../../lib/gsap'
 import { useCountdown } from '../../lib/useCountdown'
 import { useAuth } from '../../auth/context'
@@ -260,7 +260,7 @@ function ChallengeProgress({ p, c, hosting, onChanged }: { p: Participation; c: 
             </div>
             <Stat
               label="Your stake"
-              value={usd(p.stake)}
+              value={cr(p.stake)}
               sub={`${c.currency === 'credits' ? (c.creditPool === 'bought' ? 'In bought credits. ' : 'In welcome credits, play money. ') : 'In USDC. '}${strikesLeft > 0 || c.freeStrikes === 0 ? 'No penalties yet' : 'Penalties apply'}`}
             />
             <Stat label="Position" value={p.position ? `#${p.position}` : '—'} sub={p.position ? `of ${c.participants.toLocaleString('en-US')}` : 'Ranked once days are verified'} />
@@ -594,7 +594,7 @@ function Finished({ items }: { items: PastItem[] }) {
             </div>
             <div className={cx('font-display text-lg font-semibold tabular', h.earned >= 0 ? 'text-calm' : 'text-miss')}>
               {h.earned >= 0 ? '+' : '−'}
-              {usd(Math.abs(h.earned), { cents: true })}
+              {cr(Math.abs(h.earned))}
             </div>
             </Link>
           </li>

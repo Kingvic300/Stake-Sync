@@ -208,7 +208,7 @@ export function Verification() {
                   ['failed', 'Reliable evidence shows it wasn’t done.'],
                   ['pending', 'The check hasn’t finished yet.'],
                   ['unavailable', 'The provider was down. Not counted, and retried.'],
-                  ['disputed', 'You contested the result. Money stays locked until it’s settled.'],
+                  ['disputed', 'You contested the result. The credits involved stay locked until it’s settled.'],
                 ] as const
               ).map(([s, t]) => (
                 <li key={s} className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-4">
@@ -258,11 +258,11 @@ export function Verification() {
           <dl className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-16 gap-y-8 border-t border-line pt-10 sm:grid-cols-2 lg:grid-cols-3">
             {[
               ['Automatic retries', 'A check that fails is retried with backoff for up to 24 hours.'],
-              ['Outage detection', 'When many checks fail at once, the provider is flagged and nobody is penalised.'],
+              ['Outage detection', 'When many checks fail at once, the provider is flagged and nobody is penalized.'],
               ['Late data still counts', 'Activity that shows up late, like a slow health-data sync, counts for its own day.'],
               ['Verified stays verified', 'Once a day is verified, it stays verified, even if the provider goes down later.'],
               ['A person decides the rest', 'If a check can’t decide, a moderator reviews it through a dispute.'],
-              ['No automatic penalties', 'A technical failure can never take your money on its own.'],
+              ['No automatic penalties', 'A technical failure can never take your credits on its own.'],
             ].map(([t, b]) => (
               <div key={t}>
                 <dt className="font-sans text-lg font-semibold">{t}</dt>

@@ -1,7 +1,7 @@
 import { Check, Clock } from 'lucide-react'
 import { useState } from 'react'
 import { api, ApiError } from '../lib/api'
-import { cx } from '../lib/format'
+import { cr, cx } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import type { CreditRequestsMine as Mine } from '../lib/creditRequests'
 import { useToast } from '../toast/context'
@@ -21,9 +21,9 @@ export function CreditRequestStatus({ mine, dark }: { mine: Mine | null; dark?: 
     <p role="status" className={cx('mt-4 flex items-start gap-2 text-sm', muted)}>
       {last.status === 'pending' ? <Clock size={16} className="mt-0.5 shrink-0" aria-hidden /> : <Check size={16} className="mt-0.5 shrink-0" aria-hidden />}
       <span>
-        {last.status === 'pending' && `You asked for $${last.amount} on ${day(last.createdAt)}. We’ll let you know when it’s decided.`}
-        {last.status === 'approved' && `$${last.granted ?? last.amount} in credits added on ${day(last.decidedAt!)}.${last.note && last.granted !== last.amount ? ` ${last.note}` : ''}`}
-        {last.status === 'declined' && `Your request for $${last.amount} wasn’t approved${last.note ? `: ${last.note}` : '.'}`}
+        {last.status === 'pending' && `You asked for ${cr(last.amount)} on ${day(last.createdAt)}. We’ll let you know when it’s decided.`}
+        {last.status === 'approved' && `${cr(last.granted ?? last.amount)} added on ${day(last.decidedAt!)}.${last.note && last.granted !== last.amount ? ` ${last.note}` : ''}`}
+        {last.status === 'declined' && `Your request for ${cr(last.amount)} wasn’t approved${last.note ? `: ${last.note}` : '.'}`}
       </span>
     </p>
   )
@@ -45,7 +45,7 @@ export function CreditRequestSheet({ mine, onClose, onSent }: { mine: Mine | nul
     setBusy(true)
     try {
       await api('/credits/requests', { method: 'POST', body: { amount, reason: reason.trim() } })
-      toast({ title: 'Request sent', body: `We’ll let you know when your $${amount} request is decided.`, inbox: false })
+      toast({ title: 'Request sent', body: `We’ll let you know when your request for ${cr(amount)} is decided.`, inbox: false })
       onSent()
       onClose()
     } catch (e) {
@@ -75,7 +75,7 @@ export function CreditRequestSheet({ mine, onClose, onSent }: { mine: Mine | nul
     >
       {pending ? (
         <p className="text-[15px]">
-          You asked for ${pending.amount} on {day(pending.createdAt)}. An admin will look at it soon, and you can ask again once it’s decided.
+          You asked for {cr(pending.amount)} on {day(pending.createdAt)}. An admin will look at it soon, and you can ask again once it’s decided.
         </p>
       ) : outOfTries ? (
         <p className="text-[15px]">You’ve asked three times in the last 30 days. You can ask again once your oldest request is more than 30 days old.</p>
@@ -89,7 +89,7 @@ export function CreditRequestSheet({ mine, onClose, onSent }: { mine: Mine | nul
         >
           <p className="text-[15px] text-slate">Running low? Ask for more credits to stake on credit challenges. A person reads each request, usually within a day.</p>
           <fieldset>
-            <legend className="text-sm font-semibold">How much</legend>
+            <legend className="text-sm font-semibold">How many credits</legend>
             <div className="mt-2 grid grid-cols-3 gap-2">
               {amounts.map((a) => (
                 <button
@@ -99,7 +99,7 @@ export function CreditRequestSheet({ mine, onClose, onSent }: { mine: Mine | nul
                   onClick={() => setAmount(a)}
                   className={cx('h-12 rounded-xl font-display text-lg font-bold tabular ring-1 ring-inset', amount === a ? 'bg-cobalt-soft ring-2 ring-cobalt' : 'ring-line hover:ring-slate')}
                 >
-                  ${a}
+                  {a}
                 </button>
               ))}
             </div>

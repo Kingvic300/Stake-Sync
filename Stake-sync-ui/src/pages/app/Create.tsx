@@ -8,7 +8,7 @@ import { categories } from '../../data/categories'
 import { POST_PLATFORMS, PROVIDERS, providerKey, type Place, type PostPlatform, type Category, type ChessSettings, type Challenge, type Criterion, type Exercise, type Privacy, type Provider, type VerificationSettings } from '../../data/types'
 import { AtStake, RulesMatrix } from '../../components/RulesMatrix'
 import { LANGUAGES, matrixRows, outcomes, type MatrixInput } from '../../lib/matrix'
-import { cx, usd, plural } from '../../lib/format'
+import { cx, cr, crNum, plural } from '../../lib/format'
 import { FEES, feesText } from '../../lib/fees'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
 import { inputClass } from '../../lib/styles'
@@ -51,7 +51,7 @@ const templates: Record<Provider, { days: string; count: string; unit: string; i
   Todoist: { days: 'tasks completed', count: 'tasks completed', unit: 'tasks', ideas: 'Clear your to-do list, deep-work days, side-project tasks' },
   Post: { days: 'a public post', count: 'public posts', unit: 'posts', ideas: '#100DaysOfCode, building in public, posting daily on X, LinkedIn or Bluesky' },
   Camera: { days: '100 camera-counted push-ups', count: 'camera-counted push-ups', unit: 'push-ups', ideas: 'Push-ups, sit-ups or squats, counted by the phone camera' },
-  Health: { days: '10,000 steps from Apple Health or Health Connect', count: 'kilometres walked', unit: 'km', ideas: 'Steps and walking distance from the phone, via the mobile app' },
+  Health: { days: '10,000 steps from Apple Health or Health Connect', count: 'kilometers walked', unit: 'km', ideas: 'Steps and walking distance from the phone, via the mobile app' },
   Reading: { days: 'the day’s reading and quiz', count: 'reading days', unit: 'days', ideas: 'Read a book or textbook: set pages a day, a check every 10 minutes and a quiz' },
   Photo: { days: 'an approved photo of your progress', count: 'approved progress photos', unit: 'photos', ideas: 'Anything without an integration. Photos are reviewed before they count' },
 }
@@ -488,7 +488,7 @@ const inCredits = (d: Draft) => Boolean(d.credits) && d.stakeMode !== 'none'
  */
 const poolAllowed = (d: Draft, realMoney: boolean) => d.format !== 'duel' && (inCredits(d) ? d.creditPool === 'bought' : realMoney)
 /** A pool amount in the challenge's own unit. */
-const poolText = (d: Draft, n = d.pool) => (inCredits(d) ? plural(n, 'credit') : usd(n))
+const poolText = (d: Draft, n = d.pool) => (inCredits(d) ? plural(n, 'credit') : cr(n))
 
 function verificationLevel(d: Draft) {
   const top = d.stakeMode === 'none' || inCredits(d) ? 0 : d.stakeMode === 'range' ? d.range[1] : d.stake
@@ -699,18 +699,18 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
       inCredits(d) && !d.creditPool
         ? 'Choose welcome credits or bought credits.'
         : d.stakeMode === 'fixed' && !(d.stake >= MIN_STAKE)
-        ? `The stake has to be at least ${usd(MIN_STAKE)}.`
+        ? `The stake has to be at least ${cr(MIN_STAKE)}.`
         : d.stakeMode === 'range' && d.range[0] < MIN_STAKE
-        ? `The lowest stake has to be at least ${usd(MIN_STAKE)}.`
+        ? `The lowest stake has to be at least ${cr(MIN_STAKE)}.`
         : d.stakeMode === 'range' && d.range[0] >= d.range[1]
         ? 'The highest stake has to be more than the lowest.'
         : d.provider === 'Friends' && d.stakeMode !== 'none' && !inCredits(d) && (d.stakeMode === 'range' ? d.range[1] : d.stake) > FRIEND_MAX_STAKE
-          ? `Members confirm each other’s days here, so stakes go up to $${FRIEND_MAX_STAKE}.`
+          ? `Members confirm each other’s days here, so stakes go up to ${cr(FRIEND_MAX_STAKE)}.`
           : null,
     Strikes: null,
     Rewards:
       canPool && d.pool > poolBalance
-        ? `Your sponsor pool (${poolText(d)}) is more than your ${inCredits(d) ? 'bought credits' : 'balance'} (${inCredits(d) ? plural(poolBalance, 'credit') : usd(poolBalance, { cents: true })}). Lower it or ${inCredits(d) ? 'buy credits' : 'add money'}.`
+        ? `Your sponsor pool (${poolText(d)}) is more than your ${inCredits(d) ? 'bought credits' : 'balance'} (${inCredits(d) ? plural(poolBalance, 'credit') : cr(poolBalance)}). Lower it or ${inCredits(d) ? 'buy credits' : 'add money'}.`
         : null,
     Review: unverifiedHost
       ? `${unverifiedHost.name} isn’t verified yet. Go back to Basics and choose “Just me”.`
@@ -1145,7 +1145,7 @@ function Basics({
             <Swords size={22} className="mt-0.5 shrink-0 text-cobalt" />
             <span>
               <span className="block font-semibold">1 on 1</span>
-              <span className="text-sm text-slate">You against one friend, joined with your code. More verified days takes the other stake, less Stake-Sync’s 20% of the winnings. A draw returns both</span>
+              <span className="text-sm text-slate">You against one friend, joined with your code. Whoever has more verified days takes the other stake, less Stake-Sync’s 20% of the winnings. A draw returns both</span>
             </span>
           </Choice>
         </div>
@@ -1639,8 +1639,8 @@ function StakeStep({ d, set, realMoney }: { d: Draft; set: SetFn; realMoney: boo
       )}
       {d.stakeMode === 'fixed' && (
         <fieldset>
-          <legend className="text-sm font-semibold">Stake amount</legend>
-          <p className="mt-0.5 text-sm text-slate">Minimum {usd(MIN_STAKE)} per person.</p>
+          <legend className="text-sm font-semibold">Stake amount, in credits</legend>
+          <p className="mt-0.5 text-sm text-slate">Minimum {cr(MIN_STAKE)} per person.</p>
           <div className="mt-2.5 flex flex-wrap gap-2">
             {STAKE_PRESETS.map((n) => (
               <button
@@ -1656,7 +1656,7 @@ function StakeStep({ d, set, realMoney }: { d: Draft; set: SetFn; realMoney: boo
                   !other && d.stake === n ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate',
                 )}
               >
-                {usd(n)}
+                {crNum(n)}
               </button>
             ))}
             <button
@@ -1670,18 +1670,18 @@ function StakeStep({ d, set, realMoney }: { d: Draft; set: SetFn; realMoney: boo
           </div>
           {other && (
             <label className="mt-3 block max-w-48">
-              <span className="sr-only">Stake amount in dollars</span>
+              <span className="sr-only">Stake amount in credits</span>
               <span className="relative block">
-                <span className="pointer-events-none absolute inset-y-0 left-4 flex items-center font-display text-lg font-semibold text-slate">$</span>
-                <input
+                                <input
                   inputMode="numeric"
                   autoFocus
                   placeholder={String(MIN_STAKE)}
                   value={d.stake || ''}
                   onChange={(e) => set('stake', Number(e.target.value.replace(/\D/g, '').slice(0, 6)) || 0)}
                   aria-invalid={d.stake < MIN_STAKE}
-                  className={cx(inputClass, 'pl-8 font-display text-lg font-semibold tabular')}
+                  className={cx(inputClass, 'pr-20 font-display text-lg font-semibold tabular')}
                 />
+                <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm font-semibold text-slate">credits</span>
               </span>
             </label>
           )}
@@ -1783,21 +1783,20 @@ function Rewards({ d, set, available, onAddMoney, realMoney }: { d: Draft; set: 
             hint={
               credits
                 ? `Paid from your bought credits when you publish. You have ${plural(available, 'bought credit')}.${d.host !== 'me' ? ` Organizations add a ${FEES.orgSponsorPct}% fee on top.` : ''} If nobody finishes or you cancel, it comes back to you.`
-                : `Funded from your balance when you publish. You have ${usd(available, { cents: true })}.`
+                : `Funded from your balance when you publish. You have ${cr(available)}.`
             }
           >
             <div className="relative max-w-64">
-              {!credits && <span className="absolute top-1/2 left-4 -translate-y-1/2 font-display text-lg font-semibold text-slate">$</span>}
               <input
                 inputMode="numeric"
                 value={d.pool || ''}
                 onChange={(e) => set('pool', Number(e.target.value.replace(/\D/g, '')) || 0)}
                 placeholder="0"
-                aria-label={credits ? 'Sponsor pool in credits' : 'Sponsor pool in dollars'}
+                aria-label="Sponsor pool in credits"
                 aria-invalid={over}
-                className={cx(inputClass, 'font-display text-lg font-semibold tabular', credits ? 'pr-20' : 'pl-8', over && 'ring-miss')}
+                className={cx(inputClass, 'font-display text-lg font-semibold tabular', 'pr-20', over && 'ring-miss')}
               />
-              {credits && <span className="absolute top-1/2 right-4 -translate-y-1/2 text-sm font-semibold text-slate">credits</span>}
+              <span className="absolute top-1/2 right-4 -translate-y-1/2 text-sm font-semibold text-slate">credits</span>
             </div>
           </Field>
           {over && (
@@ -2022,7 +2021,7 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
               </span>
               <Toggle checked={gh.alsoLeetcode} onChange={(v) => setGh({ alsoLeetcode: v })} label="Also needs a LeetCode solve" />
             </div>
-            <Field label="Send big pastes to me" hint="A day where one file gains this many lines of code in one commit waits for you to confirm it. Unreviewed, it counts after 24 hours. Same code as another member is held too.">
+            <Field label="Send big pastes to me" hint="A day where one file gains this many lines of code in one commit waits for you to confirm it. If you don’t review it, it counts after 24 hours. Code matching another member’s is held too.">
               <Select
                 label="Send big pastes to me"
                 value={String(gh.reviewOver)}
@@ -2067,7 +2066,7 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
         )}
         {d.provider === 'Friends' && (
           <div className="mt-5 max-w-sm space-y-2">
-            <Field label="Confirmations needed each day" hint={`Other members (or you, as host) confirm each day. Stakes go up to $${FRIEND_MAX_STAKE}, since people vouch for each other.`}>
+            <Field label="Confirmations needed each day" hint={`Other members (or you, as host) confirm each day. Stakes go up to ${cr(FRIEND_MAX_STAKE)}, since people vouch for each other.`}>
               <Select
                 label="Confirmations needed"
                 value={String(d.friendsConfirms)}
@@ -2448,10 +2447,10 @@ function rulesList(d: Draft): [string, string][] {
   return [
     ['Requirement', requirementText(d)],
     ['Starts', d.start ? new Date(`${d.start}T00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) : 'Not picked yet'],
-    ['Stake', d.stakeMode === 'none' ? 'No stake' : `${d.stakeMode === 'fixed' ? usd(d.stake) : `${usd(d.range[0])}–${usd(d.range[1])}`}${inCredits(d) ? (d.creditPool === 'bought' ? ' in bought credits' : d.creditPool === 'welcome' ? ' in welcome credits' : ' in credits (kind not chosen)') : ''}`],
+    ['Stake', d.stakeMode === 'none' ? 'No stake' : `${d.stakeMode === 'fixed' ? crNum(d.stake) : `${crNum(d.range[0])}–${crNum(d.range[1])}`} ${inCredits(d) ? (d.creditPool === 'bought' ? 'bought credits' : d.creditPool === 'welcome' ? 'welcome credits' : 'credits (kind not chosen)') : 'credits'}`],
     ['Strikes', d.stakeMode === 'none' ? `${p.name}: ${p.free} free, then the next miss is out` : `${p.name}: ${p.free} free, then ${p.penalties.join('%, ')}%`],
     ['Freeze', d.freeze ? `Up to ${plural(d.freezeDays, 'day')}, once` : 'Not allowed'],
-    ['Sponsor pool', d.pool ? (inCredits(d) ? `${poolText(d)}, equal shares` : `${usd(d.pool)}, ${d.split === 'equal' ? 'equal shares' : 'by progress'}`) : 'None'],
+    ['Sponsor pool', d.pool ? (inCredits(d) ? `${poolText(d)}, equal shares` : `${cr(d.pool)}, ${d.split === 'equal' ? 'equal shares' : 'by progress'}`) : 'None'],
     ['Verification', `${d.provider}, ${verificationLevel(d)} level`],
     ['Who can join', d.format === 'duel' ? '1 on 1: you and one person with your code' : d.privacy === 'public' ? 'Anyone' : d.privacy === 'private' ? 'Private: only people with your link or code' : 'Organization members only'],
     ['Fees', feesText(d.stakeMode !== 'none', inCredits(d))],
@@ -2485,8 +2484,8 @@ function Review({ d, available, agreed, onAgree }: { d: Draft; available: number
             </>
           ) : (
             <>
-              Publishing moves <span className="font-semibold">{usd(d.pool)}</span> from your balance into this challenge’s escrow.
-              Balance after: <span className="font-semibold tabular">{usd(available - d.pool, { cents: true })}</span>.
+              Publishing moves <span className="font-semibold">{cr(d.pool)}</span> from your balance into this challenge’s escrow.
+              Balance after: <span className="font-semibold tabular">{cr(available - d.pool)}</span>.
             </>
           )}
         </div>
@@ -2546,8 +2545,8 @@ function Preview({ d, hosts }: { d: Draft; hosts: MyOrg[] }) {
           <div>
             <dt className="text-slate">Stake</dt>
             <dd className="font-display text-base font-semibold tabular">
-              {d.stakeMode === 'none' ? 'None' : d.stakeMode === 'fixed' ? usd(d.stake) : `${usd(d.range[0])}+`}
-              {inCredits(d) && <span className="ml-1 text-sm font-normal text-slate">credits</span>}
+              {d.stakeMode === 'none' ? 'None' : d.stakeMode === 'fixed' ? crNum(d.stake) : `${crNum(d.range[0])}+`}
+              {d.stakeMode !== 'none' && <span className="ml-1 text-sm font-normal text-slate">credits</span>}
             </dd>
           </div>
           <div>
@@ -2594,7 +2593,7 @@ function Published({ d, root, created }: { d: Draft; root: RefObject<HTMLDivElem
         <h1 className="mt-6 text-4xl font-bold">{d.title} is live</h1>
         <p className="mt-3 text-lg text-slate">
           {d.privacy === 'public' ? 'It’s listed in Explore now.' : 'Share the link or code with the people you want in.'}
-          {d.pool > 0 && (inCredits(d) ? ` Its sponsor pool holds ${poolText(d)}.` : !created && ` ${usd(d.pool)} is in escrow for the sponsor pool.`)}
+          {d.pool > 0 && (inCredits(d) ? ` Its sponsor pool holds ${poolText(d)}.` : !created && ` ${cr(d.pool)} is in escrow for the sponsor pool.`)}
         </p>
         {created && d.pool > 0 && !inCredits(d) && <FundPool id={created.id} amount={d.pool} org={d.host === 'me' ? undefined : d.host} />}
         <div className="mt-8 space-y-2 text-left">
@@ -2657,7 +2656,7 @@ function FundPool({ id, amount, org }: { id: string; amount: number; org?: strin
       const signature = await signAndSubmit(r.transaction, sign)
       await api(`/payments/sponsorships/${r.contributionId}/confirm`, { method: 'POST', body: { signature } })
       setDone(true)
-      toast({ title: 'Sponsor pool funded', body: `${usd(amount)} is in escrow for the people who finish.` })
+      toast({ title: 'Sponsor pool funded', body: `${cr(amount)} is in escrow for the people who finish.` })
     } catch (err) {
       const declined = /reject|declin|cancel/i.test(String(err))
       toast({
@@ -2668,19 +2667,19 @@ function FundPool({ id, amount, org }: { id: string; amount: number; org?: strin
       })
     }
   }
-  if (done) return <p className="mt-6 rounded-2xl bg-calm-soft p-4 text-[15px] font-semibold text-calm">{usd(amount)} sponsor pool funded.</p>
+  if (done) return <p className="mt-6 rounded-2xl bg-calm-soft p-4 text-[15px] font-semibold text-calm">{cr(amount)} sponsor pool funded.</p>
   return (
     <div className="mt-6 rounded-2xl bg-gold-soft p-4 text-left">
-      <p className="font-semibold text-gold-ink">One more step: fund the {usd(amount)} sponsor pool</p>
+      <p className="font-semibold text-gold-ink">One more step: fund the {cr(amount)} sponsor pool</p>
       <p className="mt-1 text-sm text-gold-ink">It goes from your balance into the challenge’s escrow, for everyone who finishes. Setting up the escrow takes about a minute after publishing.</p>
       {fee > 0 && (
         <p className="mt-2 text-sm text-gold-ink">
-          Plus a {usd(fee)} Stake-Sync fee ({FEES.orgSponsorPct}%), refunded if the challenge is cancelled. Total {usd(amount + fee)}.
+          Plus a {crNum(fee)}-credit Stake-Sync fee ({FEES.orgSponsorPct}%), refunded if the challenge is cancelled. Total {cr(amount + fee)}.
         </p>
       )}
       <div className="mt-3">
-        <Suspense fallback={<Button className="w-full" busy>Fund {usd(amount + fee)}</Button>}>
-          <SignButton label={`Fund ${usd(amount + fee)}`} onSign={fund} />
+        <Suspense fallback={<Button className="w-full" busy>Fund {cr(amount + fee)}</Button>}>
+          <SignButton label={`Fund ${cr(amount + fee)}`} onSign={fund} />
         </Suspense>
       </div>
     </div>

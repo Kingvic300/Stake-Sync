@@ -11,7 +11,7 @@ import { PanelSkeleton } from '../../components/Skeleton'
 import { useApiData } from '../../lib/useApiData'
 import { useMyOrgs } from '../../lib/useMyOrgs'
 import type { Category } from '../../data/types'
-import { cx, usd } from '../../lib/format'
+import { cx, cr } from '../../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
 import { Select } from '../../components/Select'
 
@@ -322,7 +322,7 @@ function Orgs({ rows }: { rows: OrgRank[] }) {
                 <td className="hidden py-3.5 text-right tabular sm:table-cell">{(o.members ?? 0).toLocaleString('en-US')}</td>
                 <td className="hidden py-3.5 text-right tabular sm:table-cell">{o.active.toLocaleString('en-US')}</td>
                 <td className="hidden py-3.5 text-right tabular md:table-cell">{o.challenges}</td>
-                <td className="hidden px-5 py-3.5 text-right tabular md:table-cell">{o.sponsored ? usd(o.sponsored) : '–'}</td>
+                <td className="hidden px-5 py-3.5 text-right tabular md:table-cell">{o.sponsored ? cr(o.sponsored) : '–'}</td>
               </tr>
             )
           })}

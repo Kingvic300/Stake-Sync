@@ -13,7 +13,7 @@ import { RetryPanel } from '../../components/RetryPanel'
 import { AppPageSkeleton } from '../../components/Skeleton'
 import { useApiData } from '../../lib/useApiData'
 import { useInbox } from '../../notifications/context'
-import { cx, daysUntil, shortDate, usd, usdShort, plural } from '../../lib/format'
+import { cx, daysUntil, shortDate, cr, crNum, crShort, plural } from '../../lib/format'
 import { gsap, useMotion } from '../../lib/gsap'
 import { stakeLabel } from '../../lib/styles'
 import { CreditKindTag } from '../../components/ChallengeItem'
@@ -237,9 +237,9 @@ function Balance() {
           <>
             <div className="text-sm text-white/70">Bought credits</div>
             <div className="mt-1 font-display text-4xl font-bold tabular sm:text-5xl" data-credits>
-              {usd(ledger.creditsBought, { cents: true })}
+              {cr(ledger.creditsBought)}
             </div>
-            <div className="text-sm text-white/70">Yours to stake or withdraw{ledger.creditsLocked > 0 ? `. ${usd(ledger.creditsLocked, { cents: true })} more staked in challenges` : ''}</div>
+            <div className="text-sm text-white/70">Yours to stake or withdraw{ledger.creditsLocked > 0 ? `. ${cr(ledger.creditsLocked)} more staked in challenges` : ''}</div>
             <WelcomeLine amount={ledger.creditsWelcome} />
             <div className="mt-6 grid grid-cols-2 gap-2">
               <Button variant="gold" to="/explore">
@@ -255,24 +255,24 @@ function Balance() {
           <>
         <div className="text-sm text-white/70">Available balance</div>
         <div className="mt-1 font-display text-4xl font-bold tabular sm:text-5xl" data-available>
-          {usdShort(ledger.available)}
+          {crShort(ledger.available)}
         </div>
-        <div className="text-sm text-white/70">US dollars</div>
+        <div className="text-sm text-white/70">1 credit = 1 USDC</div>
         {ledger.credits > 0 && (
           <Link to="/wallet" className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-sm font-semibold text-gold hover:bg-white/10">
-            <Coins size={14} /> {usd(ledger.credits, { cents: true })} in credits
+            <Coins size={14} /> {cr(ledger.credits)}
           </Link>
         )}
 
         <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-white/10 pt-5">
           <div>
             <dt className="text-sm text-white/70">In challenges</dt>
-            <dd className="font-display text-xl font-semibold tabular">{usd(ledger.locked, { cents: true })}</dd>
+            <dd className="font-display text-xl font-semibold tabular">{cr(ledger.locked)}</dd>
           </div>
           <div>
             <dt className="text-sm text-white/70">Ready to claim</dt>
             <dd className={cx('font-display text-xl font-semibold tabular', ledger.claimable > 0 && 'text-gold')}>
-              {usd(ledger.claimable, { cents: true })}
+              {cr(ledger.claimable)}
             </dd>
           </div>
         </dl>
@@ -280,7 +280,7 @@ function Balance() {
         <div className="mt-6 grid grid-cols-2 gap-2">
           {ledger.claimable > 0 ? (
             <Button variant="gold" onClick={claim}>
-              Claim {usd(ledger.claimable, { cents: true })}
+              Claim {cr(ledger.claimable)}
             </Button>
           ) : (
             <Button variant="secondary" className="ring-0" to="/wallet">
@@ -312,15 +312,15 @@ function Stats({ active }: { active: number }) {
   const items = [
     { label: 'Commitment score', count: score, digits: 0, text: String(score), sub: me?.entered ? 'Grows as you finish challenges' : 'Finish a challenge to start building it', up: false },
     { label: 'Completion rate', count: rate, digits: 1, suffix: '%', text: me?.completionRate === null ? '—' : `${rate.toFixed(1)}%`, sub: `${me?.completed ?? 0} of ${plural(me?.entered ?? 0, 'challenge')}` },
-    { label: 'Active challenges', count: active, digits: 0, text: String(active), sub: `${usd(ledger.locked + ledger.creditsLocked)} staked` },
+    { label: 'Active challenges', count: active, digits: 0, text: String(active), sub: `${cr(ledger.locked + ledger.creditsLocked)} staked` },
     // Bought-credit winnings lead: they're real and can be withdrawn. Welcome winnings are play money.
     {
       label: 'Rewards earned',
       count: ledger.lifetimeRewards - ledger.rewardsWelcome,
       digits: 2,
-      prefix: '$',
-      text: usd(ledger.lifetimeRewards - ledger.rewardsWelcome, { cents: true }),
-      sub: ledger.rewardsWelcome > 0 ? `Lifetime, withdrawable. Plus ${usd(ledger.rewardsWelcome, { cents: true })} in welcome credits` : 'Lifetime, withdrawable',
+      suffix: ' credits',
+      text: cr(ledger.lifetimeRewards - ledger.rewardsWelcome),
+      sub: ledger.rewardsWelcome > 0 ? `Lifetime, withdrawable. Plus ${crNum(ledger.rewardsWelcome)} welcome credits` : 'Lifetime, withdrawable',
     },
   ]
   return (
@@ -332,7 +332,7 @@ function Stats({ active }: { active: number }) {
         >
           <dt className="text-sm text-slate">{s.label}</dt>
           <dd className="mt-1 font-display text-3xl font-bold tabular">
-            <span data-count={s.count} data-digits={s.digits} data-prefix={s.prefix} data-suffix={s.suffix}>
+            <span data-count={s.count} data-digits={s.digits} data-suffix={s.suffix}>
               {s.text}
             </span>
           </dd>
@@ -486,7 +486,7 @@ function Recommended() {
               </div>
               <div>
                 <dt className="text-slate">Pool</dt>
-                <dd className="font-display text-base font-semibold text-gold-ink tabular">{c.sponsorPool ? usd(c.sponsorPool) : '–'}</dd>
+                <dd className="font-display text-base font-semibold text-gold-ink tabular">{c.sponsorPool ? cr(c.sponsorPool) : '–'}</dd>
               </div>
               <div>
                 <dt className="text-slate">Length</dt>
@@ -505,7 +505,7 @@ function WelcomeLine({ amount }: { amount: number }) {
   if (amount <= 0) return null
   return (
     <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1 text-xs text-white/60">
-      <span className="font-semibold text-white/80 tabular">{usd(amount, { cents: true })}</span> welcome credits, play money only
+      <span className="font-semibold text-white/80 tabular">{crNum(amount)}</span> welcome credits, play money only
     </div>
   )
 }

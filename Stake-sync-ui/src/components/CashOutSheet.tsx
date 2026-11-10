@@ -1,7 +1,7 @@
 import { Landmark, Plus, Trash2, Wallet as WalletIcon } from 'lucide-react'
 import { useState } from 'react'
 import { api, ApiError } from '../lib/api'
-import { cx, usd, plural } from '../lib/format'
+import { cx, cr, plural } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import { useApiData } from '../lib/useApiData'
 import { useLedger } from '../state/ledger-context'
@@ -106,9 +106,9 @@ export function CashOutSheet({ onClose }: { onClose: () => void }) {
     : account.currency === 'NGN' && !d.rates.NGN
       ? 'Naira withdrawals are being set up. Choose a USDC address, or try again later.'
       : value > d.cashable
-        ? `You can withdraw up to ${usd(d.cashable, { cents: true })}.`
+        ? `You can withdraw up to ${cr(d.cashable)}.`
         : value > 0 && value < d.limits.minUsd
-          ? `The smallest withdrawal is ${usd(d.limits.minUsd)}.`
+          ? `The smallest withdrawal is ${cr(d.limits.minUsd)}.`
           : null
   const ok = value >= d.limits.minUsd && !problem && /^\d+(\.\d{1,2})?$/.test(amount)
 
@@ -133,7 +133,7 @@ export function CashOutSheet({ onClose }: { onClose: () => void }) {
     data.setData((prev) => (prev ? { ...prev, cashable: prev.cashable + w.credits, withdrawals: prev.withdrawals.map((x) => (x.id === w.id ? { ...x, status: 'cancelled' } : x)) } : prev))
     try {
       await api(`/withdrawals/${w.id}/cancel`, { method: 'POST' })
-      toast({ title: 'Withdrawal cancelled', body: `${usd(w.credits, { cents: true })} is back in your credits.` })
+      toast({ title: 'Withdrawal cancelled', body: `${cr(w.credits)} is back in your credits.` })
       ledger.refresh()
     } catch (e) {
       toast({ tone: 'error', title: 'Couldn’t cancel', body: e instanceof ApiError ? e.message : 'Please try again.' })
@@ -163,7 +163,7 @@ export function CashOutSheet({ onClose }: { onClose: () => void }) {
     >
       <div className="rounded-2xl bg-ground p-4">
         <div className="text-sm text-slate">You can withdraw</div>
-        <div className="font-display text-3xl font-bold tabular">{usd(d.cashable, { cents: true })}</div>
+        <div className="font-display text-3xl font-bold tabular">{cr(d.cashable)}</div>
         <div className="text-sm text-slate">Bought credits and what you won with them. Welcome credits stay in the app.</div>
       </div>
 
@@ -203,17 +203,16 @@ export function CashOutSheet({ onClose }: { onClose: () => void }) {
       <label className="mt-5 block">
         <span className="text-sm font-semibold">Credits to withdraw</span>
         <span className="mt-0.5 block text-sm text-slate">
-          {account.currency === 'NGN' ? (d.rates.NGN ? `1 credit = ₦${d.rates.NGN.toLocaleString('en')}.` : '') : '1 credit = 1 USDC.'} Up to {usd(d.limits.dailyMaxUsd)} a day.
+          {account.currency === 'NGN' ? (d.rates.NGN ? `1 credit = ₦${d.rates.NGN.toLocaleString('en')}.` : '') : '1 credit = 1 USDC.'} Up to {cr(d.limits.dailyMaxUsd)} a day.
         </span>
         <div className="relative mt-2">
-          <span className="absolute top-1/2 left-4 -translate-y-1/2 font-display text-lg font-semibold text-slate">$</span>
           <input
             inputMode="decimal"
             value={amount}
             onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))}
             placeholder="0.00"
             aria-invalid={Boolean(problem && value > 0)}
-            className={cx(inputClass, 'pr-20 pl-8 font-display text-lg font-semibold tabular', problem && value > 0 && 'ring-miss')}
+            className={cx(inputClass, 'pr-20 font-display text-lg font-semibold tabular', problem && value > 0 && 'ring-miss')}
           />
           <button type="button" onClick={() => setAmount(String(Math.min(d.cashable, d.limits.dailyMaxUsd)))} className="absolute top-1/2 right-3 -translate-y-1/2 rounded-lg px-2 py-1 text-sm font-semibold text-cobalt hover:bg-ground">
             Max

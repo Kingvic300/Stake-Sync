@@ -359,9 +359,9 @@ function FilterSheet({ all, value, onApply, onClose }: { all: Challenge[]; value
         options={[
           ['any', 'Any'],
           ['none', 'No stake'],
-          ['under10', 'Under $10'],
-          ['10to25', '$10–$25'],
-          ['over25', 'Over $25'],
+          ['under10', 'Under 10 credits'],
+          ['10to25', '10–25 credits'],
+          ['over25', 'Over 25 credits'],
         ]}
       />
       <Group
@@ -371,7 +371,7 @@ function FilterSheet({ all, value, onApply, onClose }: { all: Challenge[]; value
         options={[
           ['any', 'Any'],
           ['sponsored', 'Sponsored'],
-          ['over5k', 'Pool over $5,000'],
+          ['over5k', 'Pool over 5,000 credits'],
         ]}
       />
       <fieldset className="mt-6">

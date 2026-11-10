@@ -25,7 +25,7 @@ export function FlaggedNotice() {
     <div className="bg-gold-soft text-gold-ink">
       <div className="mx-auto flex max-w-[120rem] flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-[15px] sm:px-6 lg:px-12 2xl:px-16">
         <p className="min-w-0 flex-1">
-          <span className="font-semibold">Your account is flagged.</span> You can't join new challenges until it's reviewed.
+          <span className="font-semibold">Your account is flagged.</span> You can’t join new challenges until it’s reviewed.
         </p>
         <Link to="/appeal" className="font-semibold underline underline-offset-4">
           {data.appeal?.status === 'pending' ? 'See your appeal' : 'Why, and how to appeal'}
@@ -71,7 +71,7 @@ export function AppealPage() {
         <p className="mt-6 text-slate">Loading…</p>
       ) : data.status !== 'restricted' ? (
         <div className="mt-6 space-y-4 text-[17px]">
-          <p>Your account isn't flagged. Everything works as normal.</p>
+          <p>Your account isn’t flagged. Everything works as normal.</p>
           {appeal?.status === 'approved' && <p className="text-slate">Your last appeal was approved{appeal.decision ? `: “${appeal.decision}”` : ''}</p>}
           <Button to="/overview">Go to overview</Button>
         </div>
@@ -80,13 +80,13 @@ export function AppealPage() {
           <section>
             <h2 className="font-semibold">Why it was flagged</h2>
             <p className="mt-2">We flagged your account because {data.reason ?? 'of activity we need to check'}.</p>
-            <p className="mt-2 text-slate">While it's flagged you can't join new challenges. Your current stakes, payouts and credits aren't affected.</p>
+            <p className="mt-2 text-slate">While it’s flagged, you can’t join new challenges. Your current stakes, payouts and credits aren’t affected.</p>
           </section>
 
           {appeal?.status === 'pending' ? (
             <section>
               <h2 className="font-semibold">Your appeal is with our team</h2>
-              <p className="mt-2 text-slate">Sent {new Date(appeal.at).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}. We'll notify you and email you when it's decided.</p>
+              <p className="mt-2 text-slate">Sent {new Date(appeal.at).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}. We’ll notify you and email you when it's decided.</p>
               <p className="mt-3">“{appeal.message}”</p>
             </section>
           ) : (
@@ -110,7 +110,7 @@ export function AppealPage() {
                     maxLength={2000}
                     rows={6}
                     className="mt-3 w-full rounded-2xl bg-surface p-4 text-base outline-none focus:ring-2 focus:ring-cobalt/40"
-                    placeholder="For example: I was trying the app on two devices and didn't change anything on purpose."
+                    placeholder="For example: I was trying the app on two devices and didn’t change anything on purpose."
                   />
                   <div className="mt-3 flex items-center justify-between gap-4">
                     <span className="text-sm text-slate tabular">{message.trim().length < 20 ? `${20 - message.trim().length} more characters` : `${message.length} / 2000`}</span>

@@ -11,7 +11,7 @@ import type { Challenge, OrgRole, Person } from '../../data/types'
 import { api, ApiError } from '../../lib/api'
 import type { ApiOrg } from '../../lib/useMyOrgs'
 import { useApiData } from '../../lib/useApiData'
-import { cx, usd, plural } from '../../lib/format'
+import { cx, cr, plural } from '../../lib/format'
 import { gsap, prefersMotion, useMotion } from '../../lib/gsap'
 import { inputClass } from '../../lib/styles'
 import { useToast } from '../../toast/context'
@@ -47,7 +47,7 @@ export function OrgOverviewPage() {
     <>
       <OrgHead
         title="Overview"
-        intro={`${plural(o.members, 'member')}, ${plural(d.challenges.length, 'challenge')}${o.sponsored > 0 ? `, ${usd(o.sponsored)} sponsored to date` : ''}`}
+        intro={`${plural(o.members, 'member')}, ${plural(d.challenges.length, 'challenge')}${o.sponsored > 0 ? `, ${cr(o.sponsored)} sponsored to date` : ''}`}
         actions={
           <>
             <NewChallenge o={o} />
@@ -137,8 +137,8 @@ function OrgOverview({ d }: { d: Dashboard }) {
         {[
           ['Participants', s.active.toLocaleString('en-US'), c.limit ? `of ${plural(c.limit, 'spot')} in ${c.title}` : 'Across live challenges'],
           ['On track today', `${pct(s.onTrack, s.active)}%`, `${s.onTrack} ${s.onTrack === 1 ? 'person' : 'people'}`],
-          ['Sponsor pool', usd(c.sponsorPool), 'Shared by finishers'],
-          ['Est. per finisher', usd(c.sponsorPool / finishers, { cents: true }), `If ~${finishers} finish, from the sponsor pool`],
+          ['Sponsor pool', cr(c.sponsorPool), 'Shared by finishers'],
+          ['Est. per finisher', cr(c.sponsorPool / finishers), `If ~${finishers} finish, from the sponsor pool`],
         ].map(([k, v, sub], i) => (
           <div key={k} className={cx('p-5 sm:p-6', i % 2 === 1 && 'border-l border-line', i >= 2 && 'border-t border-line lg:border-t-0', i === 2 && 'lg:border-l')}>
             <dt className="text-sm text-slate">{k}</dt>
@@ -270,7 +270,7 @@ function Challenges({ list }: { list: Challenge[] }) {
               </div>
               <div>
                 <dt className="text-slate">Pool</dt>
-                <dd className="font-display text-lg font-semibold text-gold-ink tabular">{usd(c.sponsorPool)}</dd>
+                <dd className="font-display text-lg font-semibold text-gold-ink tabular">{cr(c.sponsorPool)}</dd>
               </div>
             </dl>
             <Button size="sm" variant="secondary" to={`/c/${c.id}`} className="mt-4 w-full">
@@ -309,7 +309,7 @@ function Challenges({ list }: { list: Challenge[] }) {
                   <Tag tone={live ? 'cobalt' : 'plain'}>{label}</Tag>
                 </td>
                 <td className="py-4 text-right tabular">{c.participants}</td>
-                <td className="py-4 text-right font-display font-semibold text-gold-ink tabular">{usd(c.sponsorPool)}</td>
+                <td className="py-4 text-right font-display font-semibold text-gold-ink tabular">{cr(c.sponsorPool)}</td>
                 <td className="px-6 py-4 text-right">
                   <Button size="sm" variant="ghost" to={`/c/${c.id}`}>
                     {live ? 'Manage' : 'Results'}

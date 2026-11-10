@@ -254,7 +254,7 @@ function WorkoutBody({ c }: { c: Challenge | null }) {
                   <Camera size={28} />
                 </span>
                 <p className="mt-5 text-lg font-semibold">Your camera counts each {names.one}</p>
-                <p className="mt-1 text-white/70">Prop your phone up about 2 metres away, side-on to you.</p>
+                <p className="mt-1 text-white/70">Prop your phone up about 2 meters (6 feet) away, side-on to you.</p>
               </div>
             </div>
           )}

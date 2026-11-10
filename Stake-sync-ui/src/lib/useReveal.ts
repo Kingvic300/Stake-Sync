@@ -1,5 +1,5 @@
 import type { RefObject } from 'react'
-import { usd } from './format'
+import { cr } from './format'
 import { gsap, motionOK, useGSAP } from './gsap'
 
 /**
@@ -42,7 +42,7 @@ export function useReveal(root: RefObject<HTMLElement | null>) {
 
         gsap.utils.toArray<HTMLElement>('[data-count]', scope).forEach((el) => {
           const target = Number(el.dataset.count)
-          const fmt = (n: number) => (el.dataset.format === 'usd' ? usd(Math.round(n)) : Math.round(n).toLocaleString('en-US'))
+          const fmt = (n: number) => (el.dataset.format === 'usd' ? cr(Math.round(n)) : Math.round(n).toLocaleString('en-US'))
           const n = { v: 0 }
           gsap.to(n, {
             v: target,

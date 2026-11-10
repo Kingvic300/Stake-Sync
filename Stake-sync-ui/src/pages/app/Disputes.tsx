@@ -13,7 +13,7 @@ import { signAndSubmit, type SignBytes } from '../../wallet/sendUsdc'
 
 const SignButton = lazy(() => import('../../wallet/SignButton'))
 import type { Dispute, VerificationEvent } from '../../data/types'
-import { cx, usd } from '../../lib/format'
+import { cx, cr, crNum } from '../../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
 import { inputClass } from '../../lib/styles'
 import { useToast } from '../../toast/context'
@@ -95,7 +95,7 @@ export function Disputes() {
     <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
       <PageHeader
         title="Disputes"
-        intro="Think a verification result is wrong? Contest it here. Any money it affects stays locked until a moderator decides."
+        intro="Think a verification result is wrong? Contest it here. Any credits it affects stay locked until a moderator decides."
         actions={
           <Button onClick={() => setOpening(true)}>
             <Plus size={18} /> Open a dispute
@@ -106,7 +106,7 @@ export function Disputes() {
       <dl className="grid grid-cols-3 overflow-hidden rounded-3xl bg-surface">
         {[
           ['Open', String(open.length)],
-          ['Money on hold', usd(locked, { cents: true })],
+          ['Credits on hold', cr(locked)],
           ['Resolved', String(cases.length - open.length)],
         ].map(([k, v], i) => (
           <div key={k} className={cx('p-5 sm:p-6', i > 0 && 'border-l border-line')}>
@@ -164,7 +164,7 @@ export function Disputes() {
           {[
             ['You open it', 'Pick the result, explain what happened and link your evidence. Do it within 48 hours.'],
             ['A moderator reviews', 'They check the verification data and what the provider reported, and may ask for more.'],
-            ['They decide', 'The day is approved, or the miss is confirmed. Locked money then follows the challenge rules.'],
+            ['They decide', 'The day is approved, or the miss is confirmed. Locked credits then follow the challenge rules.'],
           ].map(([t, b], i) => (
             <li key={t} className="rounded-3xl bg-surface p-6">
               <span className="font-display text-3xl font-bold text-slate tabular">{i + 1}</span>
@@ -256,7 +256,7 @@ function CaseDetail({ d, onUpdate, onSent }: { d: Case; onUpdate: (fn: (c: Case)
         <div className="flex items-start gap-3 rounded-2xl bg-ground p-4">
           <Lock size={18} className="mt-0.5 shrink-0 text-slate" />
           <p className="text-[15px]">
-            <span className="font-semibold">{usd(d.amountLocked, { cents: true })} is on hold.</span> It can’t be paid out or forfeited until this
+            <span className="font-semibold">{cr(d.amountLocked)} is on hold.</span> It can’t be paid out or forfeited until this
             dispute is decided.
           </p>
         </div>
@@ -413,7 +413,7 @@ function OpenSheet({ initial, onClose, onSubmit }: { initial?: { challenge: stri
         const signature = await signAndSubmit(r.transaction, sign)
         await api(`/disputes/${r.dispute.id}/confirm`, { method: 'POST', body: { signature } })
       }
-      toast({ title: 'Dispute opened', body: 'The affected money stays on hold until a moderator decides.' })
+      toast({ title: 'Dispute opened', body: 'The affected credits stay on hold until a moderator decides.' })
       onSubmit(fromApi(r.dispute))
       setStep('done')
     } catch (err) {
@@ -577,7 +577,7 @@ function OpenSheet({ initial, onClose, onSubmit }: { initial?: { challenge: stri
                 <ImageDrop value={images} onChange={setImages} />
               </div>
               <p className="mt-5 flex items-start gap-2 text-sm text-slate">
-                <Lock size={15} className="mt-0.5 shrink-0" /> Your {usd(p.stake)} stake in this challenge stays locked until the dispute is decided.
+                <Lock size={15} className="mt-0.5 shrink-0" /> Your {crNum(p.stake)}-credit stake in this challenge stays locked until the dispute is decided.
               </p>
             </>
           )}

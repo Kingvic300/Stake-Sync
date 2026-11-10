@@ -1,7 +1,7 @@
 import { Check, CloudOff, Hourglass, Scale, Snowflake, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Challenge, ProofState, Provider } from '../data/types'
-import { cx, usd } from './format'
+import { cx, cr, crNum } from './format'
 
 export type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'gold' | 'ink'
 export type Size = 'sm' | 'md' | 'lg'
@@ -63,13 +63,13 @@ export function creditKind(c: Pick<Challenge, 'currency' | 'creditPool'>) {
     : ({ kind: 'welcome', label: 'Welcome credits', note: 'Play money, can’t be withdrawn' } as const)
 }
 
-/** "$20 welcome credits", "$5–$50 bought credits", "$20" (USDC) or "No stake". Pass `amountOnly` where the kind is shown beside it. */
+/** "20 welcome credits", "5–50 bought credits", "20 credits" or "No stake". Pass `amountOnly` where the kind is shown beside it. */
 export function stakeLabel(c: Challenge, opts: { amountOnly?: boolean } = {}) {
   if (c.stakeMode === 'none') return 'No stake'
   const kind = creditKind(c)
-  const unit = kind && !opts.amountOnly ? ` ${kind.kind} credits` : ''
-  if (c.stakeMode === 'range' && c.stakeRange) return `${usd(c.stakeRange[0])}–${usd(c.stakeRange[1])}${unit}`
-  return `${usd(c.stake)}${unit}`
+  const unit = kind && !opts.amountOnly ? `${kind.kind} credits` : 'credits'
+  if (c.stakeMode === 'range' && c.stakeRange) return `${crNum(c.stakeRange[0])}–${crNum(c.stakeRange[1])} ${unit}`
+  return kind && !opts.amountOnly ? `${crNum(c.stake)} ${unit}` : cr(c.stake)
 }
 
 /** Input chrome without a font size, for inputs that set their own. */

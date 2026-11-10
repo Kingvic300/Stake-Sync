@@ -11,7 +11,7 @@ import { Bone, ChallengeRowsSkeleton, PanelSkeleton } from '../../components/Ske
 import { Avatar, Button, Tag } from '../../components/ui'
 import type { Challenge } from '../../data/types'
 import { api, ApiError } from '../../lib/api'
-import { usd } from '../../lib/format'
+import { cr } from '../../lib/format'
 import { gsap, motionOK, useGSAP } from '../../lib/gsap'
 import { rememberNext } from '../../lib/next'
 import { canManage, refreshMyOrgs, type ApiOrg } from '../../lib/useMyOrgs'
@@ -112,7 +112,7 @@ function Profile({ o, onLeft }: { o: ApiOrg; onLeft: () => void }) {
                 <div>
                   <dt className="sr-only">Sponsored</dt>
                   <dd>
-                    <span className="font-semibold text-gold-ink tabular">{usd(o.sponsored)}</span> sponsored
+                    <span className="font-semibold text-gold-ink tabular">{cr(o.sponsored)}</span> sponsored
                   </dd>
                 </div>
               )}

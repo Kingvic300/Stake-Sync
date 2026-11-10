@@ -14,7 +14,7 @@ import { useApiData } from '../../lib/useApiData'
 import { RetryPanel } from '../../components/RetryPanel'
 import { ProfilePageSkeleton } from '../../components/Skeleton'
 import type { Achievement, Provider } from '../../data/types'
-import { cx, usd } from '../../lib/format'
+import { cx, cr } from '../../lib/format'
 import { useLedger } from '../../state/ledger-context'
 import { useToast } from '../../toast/context'
 import { gsap, useMotion } from '../../lib/gsap'
@@ -459,9 +459,9 @@ function AccountSection() {
   }
 
   const blockers = [
-    ledger.locked > 0 && `${usd(ledger.locked, { cents: true })} is still in challenges that need to finish first`,
-    ledger.claimable > 0 && `${usd(ledger.claimable, { cents: true })} is waiting to be claimed`,
-    ledger.available > 0 && `${usd(ledger.available, { cents: true })} is in your balance. Withdraw it first`,
+    ledger.locked > 0 && `${cr(ledger.locked)} is still in challenges that need to finish first`,
+    ledger.claimable > 0 && `${cr(ledger.claimable)} is waiting to be claimed`,
+    ledger.available > 0 && `${cr(ledger.available)} is in your balance. Withdraw it first`,
   ].filter(Boolean) as string[]
 
   return (
@@ -505,7 +505,7 @@ function AccountSection() {
         >
           {blockers.length > 0 ? (
             <>
-              <p className="text-[15px] text-slate">You can close your account as soon as no money is tied up in it. Right now:</p>
+              <p className="text-[15px] text-slate">You can close your account as soon as no credits are tied up in it. Right now:</p>
               <ul className="mt-4 space-y-2">
                 {blockers.map((b) => (
                   <li key={b} className="rounded-2xl bg-ground px-4 py-3 text-[15px]">

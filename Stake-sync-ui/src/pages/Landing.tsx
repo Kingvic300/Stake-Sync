@@ -8,7 +8,7 @@ import type { Achievement, Challenge, OrgRank, PersonRank } from '../data/types'
 import { useApiData } from '../lib/useApiData'
 import { Bone } from '../components/Skeleton'
 import type { DayRecord, Provider } from '../data/types'
-import { cx, usd, plural } from '../lib/format'
+import { cx, cr, plural } from '../lib/format'
 import { buttonClass } from '../lib/styles'
 import { gsap, motionOK, useGSAP } from '../lib/gsap'
 import { color } from '../lib/tokens'
@@ -80,7 +80,7 @@ function useScrollStory(root: RefObject<HTMLDivElement | null>) {
         // Numbers count up from zero the first time they scroll into view.
         gsap.utils.toArray<HTMLElement>('[data-count]').forEach((el) => {
           const target = Number(el.dataset.count)
-          const fmt = (n: number) => (el.dataset.format === 'usd' ? usd(Math.round(n)) : Math.round(n).toLocaleString('en-US'))
+          const fmt = (n: number) => (el.dataset.format === 'usd' ? cr(Math.round(n)) : Math.round(n).toLocaleString('en-US'))
           const n = { v: 0 }
           gsap.to(n, {
             v: target,
@@ -178,7 +178,7 @@ function Hero() {
         const payEl = root.current!.querySelector<HTMLElement>('[data-payout]')!
         t.fromTo('[data-result]', { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.55, ease: 'power3.out' })
           .to(pay, { v: 25.94, duration: 0.9, ease: 'power2.out', onUpdate: () => {
-            payEl.textContent = usd(pay.v, { cents: true })
+            payEl.textContent = cr(pay.v)
           } }, '<0.1')
         tl.current = t
       })
@@ -247,11 +247,11 @@ function Hero() {
               </div>
               <div>
                 <dt className="text-sm text-slate">Your stake</dt>
-                <dd className="font-display text-2xl font-semibold tabular">$20</dd>
+                <dd className="font-display text-2xl font-semibold tabular">20 credits</dd>
               </div>
               <div>
                 <dt className="text-sm text-slate">Penalties</dt>
-                <dd className="font-display text-2xl font-semibold tabular">$0</dd>
+                <dd className="font-display text-2xl font-semibold tabular">0 credits</dd>
               </div>
             </dl>
           </div>
@@ -263,9 +263,9 @@ function Hero() {
             <div>
               <div className="text-sm text-white/70">Challenge complete. Ready to claim</div>
               <div className="font-display text-2xl font-bold tabular">
-                <span data-payout>$25.94</span>
+                <span data-payout>25.94 credits</span>
                 <span className="block text-sm font-medium text-white/70 sm:ml-2 sm:inline sm:text-base">
-                  $20 stake + $5.94 reward
+                  20-credit stake + 5.94 reward
                 </span>
               </div>
             </div>
@@ -279,8 +279,8 @@ function Hero() {
             </button>
           </div>
           <figcaption className="sr-only">
-            Example: 30 Days of Code. 28 of 30 days verified, two misses covered by free strikes, $20 stake returned with
-            a $5.94 reward.
+            Example: 30 Days of Code. 28 of 30 days verified, two misses covered by free strikes, 20-credit stake returned with
+            a 5.94-credit reward.
           </figcaption>
         </figure>
       </div>
@@ -344,7 +344,7 @@ function OpenNow() {
       <div className="flex items-end justify-between gap-6">
         <div>
           <h2 className="text-3xl font-bold sm:text-4xl">Open for joining</h2>
-          <p className="mt-2 text-slate">Every challenge shows its full rules before you stake a cent.</p>
+          <p className="mt-2 text-slate">Every challenge shows its full rules before you stake anything.</p>
         </div>
         <div className="hidden sm:block">
           <Link to="/explore" className={buttonClass('secondary', 'md')}>
@@ -374,10 +374,10 @@ function OpenNow() {
 /* ----------------------------------------------------------- Money path */
 
 const moneySteps = [
-  { title: 'You stake 20 credits', body: 'Your stake is taken from your credits and locked to this challenge when you join.', amount: '$20', tone: 'ink' },
-  { title: 'It’s locked to the rules', body: 'It can only be paid out the way the rules say, and the rules can’t change once people join.', amount: '$20', tone: 'line' },
-  { title: 'Your days get verified', body: 'GitHub confirms each day. Misses use your free strikes before any penalty.', amount: '$20', tone: 'cobalt' },
-  { title: 'Settle and claim', body: 'Your stake comes back with your share of the $5,000 sponsor pool.', amount: '$25.94', tone: 'gold' },
+  { title: 'You stake 20 credits', body: 'Your stake is taken from your credits and locked to this challenge when you join.', amount: '20 credits', tone: 'ink' },
+  { title: 'It’s locked to the rules', body: 'It can only be paid out the way the rules say, and the rules can’t change once people join.', amount: '20 credits', tone: 'line' },
+  { title: 'Your days get verified', body: 'GitHub confirms each day. Misses use your free strikes before any penalty.', amount: '20 credits', tone: 'cobalt' },
+  { title: 'Settle and claim', body: 'Your stake comes back with your share of the 5,000-credit sponsor pool.', amount: '25.94 credits', tone: 'gold' },
 ] as const
 
 function MoneyPath() {
@@ -385,9 +385,9 @@ function MoneyPath() {
     <section className=" border-y border-line bg-surface">
       <div className="mx-auto max-w-[120rem] px-4 py-20 sm:px-6 lg:px-12 2xl:px-16">
         <div className="max-w-2xl">
-          <h2 className="text-3xl font-bold sm:text-4xl">You always know where your money is</h2>
+          <h2 className="text-3xl font-bold sm:text-4xl">You always know where your stake is</h2>
           <p className="mt-3 text-lg text-slate">
-            Here’s the full path of a $20 stake in 30 Days of Code, from the moment you join to the moment you claim.
+            Here’s the full path of a 20-credit stake in 30 Days of Code, from the moment you join to the moment you claim.
           </p>
           <Link to="/how-it-works" className="mt-4 inline-block font-semibold text-cobalt hover:underline">
             Read how Stake-Sync works
@@ -488,7 +488,7 @@ function Forgiveness() {
               ['verified', 'The requirement was proven.'],
               ['pending', 'We’re still checking.'],
               ['unavailable', 'The provider was down. Retrying, not counted.'],
-              ['disputed', 'You contested the result. Funds stay put until it’s resolved.'],
+              ['disputed', 'You contested the result. The credits involved stay locked until it’s resolved.'],
               ['failed', 'Reliable evidence shows the day was missed.'],
             ] as const
           ).map(([state, text]) => (
@@ -551,7 +551,7 @@ function Verification() {
         <div className="lg:sticky lg:top-24 lg:self-start">
           <h2 className="text-3xl font-bold sm:text-4xl">Your work proves itself</h2>
           <p className="mt-3 max-w-xl text-lg text-slate">
-            No honour system. Each check reads the account you already use, or your phone, and only real progress
+            No honor system. Each check reads the account you already use, or your phone, and only real progress
             counts. Here’s what gets through and what doesn’t.
           </p>
 
@@ -700,7 +700,7 @@ function Organizations() {
                 ).map(([k, v, f]) => (
                   <div key={k}>
                     <dt className="text-sm text-white/70">{k}</dt>
-                    <dd className="font-display text-xl font-semibold tabular sm:text-2xl">{f === 'usd' ? usd(v) : v.toLocaleString('en-US')}</dd>
+                    <dd className="font-display text-xl font-semibold tabular sm:text-2xl">{f === 'usd' ? cr(v) : v.toLocaleString('en-US')}</dd>
                   </div>
                 ))}
               </dl>

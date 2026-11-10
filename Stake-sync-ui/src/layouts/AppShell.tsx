@@ -4,7 +4,7 @@ import { FlaggedNotice } from '../components/AccountStanding'
 import { Logo } from '../components/Logo'
 import { ReconnectPrompt } from '../components/ReconnectPrompt'
 import { ScrollToTop } from '../components/ScrollToTop'
-import { cx, usd, usdShort } from '../lib/format'
+import { cx, cr, crNum, crShort } from '../lib/format'
 import { useLedger } from '../state/ledger-context'
 import { AccountMenu } from './AccountMenu'
 import { NotificationsMenu } from './NotificationsMenu'
@@ -55,12 +55,12 @@ export function AppShell() {
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
             <Link
               to="/wallet"
-              aria-label={`${ledger.realMoney ? 'Balance' : 'Bought credits'} ${usd(available, { cents: true })}. Open wallet`}
-              title={ledger.realMoney ? usd(available, { cents: true }) : `${usd(available, { cents: true })} bought credits`}
+              aria-label={`${ledger.realMoney ? 'Balance' : 'Bought credits'} ${cr(available)}. Open wallet`}
+              title={ledger.realMoney ? cr(available) : `${crNum(available)} bought credits`}
               className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-surface px-3 text-sm sm:pr-4 font-semibold whitespace-nowrap ring-1 ring-line transition-shadow hover:ring-slate"
             >
               <span className="size-2 rounded-full bg-calm" aria-hidden />
-              <span className="tabular">{usdShort(available)}</span>
+              <span className="tabular">{crShort(available)}</span>
             </Link>
             <ThemeToggle />
             <NotificationsMenu />

@@ -7,7 +7,7 @@ import type { Challenge } from '../../data/types'
 import { useApiData } from '../../lib/useApiData'
 import { stakeLabel } from '../../lib/styles'
 import type { DayRecord } from '../../data/types'
-import { cx, usd } from '../../lib/format'
+import { cx, crNum } from '../../lib/format'
 import { gsap, motionOK, useGSAP } from '../../lib/gsap'
 import { useReveal } from '../../lib/useReveal'
 
@@ -85,7 +85,7 @@ export function HowItWorks() {
         </div>
       </section>
 
-      <CtaBand title="Pick a goal and put something behind it" body="Create an account, add money your way, and join a challenge that starts this week." />
+      <CtaBand title="Pick a goal and put something behind it" body="Create an account, buy credits your way, and join a challenge that starts this week." />
     </div>
   )
 }
@@ -124,7 +124,7 @@ function LoopSection() {
         <div className="lg:sticky lg:top-28 lg:self-start">
           <SectionHead
             title="The whole loop, start to finish"
-            intro="Every challenge follows the same nine steps. The money and the rules never change halfway."
+            intro="Every challenge follows the same nine steps. The stakes and the rules never change halfway."
           />
         </div>
         <ol data-loop className="relative">
@@ -157,7 +157,7 @@ function RulesSection() {
         ['Requirement', c.requirement],
         ['Duration', `${c.durationDays} days, starting ${new Date(`${c.startsAt}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`],
         ['Stake', stakeLabel(c)],
-        ...(c.sponsorPool > 0 ? [['Sponsor reward', `${usd(c.sponsorPool)} pool`] as [string, string]] : []),
+        ...(c.sponsorPool > 0 ? [['Sponsor reward', `${crNum(c.sponsorPool)}-credit pool`] as [string, string]] : []),
         ['Reward split', c.distribution],
         ['Strikes', c.penalties.length ? `${c.freeStrikes} free, then ${c.penalties.join('%, ')}% of stake` : `${c.freeStrikes} free`],
         ['Verification', `${c.providers.join(' + ')}, checked daily`],
@@ -213,8 +213,8 @@ function RulesSection() {
 function StakeSection() {
   const kinds = [
     ['No stake', 'Join for free. Great for team challenges and first-timers.', '$0'],
-    ['Fixed stake', 'Everyone puts in the same amount, like $20.', '$20'],
-    ['Choose your stake', 'Pick an amount inside the creator’s range.', '$5–$50'],
+    ['Fixed stake', 'Everyone puts in the same amount, like 20 credits.', '20 credits'],
+    ['Choose your stake', 'Pick an amount inside the creator’s range.', '5–50 credits'],
   ]
   return (
     <section className="border-y border-line bg-surface">
@@ -335,7 +335,7 @@ function DisputeSection() {
       <div className="mx-auto grid grid-cols-[minmax(0,1fr)] max-w-[120rem] gap-12 px-4 py-20 sm:px-6 lg:px-12 2xl:px-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <SectionHead
           title="If verification gets it wrong, you can contest it"
-          intro="Any money affected by a disputed result stays locked until it’s resolved. It can’t be paid out or forfeited in the meantime."
+          intro="Any credits affected by a disputed result stay locked until it’s resolved. It can’t be paid out or forfeited in the meantime."
         />
         <ol data-reveal-group className="space-y-4">
           {steps.map(([t, b, s], i) => (

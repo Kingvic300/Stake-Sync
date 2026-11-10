@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Challenge } from '../data/types'
 import { api, ApiError } from '../lib/api'
-import { usd } from '../lib/format'
+import { cr, crNum } from '../lib/format'
 import { useToast } from '../toast/context'
 import { Sheet } from './Sheet'
 import { Button } from './ui'
@@ -13,14 +13,13 @@ import { Button } from './ui'
 export function LeaveChallengeSheet({ c, stake, onClose, onLeft }: { c: Challenge; stake: number; onClose: () => void; onLeft: () => void }) {
   const toast = useToast()
   const [busy, setBusy] = useState(false)
-  const unit = c.currency === 'credits' ? ' in credits' : ''
   const loses = stake > 0
 
   async function leave() {
     setBusy(true)
     try {
       await api(`/challenges/${encodeURIComponent(c.id)}/leave`, { method: 'POST' })
-      toast({ title: `You left ${c.title}`, body: loses ? `Your ${usd(stake)} stake${unit} was forfeited.` : 'Your checks have stopped.' })
+      toast({ title: `You left ${c.title}`, body: loses ? `Your ${crNum(stake)}-credit stake was forfeited.` : 'Your checks have stopped.' })
       onLeft()
       onClose()
     } catch (e) {
@@ -37,7 +36,7 @@ export function LeaveChallengeSheet({ c, stake, onClose, onLeft }: { c: Challeng
       footer={
         <div className="grid gap-2">
           <Button className="w-full" variant="danger" busy={busy} onClick={() => void leave()}>
-            {loses ? `Leave and forfeit ${usd(stake)}${unit}` : 'Leave challenge'}
+            {loses ? `Leave and forfeit ${cr(stake)}` : 'Leave challenge'}
           </Button>
           <Button className="w-full" variant="secondary" onClick={onClose}>
             Stay in
@@ -48,7 +47,7 @@ export function LeaveChallengeSheet({ c, stake, onClose, onLeft }: { c: Challeng
       <ul className="space-y-3 text-[15px]">
         {loses && (
           <li>
-            Your <span className="font-semibold">{usd(stake)} stake{unit}</span> is forfeited, however your days have gone so far. It goes to the challenge’s forfeit pool, and the joining fee isn’t returned.
+            Your <span className="font-semibold">{crNum(stake)}-credit stake</span> is forfeited, no matter how your days have gone so far. It goes to the challenge’s forfeit pool, and the joining fee isn’t returned.
           </li>
         )}
         <li>Your checks stop now. You’ll stay on the list, shown as not finished.</li>
