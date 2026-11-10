@@ -121,6 +121,8 @@ function PayWithXlmInner({ address: treasury, memo }: { address: string; memo: s
   }, [stellar.address])
 
   const current = q && q.credits === credits ? q : null
+  // XLM per credit from the latest quote, to show what the 1-credit minimum costs.
+  const rate = q ? q.xlm / q.credits : null
   const maxXlm = current ? Math.ceil(current.xlm * SLIPPAGE * 1e7) / 1e7 : null
   const spendable = wallet && wallet.for === stellar.address ? wallet.spendable : null
   const short = maxXlm != null && spendable != null && spendable < maxXlm
@@ -176,7 +178,7 @@ function PayWithXlmInner({ address: treasury, memo }: { address: string; memo: s
       <label className="block">
         <span className="text-sm font-semibold">Credits to buy</span>
         <span className="mt-0.5 block text-sm text-slate">
-          Between {MIN} and {MAX.toLocaleString('en-US')}. Your XLM is converted to USDC on the way, so 1 credit = 1 USDC.
+          1 credit = 1 USDC. The least you can buy is 1 credit{rate ? `, about ${xlmText(rate)} XLM right now` : ''}; the most is {MAX.toLocaleString('en-US')}. Your XLM is converted to USDC on the way.
         </span>
         <span className="relative mt-2 block">
           <input
@@ -192,7 +194,7 @@ function PayWithXlmInner({ address: treasury, memo }: { address: string; memo: s
 
       <div className="mt-4 rounded-2xl p-4 text-[15px] ring-1 ring-line ring-inset">
         {!ok ? (
-          <p className="text-slate">Enter between {MIN} and {MAX.toLocaleString('en-US')} credits.</p>
+          <p className="text-slate">{credits < MIN ? `The least you can buy is 1 credit${rate ? ` (about ${xlmText(rate)} XLM)` : ''}.` : `The most at once is ${MAX.toLocaleString('en-US')} credits.`}</p>
         ) : quoteError ? (
           <p className="text-miss">{quoteError}</p>
         ) : !current ? (
