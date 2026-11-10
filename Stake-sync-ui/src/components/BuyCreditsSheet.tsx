@@ -4,6 +4,7 @@ import { api, ApiError } from '../lib/api'
 import { cr, cx } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import { useApiData } from '../lib/useApiData'
+import type { TopupChain } from '../wallet/topup/chains'
 import { useLedger } from '../state/ledger-context'
 import { useToast } from '../toast/context'
 import { ComingSoonTag } from './ComingSoonTag'
@@ -16,6 +17,8 @@ interface DepositInfo {
   usdc: { enabled: boolean; address: string | null }
   /** USDC on Stellar: everyone sends to one account, each with their own memo. */
   stellar?: { enabled: boolean; address: string | null; memo: string | null }
+  /** Other chains: the person's wallet swaps to USDC and sends it to the company wallet there, tagged. */
+  wallets?: { chains: TopupChain[]; tag: string | null }
 }
 interface CardInfo {
   card: boolean
@@ -25,10 +28,12 @@ interface CardInfo {
   max?: number
 }
 
-type Way = 'bank' | 'usdc' | 'stellar' | 'xlm' | 'card'
+type Way = 'bank' | 'usdc' | 'stellar' | 'xlm' | 'chains' | 'card'
 
 // Loads the Stellar SDK and wallet kit only when someone picks XLM.
 const PayWithXlm = lazy(() => import('../wallet/stellar/PayWithXlm'))
+const PayFromEvm = lazy(() => import('../wallet/topup/PayFromEvm'))
+const PayFromSolana = lazy(() => import('../wallet/topup/PayFromSolana'))
 
 const naira = (n: number) => `₦${n.toLocaleString('en', { maximumFractionDigits: 2 })}`
 
@@ -43,6 +48,7 @@ export function BuyCreditsSheet({ onClose }: { onClose: () => void }) {
     ...(deposit.data?.bank.enabled ? ([['bank', 'Bank transfer']] as [Way, string][]) : []),
     ...(deposit.data?.usdc.enabled ? ([['usdc', deposit.data.stellar?.enabled ? 'Solana' : 'USDC']] as [Way, string][]) : []),
     ...(deposit.data?.stellar?.enabled ? ([['stellar', 'Stellar'], ['xlm', 'XLM']] as [Way, string][]) : []),
+    ...(deposit.data?.wallets?.chains.length ? ([['chains', 'Other chains']] as [Way, string][]) : []),
     ...(card.data?.card ? ([['card', 'Card']] as [Way, string][]) : []),
   ]
   const [picked, setPicked] = useState<Way | null>(null)
@@ -101,6 +107,7 @@ export function BuyCreditsSheet({ onClose }: { onClose: () => void }) {
             {way === 'usdc' && deposit.data && <Usdc address={deposit.data.usdc.address} onChange={deposit.refresh} />}
             {way === 'stellar' && deposit.data?.stellar && <Stellar info={deposit.data.stellar} onChange={deposit.refresh} />}
             {way === 'xlm' && deposit.data?.stellar && <Xlm info={deposit.data.stellar} onChange={deposit.refresh} />}
+            {way === 'chains' && deposit.data?.wallets && <OtherChains info={deposit.data.wallets} onChange={deposit.refresh} />}
             {way === 'card' && card.data && <Card info={card.data} />}
           </div>
           <p className="mt-6 text-sm text-slate">Bought credits work in bought-credit challenges. You can withdraw them, and what you win with them, to your bank account.{anyUsdc ? '' : ' USDC is coming soon.'}</p>
@@ -328,6 +335,53 @@ function Xlm({ info, onChange }: { info: NonNullable<DepositInfo['stellar']>; on
     <Suspense fallback={<Bone className="h-56 w-full" />}>
       <PayWithXlm address={info.address} memo={info.memo} />
     </Suspense>
+  )
+}
+
+/**
+ * USDC from a wallet on Solana, Base, BNB Chain, Ethereum, Arbitrum or Polygon. Other coins there
+ * are swapped to USDC in the person's wallet first, so Stake-Sync only ever receives USDC.
+ */
+function OtherChains({ info, onChange }: { info: NonNullable<DepositInfo['wallets']>; onChange: () => void }) {
+  const create = useCreate('/credits/deposit/wallet', onChange, 'tag')
+  const [picked, setPicked] = useState(info.chains[0]?.id)
+  const chain = info.chains.find((c) => c.id === picked) ?? info.chains[0]
+  if (!info.tag) {
+    return (
+      <div>
+        <p className="text-[15px]">
+          Pay from your own wallet on {info.chains.map((c) => c.name).join(', ')}. Pay in USDC, or in that network’s coin and it’s swapped to USDC on the way. 1 USDC = 1 credit.
+        </p>
+        <Button className="mt-5 w-full" busy={create.busy} onClick={() => void create.run()}>
+          Set up wallet payments
+        </Button>
+      </div>
+    )
+  }
+  return (
+    <div>
+      <fieldset>
+        <legend className="text-sm font-semibold">Network</legend>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {info.chains.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              aria-pressed={c.id === chain.id}
+              onClick={() => setPicked(c.id)}
+              className={cx('h-10 rounded-full px-4 text-sm font-semibold ring-1 ring-inset', c.id === chain.id ? 'bg-ink text-white ring-ink' : 'ring-line hover:ring-slate')}
+            >
+              {c.name}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <div className="mt-5">
+        <Suspense fallback={<Bone className="h-64 w-full" />}>
+          {chain.kind === 'solana' ? <PayFromSolana key={chain.id} chain={chain} tag={info.tag} /> : <PayFromEvm key={chain.id} chain={chain} tag={info.tag} />}
+        </Suspense>
+      </div>
+    </div>
   )
 }
 
