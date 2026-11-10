@@ -1,5 +1,7 @@
 import { KitEventType, Networks, StellarWalletsKit, type ISupportedWallet } from '@creit.tech/stellar-wallets-kit'
 import { defaultModules } from '@creit.tech/stellar-wallets-kit/modules/utils'
+import { XBULL_ID, xBullModule } from '@creit.tech/stellar-wallets-kit/modules/xbull'
+import { xBullWalletConnect } from '@creit.tech/xbull-wallet-connect'
 import { WALLET_CONNECT_ID, WalletConnectModule, WalletConnectTargetChain } from '@creit.tech/stellar-wallets-kit/modules/wallet-connect'
 import { api, ApiError } from '../../lib/api'
 import type { SignBytes } from '../sendUsdc'
@@ -29,11 +31,8 @@ function walletConnect() {
 export function startKit() {
   if (started) return
   started = true
-  // xBull's browser extension doesn't work with the kit's connector; with WalletConnect set up,
-  // xBull connects through that instead (scan the QR code in the xBull app).
-  const modules = hasWalletConnect ? [...defaultModules({ filterBy: (m) => m.productId !== 'xbull' }), walletConnect()] : defaultModules()
+  const modules = [...defaultModules({ filterBy: (m) => m.productId !== XBULL_ID }), new XbullWebModule(), ...(hasWalletConnect ? [walletConnect()] : [])]
   StellarWalletsKit.init({ modules, network: Networks.PUBLIC })
-  adaptXbull()
 }
 
 /**
@@ -79,66 +78,53 @@ async function readyForSelected() {
   if (id === WALLET_CONNECT_ID) await walletConnectReady()
 }
 
-type Fn = (...a: unknown[]) => Promise<unknown>
-interface XbullSdk {
-  getAddress?: Fn
-  signTransaction?: Fn
-  signMessage?: Fn
-  connect?: (p: { canRequestPublicKey: boolean; canRequestSign: boolean }) => Promise<unknown>
-  getPublicKey?: () => Promise<string>
-  signXDR?: (xdr: string, o?: { network?: string; publicKey?: string }) => Promise<string>
+/**
+ * xBull through its web wallet (wallet.xbull.app), never the browser extension. The kit's own xBull
+ * connector prefers the extension when it's installed, and the extension's "Site connection" popup
+ * hangs on its loading screen. The web wallet opens in a popup with Accept and Reject.
+ */
+/** The kit's error shape ({ code, message }), as its own connectors throw. */
+function parseError(e: unknown) {
+  const o = e as { code?: number; message?: string; error?: { code?: number; message?: string } } | undefined
+  return { code: o?.error?.code ?? o?.code ?? -1, message: o?.error?.message ?? o?.message ?? (typeof e === 'string' ? e : 'Unhandled error from the wallet') }
 }
 
-/**
- * The kit's xBull connector talks to the extension with the SEP-43 calls (getAddress,
- * signTransaction, signMessage), but the xBull extension injects its own older API (connect,
- * getPublicKey, signXDR). Without this, connecting fails with "t.getAddress is not a function".
- * Adds the SEP-43 calls on top of the old ones. Does nothing when the extension already has them.
- * Runs again before each connect, since the extension can inject itself after the page loads.
- */
-export function adaptXbull() {
-  const w = window as unknown as { xBullSDK?: XbullSdk }
-  const sdk = w.xBullSDK
-  if (!sdk || typeof sdk.getAddress === 'function') return
-  if (typeof sdk.getPublicKey !== 'function' || typeof sdk.signXDR !== 'function') return
-  const legacy = { connect: sdk.connect?.bind(sdk), getPublicKey: sdk.getPublicKey.bind(sdk), signXDR: sdk.signXDR.bind(sdk), signMessage: sdk.signMessage?.bind(sdk) }
-  const fail = (e: unknown) => ({ error: { code: -1, message: typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e) } })
-  const sep43: Required<Pick<XbullSdk, 'getAddress' | 'signTransaction' | 'signMessage'>> = {
-    getAddress: async () => {
-      try {
-        await legacy.connect?.({ canRequestPublicKey: true, canRequestSign: true })
-        return { address: await legacy.getPublicKey() }
-      } catch (e) {
-        return fail(e)
-      }
-    },
-    signTransaction: async (arg) => {
-      const { xdr, opts } = arg as { xdr: string; opts?: { networkPassphrase?: string; address?: string } }
-      try {
-        await legacy.connect?.({ canRequestPublicKey: true, canRequestSign: true })
-        const signedTxXdr = await legacy.signXDR(xdr, { network: opts?.networkPassphrase, publicKey: opts?.address })
-        return { signedTxXdr, signerAddress: opts?.address }
-      } catch (e) {
-        return fail(e)
-      }
-    },
-    signMessage: async (message, opts) => {
-      if (!legacy.signMessage) return fail(new Error('This version of the xBull extension can’t sign messages. Update xBull, or use another wallet to confirm it’s yours.'))
-      try {
-        return await legacy.signMessage(message, opts)
-      } catch (e) {
-        return fail(e)
-      }
-    },
+class XbullWebModule extends xBullModule {
+  private bridge() {
+    return new xBullWalletConnect({ preferredTarget: 'website' })
   }
-  try {
-    Object.assign(sdk, sep43)
-  } catch {
-    // A frozen object: put a wrapper in its place instead.
+
+  override async getAddress() {
+    const bridge = this.bridge()
     try {
-      Object.defineProperty(window, 'xBullSDK', { value: { ...sdk, ...legacy, ...sep43 }, configurable: true, writable: true })
-    } catch {
-      // Can't adapt it; the picker shows the out-of-date message.
+      return { address: await bridge.connect() }
+    } catch (e) {
+      throw parseError(e)
+    } finally {
+      bridge.closeConnections()
+    }
+  }
+
+  override async signTransaction(xdr: string, opts?: { networkPassphrase?: string; address?: string }) {
+    const bridge = this.bridge()
+    try {
+      const signedTxXdr = await bridge.sign({ xdr, publicKey: opts?.address, network: opts?.networkPassphrase })
+      return { signedTxXdr, signerAddress: opts?.address }
+    } catch (e) {
+      throw parseError(e)
+    } finally {
+      bridge.closeConnections()
+    }
+  }
+
+  override async signMessage(message: string, opts?: { networkPassphrase?: string; address?: string }) {
+    const bridge = this.bridge()
+    try {
+      return await bridge.signMessage(message, { address: opts?.address, networkPassphrase: opts?.networkPassphrase })
+    } catch (e) {
+      throw parseError(e)
+    } finally {
+      bridge.closeConnections()
     }
   }
 }
@@ -154,8 +140,10 @@ export function describeWalletError(e: unknown, walletName?: string) {
   const text = typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e)
   const w = walletName ?? 'your wallet'
   if (/reject|declin|denied|cancel|closed/i.test(text)) return 'You declined the request in your wallet.'
+  // xBull's web wallet popup was closed before Accept: its wait ends with no answer.
+  if (/no elements in sequence/i.test(text)) return `${walletName ?? 'The wallet'} closed before you approved. Try again.`
   if (/not (installed|available)|no wallet/i.test(text)) return `${walletName ?? 'That wallet'} isn’t installed in this browser.`
-  // An extension older than the connector expects, e.g. xBull's `getAddress is not a function`.
+  // An extension older than the connector expects, e.g. `getAddress is not a function`.
   if (/is not a function|undefined is not|cannot read prop/i.test(text)) return `${walletName ?? 'This wallet'}’s extension looks out of date. Update it (or pick another wallet), then try again.`
   if (/locked|unlock/i.test(text)) return `Unlock ${w}, then try again.`
   if (/no walletconnect session|session.*expired/i.test(text)) return 'Your WalletConnect session ended. Disconnect, then connect your wallet again.'
@@ -169,7 +157,6 @@ export function describeWalletError(e: unknown, walletName?: string) {
  */
 export function stellarSigner(address: string): SignBytes {
   return async (bytes) => {
-    adaptXbull()
     try {
       await readyForSelected()
       const { signedTxXdr } = await StellarWalletsKit.signTransaction(toB64(bytes), { networkPassphrase: PASSPHRASE, address })
@@ -182,7 +169,6 @@ export function stellarSigner(address: string): SignBytes {
 
 /** Signs the API's sign-in or link message. Returns the raw signature bytes. */
 export async function signStellarMessage(address: string, message: Uint8Array) {
-  adaptXbull()
   try {
     await readyForSelected()
     const { signedMessage } = await StellarWalletsKit.signMessage(new TextDecoder().decode(message), { networkPassphrase: PASSPHRASE, address })

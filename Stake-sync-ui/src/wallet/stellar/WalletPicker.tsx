@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { Sheet } from '../../components/Sheet'
 import { Bone } from '../../components/Skeleton'
 import { cx } from '../../lib/format'
-import { adaptXbull, describeWalletError, onWalletConnectClosed, StellarWalletsKit, type SupportedWallet, WALLET_CONNECT_ID, walletConnectReady } from './kit'
+import { describeWalletError, onWalletConnectClosed, StellarWalletsKit, type SupportedWallet, WALLET_CONNECT_ID, walletConnectReady } from './kit'
 import { finish, isOpenFor, registerHost, subscribe } from './picker-store'
 
 /**
@@ -33,9 +33,9 @@ function rememberRecent(id: string) {
 
 /** What kind of wallet it is, in words. */
 function kind(w: SupportedWallet) {
-  if (w.id === WALLET_CONNECT_ID) return 'xBull and other phone wallets. Scan a QR code'
+  if (w.id === WALLET_CONNECT_ID) return 'Phone wallets. Scan a QR code'
   if (w.id === 'albedo') return 'Web wallet, no install needed'
-  if (w.id === 'xbull') return 'Extension or web app'
+  if (w.id === 'xbull') return 'Web wallet, opens in a popup'
   if (w.id === 'lobstr') return 'Extension'
   if (w.type === 'HW_WALLET') return 'Hardware wallet'
   return 'Browser extension'
@@ -82,7 +82,6 @@ function Picker({ onClose }: { onClose: () => void }) {
     setError(null)
     let stopWatching = () => {}
     try {
-      if (w.id === 'xbull') adaptXbull()
       if (wc) await walletConnectReady()
       StellarWalletsKit.setWallet(w.id)
       // Closing the QR window doesn't end WalletConnect's wait, so stop waiting here instead.
