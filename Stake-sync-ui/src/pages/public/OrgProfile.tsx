@@ -71,7 +71,10 @@ function Profile({ o, onLeft }: { o: ApiOrg; onLeft: () => void }) {
   const list = challenges.data ?? []
   const active = list.filter((c) => c.status !== 'ended')
   const past = list.filter((c) => c.status === 'ended')
-  const pinned = (news.data ?? []).filter((a) => a.pinned).concat((news.data ?? []).filter((a) => !a.pinned)).slice(0, 4)
+  const [allNews, setAllNews] = useState(false)
+  const ordered = (news.data ?? []).filter((a) => a.pinned).concat((news.data ?? []).filter((a) => !a.pinned))
+  // Pinned first. The latest few show; members can open the rest.
+  const pinned = allNews ? ordered : ordered.slice(0, 4)
   const title = (id: string | null) => (id ? (list.find((c) => c.id === id)?.title ?? 'A challenge') : 'Everyone')
 
   return (
@@ -188,6 +191,13 @@ function Profile({ o, onLeft }: { o: ApiOrg; onLeft: () => void }) {
                     <p className="mt-2 text-[15px] whitespace-pre-line">{a.body}</p>
                   </li>
                 ))}
+                {ordered.length > pinned.length && (
+                  <li>
+                    <button type="button" onClick={() => setAllNews(true)} className="w-full rounded-2xl py-2.5 text-sm font-semibold text-cobalt hover:bg-surface">
+                      Show all {ordered.length} announcements
+                    </button>
+                  </li>
+                )}
               </ul>
             )}
           </aside>
