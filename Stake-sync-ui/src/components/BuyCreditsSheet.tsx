@@ -1,5 +1,5 @@
 import { Check, Coins, Copy, CreditCard, Landmark } from 'lucide-react'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { api, ApiError } from '../lib/api'
 import { cr, cx } from '../lib/format'
 import { inputClass } from '../lib/styles'
@@ -25,7 +25,10 @@ interface CardInfo {
   max?: number
 }
 
-type Way = 'bank' | 'usdc' | 'stellar' | 'card'
+type Way = 'bank' | 'usdc' | 'stellar' | 'xlm' | 'card'
+
+// Loads the Stellar SDK and wallet kit only when someone picks XLM.
+const PayWithXlm = lazy(() => import('../wallet/stellar/PayWithXlm'))
 
 const naira = (n: number) => `₦${n.toLocaleString('en', { maximumFractionDigits: 2 })}`
 
@@ -39,7 +42,7 @@ export function BuyCreditsSheet({ onClose }: { onClose: () => void }) {
   const ways: [Way, string][] = [
     ...(deposit.data?.bank.enabled ? ([['bank', 'Bank transfer']] as [Way, string][]) : []),
     ...(deposit.data?.usdc.enabled ? ([['usdc', deposit.data.stellar?.enabled ? 'Solana' : 'USDC']] as [Way, string][]) : []),
-    ...(deposit.data?.stellar?.enabled ? ([['stellar', 'Stellar']] as [Way, string][]) : []),
+    ...(deposit.data?.stellar?.enabled ? ([['stellar', 'Stellar'], ['xlm', 'XLM']] as [Way, string][]) : []),
     ...(card.data?.card ? ([['card', 'Card']] as [Way, string][]) : []),
   ]
   const [picked, setPicked] = useState<Way | null>(null)
@@ -97,6 +100,7 @@ export function BuyCreditsSheet({ onClose }: { onClose: () => void }) {
             {way === 'bank' && deposit.data && <Bank info={deposit.data.bank} onChange={deposit.refresh} />}
             {way === 'usdc' && deposit.data && <Usdc address={deposit.data.usdc.address} onChange={deposit.refresh} />}
             {way === 'stellar' && deposit.data?.stellar && <Stellar info={deposit.data.stellar} onChange={deposit.refresh} />}
+            {way === 'xlm' && deposit.data?.stellar && <Xlm info={deposit.data.stellar} onChange={deposit.refresh} />}
             {way === 'card' && card.data && <Card info={card.data} />}
           </div>
           <p className="mt-6 text-sm text-slate">Bought credits work in bought-credit challenges. You can withdraw them, and what you win with them, to your bank account.{anyUsdc ? '' : ' USDC is coming soon.'}</p>
@@ -292,7 +296,7 @@ function Stellar({ info, onChange }: { info: NonNullable<DepositInfo['stellar']>
       </p>
       <ul className="mt-4 space-y-2 text-[15px]">
         <li>
-          Send <strong>USDC</strong> on the <strong>Stellar</strong> network only. XLM, other coins or other networks aren’t credited.
+          Send <strong>USDC</strong> on the <strong>Stellar</strong> network only. Other coins or networks aren’t credited. Have XLM? Use the XLM tab instead.
         </li>
         <li>First time, send a small amount.</li>
         <li>1 USDC = 1 credit, added within a minute of arriving.</li>
@@ -301,6 +305,29 @@ function Stellar({ info, onChange }: { info: NonNullable<DepositInfo['stellar']>
         I’ve sent it
       </Button>
     </div>
+  )
+}
+
+/**
+ * XLM from the person's own Stellar wallet. It's converted to USDC on the way in, so the treasury
+ * only ever holds USDC. Needs their memo, like any Stellar deposit.
+ */
+function Xlm({ info, onChange }: { info: NonNullable<DepositInfo['stellar']>; onChange: () => void }) {
+  const create = useCreate('/credits/deposit/stellar', onChange, 'memo')
+  if (!info.memo || !info.address) {
+    return (
+      <div>
+        <p className="text-[15px]">Pay with XLM from a Stellar wallet like LOBSTR, Freighter or xBull. It’s converted to USDC as it’s sent, so 1 credit costs 1 USDC worth of XLM. First we set up your memo, so we know the payment is yours.</p>
+        <Button className="mt-5 w-full" busy={create.busy} onClick={() => void create.run()}>
+          Set up XLM payments
+        </Button>
+      </div>
+    )
+  }
+  return (
+    <Suspense fallback={<Bone className="h-56 w-full" />}>
+      <PayWithXlm address={info.address} memo={info.memo} />
+    </Suspense>
   )
 }
 
