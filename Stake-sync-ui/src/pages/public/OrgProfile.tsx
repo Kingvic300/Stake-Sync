@@ -1,4 +1,4 @@
-import { BadgeCheck, Clock, Copy, ExternalLink, KeyRound, LayoutDashboard, LogOut, Pin, Users } from 'lucide-react'
+import { BadgeCheck, Clock, Copy, ExternalLink, KeyRound, LayoutDashboard, LogOut, MessageSquare, Pin, Users } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useAuth } from '../../auth/context'
@@ -309,6 +309,11 @@ function Actions({ o, onLeft }: { o: ApiOrg; onLeft: () => void }) {
           }}
         >
           <Copy size={17} /> Invite link
+        </Button>
+      )}
+      {!canManage(role) && (
+        <Button size="lg" variant="secondary" to={`/messages/new/${o.slug}`}>
+          <MessageSquare size={17} /> Message
         </Button>
       )}
       {!canManage(role) && (

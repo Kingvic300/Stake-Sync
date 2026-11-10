@@ -1,4 +1,4 @@
-import { Download, Megaphone, Pin, Plus, Search, UserPlus } from 'lucide-react'
+import { Download, Megaphone, MessageSquare, Pin, Plus, Search, UserPlus } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../../auth/context'
@@ -197,7 +197,7 @@ function OrgOverview({ d }: { d: Dashboard }) {
       <section className="rounded-3xl bg-surface">
         <div className="p-5 sm:px-7">
           <h2 className="text-xl font-bold">Needs a nudge</h2>
-          <p className="text-sm text-slate">Participants close to running out of strikes. Post an announcement to encourage them.</p>
+          <p className="text-sm text-slate">Participants close to running out of strikes. Message them, or post an announcement to encourage everyone.</p>
         </div>
         {d.atRisk.length === 0 ? (
           <p className="border-t border-line px-5 py-6 text-[15px] text-slate sm:px-7">Nobody is at risk right now.</p>
@@ -216,6 +216,7 @@ function OrgOverview({ d }: { d: Dashboard }) {
                     </span>
                   </span>
                   <Strikes total={ch?.freeStrikes ?? r.strikesUsed} used={r.strikesUsed} size={16} />
+                  <MessageLink slug={d.org.slug} person={r.person} />
                 </li>
               )
             })}
@@ -223,6 +224,20 @@ function OrgOverview({ d }: { d: Dashboard }) {
         )}
       </section>
     </div>
+  )
+}
+
+/** Opens the private conversation with this member (or starts one) in the team inbox. */
+function MessageLink({ slug, person }: { slug: string; person: Person }) {
+  return (
+    <Link
+      to={`/org/${encodeURIComponent(slug)}/messages?to=${encodeURIComponent(person.handle)}`}
+      aria-label={`Message ${person.name}`}
+      title={`Message ${person.name}`}
+      className="grid size-9 shrink-0 place-items-center rounded-full text-slate transition-colors hover:bg-ground hover:text-cobalt"
+    >
+      <MessageSquare size={18} />
+    </Link>
   )
 }
 
@@ -368,6 +383,9 @@ function Members({ o, onInvite }: { o: ApiOrg; onInvite: () => void }) {
               <th className="hidden py-3 text-right font-normal md:table-cell">Challenges</th>
               <th className="hidden py-3 text-right font-normal sm:table-cell">Completion</th>
               <th className="hidden px-6 py-3 text-right font-normal lg:table-cell">Joined</th>
+              <th className="w-0 py-3 pr-4 sm:pr-6">
+                <span className="sr-only">Message</span>
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -400,6 +418,7 @@ function Members({ o, onInvite }: { o: ApiOrg; onInvite: () => void }) {
                   <td className="hidden py-3.5 text-right tabular md:table-cell">{m.challenges}</td>
                   <td className="hidden py-3.5 text-right tabular sm:table-cell">{m.completion === null ? 'None yet' : `${m.completion}%`}</td>
                   <td className="hidden px-6 py-3.5 text-right text-slate lg:table-cell">{new Date(m.joined).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</td>
+                  <td className="py-3.5 pr-4 text-right sm:pr-6">{!you && <MessageLink slug={o.slug} person={m.person} />}</td>
                 </tr>
               )
             })}

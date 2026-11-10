@@ -88,6 +88,9 @@ const router = createBrowserRouter([
           { path: 'wallet', element: lazyPage(() => import('./pages/app/Wallet'), 'Wallet', <AppPageSkeleton />) },
           { path: 'u/:handle', element: lazyPage(() => import('./pages/app/Profile'), 'Profile', <ProfilePageSkeleton />) },
           { path: 'disputes', element: lazyPage(() => import('./pages/app/Disputes'), 'Disputes', <ListPageSkeleton />) },
+          { path: 'messages', element: lazyPage(() => import('./pages/app/Messages'), 'Messages', <ListPageSkeleton />) },
+          { path: 'messages/new/:slug', element: lazyPage(() => import('./pages/app/Messages'), 'Messages', <ListPageSkeleton />) },
+          { path: 'messages/:threadId', element: lazyPage(() => import('./pages/app/Messages'), 'Messages', <ListPageSkeleton />) },
           { path: 'appeal', element: <AppealPage /> },
           { path: 'home', element: <Navigate to="/overview" replace /> },
           // Notifications (e.g. "Reconnect GitHub") link here: your own settings, where accounts are connected.
@@ -105,6 +108,8 @@ const router = createBrowserRouter([
           { path: 'challenges', element: lazyPage(() => import('./pages/org/OrgPages'), 'OrgChallengesPage', <OrgSectionSkeleton />) },
           { path: 'members', element: lazyPage(() => import('./pages/org/OrgPages'), 'OrgMembersPage', <OrgSectionSkeleton />) },
           { path: 'announcements', element: lazyPage(() => import('./pages/org/OrgPages'), 'OrgAnnouncementsPage', <OrgSectionSkeleton />) },
+          { path: 'messages', element: lazyPage(() => import('./pages/org/OrgMessages'), 'OrgMessagesPage', <OrgSectionSkeleton />) },
+          { path: 'messages/:threadId', element: lazyPage(() => import('./pages/org/OrgMessages'), 'OrgMessagesPage', <OrgSectionSkeleton />) },
           { path: 'sponsorship', element: lazyPage(() => import('./pages/org/OrgSettings'), 'OrgSponsorshipPage', <OrgSectionSkeleton />) },
           { path: 'settings', element: lazyPage(() => import('./pages/org/OrgSettings'), 'OrgSettingsPage', <OrgSectionSkeleton />) },
         ],

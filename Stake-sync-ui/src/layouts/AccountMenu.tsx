@@ -1,4 +1,4 @@
-import { Building2, ChevronRight, HelpCircle, LogOut, Monitor, Moon, Scale, Settings, Sun, Trophy, User, Wallet } from 'lucide-react'
+import { Building2, ChevronRight, HelpCircle, LogOut, MessagesSquare, Monitor, Moon, Scale, Settings, Sun, Trophy, User, Wallet } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { personOf, useAuth } from '../auth/context'
@@ -7,6 +7,7 @@ import { useApiData } from '../lib/useApiData'
 import { cx, usd } from '../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../lib/gsap'
 import { useMyOrgs } from '../lib/useMyOrgs'
+import { useUnreadMessages } from '../lib/orgMessages'
 import { useLedger } from '../state/ledger-context'
 import { useToast } from '../toast/context'
 import { getThemePref, onThemeChange, setThemePref, type ThemePref } from '../lib/theme'
@@ -14,6 +15,7 @@ import { getThemePref, onThemeChange, setThemePref, type ThemePref } from '../li
 export function AccountMenu() {
   const [open, setOpen] = useState(false)
   const orgs = useMyOrgs()
+  const unreadMessages = useUnreadMessages()
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const { session, signOut } = useAuth()
@@ -143,6 +145,14 @@ export function AccountMenu() {
 
           <div className="border-t border-line p-1.5">
             {/* Organizations have their own page now: browse them, ask to join, or join with a code. */}
+            <Item
+              to="/messages"
+              icon={<MessagesSquare size={18} />}
+              onClick={close}
+              trail={unreadMessages > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-cobalt px-1.5 text-xs font-bold text-white tabular">{unreadMessages}</span>}
+            >
+              Messages
+            </Item>
             <Item to="/orgs" icon={<Building2 size={18} />} onClick={close} trail={orgs.length > 0 && <span className="text-xs text-slate tabular">{orgs.length}</span>}>
               Organizations
             </Item>

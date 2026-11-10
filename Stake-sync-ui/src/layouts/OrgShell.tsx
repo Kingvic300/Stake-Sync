@@ -1,6 +1,6 @@
-import { ArrowLeft, ArrowUpRight, Copy, Flag, HandCoins, LayoutDashboard, Megaphone, Settings, UserPlus, Users } from 'lucide-react'
-import { useCallback, useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router'
+import { ArrowLeft, ArrowUpRight, Copy, Flag, HandCoins, LayoutDashboard, Megaphone, MessagesSquare, Settings, UserPlus, Users } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router'
 import { Logo } from '../components/Logo'
 import { RetryPanel } from '../components/RetryPanel'
 import { ScrollToTop } from '../components/ScrollToTop'
@@ -10,6 +10,7 @@ import { Avatar, Button, Tag } from '../components/ui'
 import { cx, plural } from '../lib/format'
 import { useApiData } from '../lib/useApiData'
 import { canManage, useMyOrgs, type ApiOrg } from '../lib/useMyOrgs'
+import { useOrgMessageEvents, type OrgThread } from '../lib/orgMessages'
 import type { Dashboard, OrgSheet, OrgWorkspace } from '../pages/org/context'
 import { ExportSheet, InviteSheet } from '../pages/org/OrgSheets'
 import { AccountMenu } from './AccountMenu'
@@ -22,6 +23,7 @@ const nav = [
   { to: '', label: 'Overview', icon: LayoutDashboard },
   { to: 'challenges', label: 'Challenges', icon: Flag },
   { to: 'members', label: 'Members', icon: Users },
+  { to: 'messages', label: 'Messages', icon: MessagesSquare },
   { to: 'announcements', label: 'Announcements', icon: Megaphone },
   { to: 'sponsorship', label: 'Sponsorship', icon: HandCoins },
   { to: 'settings', label: 'Settings', icon: Settings },
@@ -132,13 +134,23 @@ export function OrgShell() {
 
 const groups: { label: string; items: (typeof nav)[number]['to'][] }[] = [
   { label: 'Workspace', items: ['', 'challenges', 'members'] },
-  { label: 'Community', items: ['announcements', 'sponsorship'] },
+  { label: 'Community', items: ['messages', 'announcements', 'sponsorship'] },
 ]
 
 /** Desktop sidebar: who you're working as, where you are, and the invite code ready to share. */
 function Sidebar({ org, managed, base, challenges, onInvite }: { org: ApiOrg | null; managed: ApiOrg[]; base: string; challenges?: number; onInvite: () => void }) {
   const toast = useToast()
-  const counts: Record<string, number | undefined> = { challenges, members: org?.members }
+  const inbox = useApiData<OrgThread[]>(org ? `/orgs/${encodeURIComponent(org.slug)}/messages` : null)
+  const { refresh: reloadInbox } = inbox
+  useOrgMessageEvents((e) => {
+    if (e.org === org?.slug) reloadInbox()
+  })
+  const { pathname } = useLocation()
+  // Opening a conversation reads it: re-count when the page changes.
+  useEffect(() => {
+    if (pathname.includes('/messages')) reloadInbox()
+  }, [pathname, reloadInbox])
+  const counts: Record<string, number | undefined> = { challenges, members: org?.members, messages: inbox.data?.filter((t) => t.unread).length }
   const item = (to: string) => {
     const n = nav.find((x) => x.to === to)!
     const count = counts[to]
@@ -159,7 +171,7 @@ function Sidebar({ org, managed, base, challenges, onInvite }: { org: ApiOrg | n
             <n.icon size={18} className={isActive ? 'text-white' : 'text-slate group-hover:text-ink'} />
             <span className="flex-1">{n.label}</span>
             {count !== undefined && count > 0 && (
-              <span className={cx('rounded-full px-2 py-0.5 text-xs font-semibold tabular', isActive ? 'bg-white/10 text-white' : 'bg-ground text-slate')}>
+              <span className={cx('rounded-full px-2 py-0.5 text-xs font-semibold tabular', isActive ? 'bg-white/10 text-white' : to === 'messages' ? 'bg-cobalt text-white' : 'bg-ground text-slate')}>
                 {count.toLocaleString('en-US')}
               </span>
             )}
