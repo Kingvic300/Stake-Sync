@@ -175,12 +175,14 @@ function StellarWalletBodyInner({ onDone, onSuccess, compact }: { onDone?: (usdc
   return (
     <div>
       <div className="flex items-center justify-between gap-3 rounded-2xl bg-calm-soft px-4 py-3 text-sm">
-        <span className="inline-flex min-w-0 items-center gap-2 font-semibold text-calm">
-          {walletIcon && <img src={walletIcon} alt="" className="size-5 rounded-md" />}
-          <span className="truncate">{walletName ?? 'Stellar wallet'} connected</span>
+        <span className="flex min-w-0 items-center gap-2.5">
+          {walletIcon && <img src={walletIcon} alt="" className="size-8 shrink-0 rounded-lg" />}
+          <span className="min-w-0">
+            <span className="block truncate font-semibold text-calm">{walletName ?? 'Stellar wallet'} connected</span>
+            <CopyAddress address={address} className="-ml-1.5 whitespace-nowrap" />
+          </span>
         </span>
-        <span className="flex items-center gap-3">
-          <CopyAddress address={address} />
+        <span className="flex shrink-0 items-center gap-3 whitespace-nowrap">
           <button type="button" onClick={() => void disconnect().then(connect)} className="font-semibold text-slate hover:text-ink">
             Switch
           </button>
