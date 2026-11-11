@@ -6,6 +6,7 @@ import { useAuth } from '../../auth/context'
 import { AddMoneySheet } from '../../components/AddMoneySheet'
 import { BuyCreditsSheet } from '../../components/BuyCreditsSheet'
 import { CreditPill } from '../../components/CreditKind'
+import type { Challenge, Participation } from '../../data/types'
 import { CREDIT_KINDS } from '../../lib/creditKinds'
 import { CashOutSheet } from '../../components/CashOutSheet'
 import { CreditRequestSheet, CreditRequestStatus } from '../../components/CreditRequest'
@@ -253,57 +254,7 @@ export function Wallet() {
       {ledger.realMoney && <LinkedWallets onAdd={() => setSheet('switch')} />}
 
       <section className="mt-10">
-        <h2 className="text-2xl font-bold">Stakes by challenge</h2>
-        <div className="mt-4 overflow-x-auto rounded-3xl bg-surface">
-          <table className="w-full text-[15px]">
-            <thead>
-              <tr className="border-b border-line text-left text-sm text-slate">
-                <th className="px-5 py-3 font-normal sm:px-6">Challenge</th>
-                <th className="py-3 text-right font-normal">Stake</th>
-                <th className="py-3 pl-4 font-normal sm:pl-8">Status</th>
-                <th className="hidden px-5 py-3 text-right font-normal sm:table-cell sm:px-6">Unlocks</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {stakes.map(({ c, p }) => {
-                const end = new Date(c.startsAt)
-                end.setDate(end.getDate() + c.durationDays)
-                return (
-                  <tr key={c.id}>
-                    <td className="px-5 py-4 sm:px-6">
-                      <Link to={`/c/${c.id}`} className="font-semibold hover:text-cobalt">
-                        {c.title}
-                      </Link>
-                    </td>
-                    <td className="py-4 text-right font-display font-semibold tabular">
-                      {p.stake > 0 ? `${cr(p.stake)}` : 'No stake'}
-                    </td>
-                    <td className="py-4 pl-4 sm:pl-8">
-                      <span className="inline-flex items-center gap-1.5 text-sm">
-                        {p.stake === 0 ? (
-                          <span className="text-slate">Free to join, nothing held</span>
-                        ) : c.currency === 'credits' ? (
-                          <><Coins size={14} className="text-slate" /> Credits on the line</>
-                        ) : (
-                          <><Lock size={14} className="text-slate" /> In escrow</>
-                        )}
-                        {p.days.some((d) => d.state === 'disputed') && <span className="text-gold-ink">, dispute open</span>}
-                      </span>
-                    </td>
-                    <td className="hidden px-5 py-4 text-right text-slate sm:table-cell sm:px-6">{end.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</td>
-                  </tr>
-                )
-              })}
-              {stakes.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="px-5 py-8 text-center text-slate sm:px-6">
-                    Stakes for challenges you join show up here.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        <StakesByChallenge stakes={stakes} />
       </section>
 
       {claims.length > 0 && (
@@ -706,5 +657,121 @@ function WithdrawSheet({ onClose }: { onClose: () => void }) {
         </div>
       )}
     </Sheet>
+  )
+}
+
+/** Money on the line in each challenge you're in: what it is, what's safe, and when it comes back. */
+function StakesByChallenge({ stakes }: { stakes: { c: Challenge; p: Participation }[] }) {
+  const staked = stakes.filter(({ p }) => p.stake > 0)
+  const kindOf = (c: Challenge): Filter => (c.currency === 'credits' ? (c.creditPool ?? 'welcome') : 'usdc')
+  const total = (k: Filter) => staked.filter(({ c }) => kindOf(c) === k).reduce((n, { p }) => n + p.stake, 0)
+  const atRisk = staked.reduce((n, { p }) => n + (p.penaltySoFar ?? 0), 0)
+  const totals = (['bought', 'welcome', 'usdc'] as const).filter((k) => total(k) > 0)
+
+  return (
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-bold">Stakes by challenge</h2>
+          <p className="mt-1 text-slate">What you have on the line, and when it comes back.</p>
+        </div>
+        {totals.length > 0 && (
+          <dl className="flex flex-wrap gap-2">
+            {totals.map((k) => {
+              const style = k === 'usdc' ? null : CREDIT_KINDS[k]
+              return (
+                <div key={k} className={cx('rounded-2xl px-4 py-2', style ? style.tile : 'bg-surface ring-1 ring-line')}>
+                  <dt className={cx('inline-flex items-center gap-1 text-xs font-semibold', style ? style.ink : 'text-slate')}>
+                    {style ? <style.Icon size={12} aria-hidden /> : <WalletIcon size={12} aria-hidden />} {style ? style.short : 'USDC'} staked
+                  </dt>
+                  <dd className="font-display text-lg font-semibold tabular">{k === 'usdc' ? usd(total(k), { cents: true }) : cr(total(k))}</dd>
+                </div>
+              )
+            })}
+            {atRisk > 0 && (
+              <div className="rounded-2xl bg-miss-soft px-4 py-2">
+                <dt className="text-xs font-semibold text-miss">Lost to penalties so far</dt>
+                <dd className="font-display text-lg font-semibold tabular">{cr(atRisk)}</dd>
+              </div>
+            )}
+          </dl>
+        )}
+      </div>
+
+      {stakes.length === 0 ? (
+        <div className="mt-4 rounded-3xl bg-surface px-6 py-10 text-center">
+          <p className="text-slate">Stakes for challenges you join show up here.</p>
+          <Button to="/explore" variant="secondary" className="mt-4">
+            Find a challenge
+          </Button>
+        </div>
+      ) : (
+        <ul className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {stakes.map(({ c, p }) => (
+            <StakeCard key={c.id} c={c} p={p} />
+          ))}
+        </ul>
+      )}
+    </>
+  )
+}
+
+function StakeCard({ c, p }: { c: Challenge; p: Participation }) {
+  const credits = c.currency === 'credits'
+  const pool = c.creditPool ?? 'welcome'
+  const style = credits && p.stake > 0 ? CREDIT_KINDS[pool] : null
+  const end = new Date(c.startsAt)
+  end.setDate(end.getDate() + c.durationDays)
+  const started = p.today >= 1
+  const done = p.today > c.durationDays || c.status === 'settling' || c.status === 'ended'
+  const dispute = p.days.some((d) => d.state === 'disputed')
+  const lost = p.penaltySoFar ?? 0
+  const safe = p.stakeRemaining ?? p.stake
+  const strikesLeft = Math.max(0, c.freeStrikes - p.strikesUsed)
+  const pct = Math.min(100, Math.max(0, Math.round((Math.min(p.today, c.durationDays) / Math.max(1, c.durationDays)) * 100)))
+  const when = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  const status = p.leftAt ? 'Left early' : dispute ? 'Dispute open' : done ? 'Settling' : started ? `Day ${p.today} of ${c.durationDays}` : `Starts ${when(new Date(c.startsAt))}`
+
+  return (
+    <li className={cx('flex flex-col rounded-3xl bg-surface p-5 ring-1 ring-transparent transition-shadow hover:ring-line', style && 'border-t-4', style && (pool === 'bought' ? 'border-cobalt' : 'border-gold'))}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {p.stake === 0 ? (
+          <span className="text-xs font-semibold text-slate">No stake</span>
+        ) : style ? (
+          <CreditPill kind={pool} note={false} className="px-2 py-0.5" />
+        ) : (
+          <span className="inline-flex items-center gap-1 rounded-full bg-ground px-2 py-0.5 text-xs font-semibold">
+            <Lock size={12} aria-hidden /> USDC in escrow
+          </span>
+        )}
+        <span className={cx('text-xs font-semibold', dispute ? 'text-gold-ink' : p.leftAt ? 'text-miss' : 'text-slate')}>{status}</span>
+      </div>
+
+      <Link to={`/c/${c.id}`} className="mt-3 line-clamp-2 text-lg font-bold hover:text-cobalt">
+        {c.title}
+      </Link>
+
+      <div className="mt-3 flex items-end justify-between gap-3">
+        <div>
+          <div className="text-xs text-slate">Staked</div>
+          <div className="font-display text-2xl font-bold tabular">{p.stake > 0 ? (credits ? cr(p.stake) : usd(p.stake, { cents: true })) : '—'}</div>
+        </div>
+        {p.stake > 0 && (
+          <div className="text-right">
+            <div className="text-xs text-slate">{p.leftAt ? 'Forfeited' : lost > 0 ? 'Safe so far' : 'All safe so far'}</div>
+            <div className={cx('font-display text-lg font-semibold tabular', p.leftAt || lost > 0 ? 'text-miss' : 'text-calm')}>{p.leftAt ? cr(p.stake) : cr(safe)}</div>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-tile" aria-hidden>
+        <div className={cx('h-full rounded-full', style ? (pool === 'bought' ? 'bg-cobalt' : 'bg-gold') : 'bg-ink')} style={{ width: `${pct}%` }} />
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-slate">
+        <span>{c.freeStrikes > 0 ? `${strikesLeft} of ${c.freeStrikes} free ${c.freeStrikes === 1 ? 'strike' : 'strikes'} left` : 'No free strikes'}</span>
+        <span>{p.stake > 0 && !p.leftAt ? `Back after ${when(end)}` : `Ends ${when(end)}`}</span>
+      </div>
+    </li>
   )
 }

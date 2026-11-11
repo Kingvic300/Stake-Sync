@@ -148,6 +148,9 @@ export interface Participation {
   history: VerificationEvent[]
   /** Set when the person left early and forfeited their stake. */
   leftAt?: string | null
+  /** What's left of the stake after penalties so far, and the penalties themselves */
+  stakeRemaining?: number
+  penaltySoFar?: number
 }
 
 export interface VerificationEvent {
