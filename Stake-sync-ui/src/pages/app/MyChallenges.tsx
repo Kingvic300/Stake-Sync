@@ -1,9 +1,10 @@
-import { BookOpen, Camera, CalendarPlus, ClipboardCheck, Check, ChevronDown, Hourglass, ImagePlus, Plus, Scale, Share2, Snowflake, Trophy } from 'lucide-react'
+import { BookOpen, Camera, CalendarPlus, ClipboardCheck, Check, ChevronDown, Hourglass, ImagePlus, LogOut, Plus, Scale, Share2, Snowflake, Trophy } from 'lucide-react'
 import { ShareSheet } from '../../components/ShareSheet'
 import { lazy, Suspense, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { DayGrid, GridLegend, Strikes } from '../../components/DayGrid'
 import { CalendarReminderSheet } from '../../components/CalendarReminder'
+import { LeaveChallengeSheet } from '../../components/LeaveChallenge'
 import { PhotoProofSheet } from '../../components/ProofSheets'
 import { Sheet } from '../../components/Sheet'
 import { Tabs } from '../../components/Tabs'
@@ -123,6 +124,7 @@ function ChallengeProgress({ p, c, hosting, onChanged }: { p: Participation; c: 
   const [sharing, setSharing] = useState(false)
   const [photo, setPhoto] = useState(false)
   const [sent, setSent] = useState(false)
+  const [leaving, setLeaving] = useState(false)
   const inviteCode = (c as { inviteCode?: string }).inviteCode
   const left = useCountdown(p.nextDeadline)
   const count = c.mode === 'count'
@@ -288,6 +290,12 @@ function ChallengeProgress({ p, c, hosting, onChanged }: { p: Participation; c: 
                 <Scale size={15} /> Dispute day {lastMiss.day}
               </Button>
             )}
+            {/* Same rule as the challenge page: credit or no-stake challenges, while still running. */}
+            {!ended && !p.leftAt && (c.currency === 'credits' || c.stakeMode === 'none') && (
+              <Button size="sm" variant="ghost" className="text-miss" onClick={() => setLeaving(true)}>
+                <LogOut size={15} /> Leave
+              </Button>
+            )}
           </div>
         </div>
       </div>
@@ -334,6 +342,7 @@ function ChallengeProgress({ p, c, hosting, onChanged }: { p: Participation; c: 
         />
       )}
       {remind && <CalendarReminderSheet challenges={[c]} onClose={() => setRemind(false)} />}
+      {leaving && <LeaveChallengeSheet c={c} stake={p.stake} onClose={() => setLeaving(false)} onLeft={() => onChanged?.()} />}
       {sharing && (
         <ShareSheet
           title={`Share ${c.title}`}
