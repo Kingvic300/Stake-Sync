@@ -15,10 +15,8 @@ import { Bone, WalletSkeleton } from '../../components/Skeleton'
 import { Button, Field, PageHeader } from '../../components/ui'
 import { useMine } from '../../data/useMine'
 import { useApiData } from '../../lib/useApiData'
-import { signAndSubmit, type SignBytes } from '../../wallet/sendUsdc'
 import { cx, cr, crNum, usd } from '../../lib/format'
 import { FEES } from '../../lib/fees'
-import { prefersMotion } from '../../lib/gsap'
 import { inputBase } from '../../lib/styles'
 import { useLedger } from '../../state/ledger-context'
 import { api, ApiError } from '../../lib/api'
@@ -27,7 +25,6 @@ import { useToast } from '../../toast/context'
 import { network } from '../../lib/network'
 
 const SendPanel = lazy(() => import('../../wallet/SendPanel'))
-const SignButton = lazy(() => import('../../wallet/SignButton'))
 const EmbeddedSend = lazy(() => import('../../wallet/embedded/EmbeddedSend'))
 const WalletPanel = lazy(() => import('../../wallet/WalletPanel'))
 // Kept local so this page doesn't load the Solana library until someone sends money.
@@ -73,13 +70,6 @@ export function Wallet() {
   const { mine } = useMine()
   const stakes = (mine?.active ?? []).map(({ c, p }) => ({ c, p }))
   const history = useApiData<HistoryRow[]>('/payments/history')
-  const claimsData = useApiData<Claim[], { claims: Claim[] }>('/payments/wallet', (r) => r.claims)
-  const claims = claimsData.data ?? []
-
-  function claim() {
-    // Each payout is a transaction the person's wallet signs; they're listed under Ready to claim.
-    document.getElementById('claims')?.scrollIntoView({ behavior: prefersMotion() ? 'smooth' : 'auto' })
-  }
 
   const txns = (history.data ?? []).filter((t) => t.currency === 'credits' && (filter === 'all' || rowKind(t) === filter))
 
@@ -181,21 +171,8 @@ export function Wallet() {
 
         </div>
 
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-3xl bg-line">
+        <dl className="grid grid-cols-[minmax(0,1fr)] gap-px overflow-hidden rounded-3xl bg-line">
           <Tile icon={<Lock size={16} />} label="In challenges" value={ledger.creditsLocked} sub="Staked credits, back when you finish (less any penalties)" />
-          <div data-claim-tile className="flex flex-col bg-surface p-5">
-            <dt className="flex items-center gap-2 text-sm text-slate">
-              <Trophy size={16} /> Ready to claim
-            </dt>
-            <dd className={cx('mt-2 font-display text-2xl font-semibold tabular', ledger.claimable > 0 && 'text-gold-ink')}>
-              {cr(ledger.claimable)}
-            </dd>
-            <dd className="mt-auto pt-3">
-              <Button size="sm" variant={ledger.claimable > 0 ? 'gold' : 'secondary'} disabled={ledger.claimable === 0} onClick={claim}>
-                {ledger.claimable > 0 ? 'Claim now' : 'Nothing to claim'}
-              </Button>
-            </dd>
-          </div>
           <Tile icon={<ArrowDownLeft size={16} />} label="Forfeited" value={ledger.forfeited} sub="Lost under rules you accepted" />
           <Tile icon={<Trophy size={16} />} label="Rewards earned" value={ledger.lifetimeRewards} sub="Lifetime, on top of stakes" />
         </dl>
@@ -207,26 +184,6 @@ export function Wallet() {
       <section className="mt-10">
         <StakesByChallenge stakes={stakes} />
       </section>
-
-      {claims.length > 0 && (
-        <section id="claims" className="mt-10 scroll-mt-24">
-          <h2 className="text-2xl font-bold">Ready to claim</h2>
-          <p className="mt-1 text-slate">Your wallet signs each payout from the challenge’s escrow. Stake-Sync pays the network fee.</p>
-          <ul className="mt-4 divide-y divide-line rounded-3xl bg-surface">
-            {claims.map((cl) => (
-              <ClaimRow
-                key={cl.challengeId}
-                claim={cl}
-                onClaimed={() => {
-                  ledger.refresh()
-                  history.refresh()
-                  claimsData.refresh()
-                }}
-              />
-            ))}
-          </ul>
-        </section>
-      )}
 
       <section className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <div>
@@ -429,56 +386,6 @@ interface HistoryRow {
   bucket?: 'bought' | 'welcome'
 }
 
-interface Claim {
-  challengeId: string
-  title: string
-  amount: number
-  kind: 'claim' | 'refund'
-}
-
-
-function ClaimRow({ claim, onClaimed }: { claim: Claim; onClaimed: () => void }) {
-  const toast = useToast()
-  const [done, setDone] = useState(false)
-  async function run(sign: SignBytes) {
-    const path = `/payments/claims/${encodeURIComponent(claim.challengeId)}`
-    try {
-      const r = await api<{ transaction: string }>(path, { method: 'POST' })
-      const signature = await signAndSubmit(r.transaction, sign)
-      const c = await api<{ status: 'claimed' | 'pending' }>(`${path}/confirm`, { method: 'POST', body: { signature } })
-      setDone(true)
-      toast(
-        c.status === 'pending'
-          ? { tone: 'info', title: 'Claim sent', body: `The network is still confirming ${cr(claim.amount)} from ${claim.title}. It shows in your wallet once it lands.` }
-          : { title: claim.kind === 'refund' ? 'Refund received' : 'Credits claimed', body: `${cr(claim.amount)} from ${claim.title} is in your wallet.` },
-      )
-      onClaimed()
-    } catch (err) {
-      const declined = /reject|declin|cancel/i.test(String(err))
-      toast({ tone: 'error', title: declined ? 'Claim cancelled' : 'Couldn’t claim', body: err instanceof ApiError ? err.message : declined ? 'Nothing moved. You can claim any time.' : 'Your credits are safe in escrow. Please try again.', inbox: false })
-    }
-  }
-  return (
-    <li className="flex flex-wrap items-center gap-3 px-5 py-4">
-      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gold-soft text-gold-ink">
-        <Trophy size={18} />
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="font-semibold">{claim.title}</div>
-        <div className="text-sm text-slate">{claim.kind === 'refund' ? 'Cancelled: your stake and joining fee back' : 'Your stake back plus your reward'}</div>
-      </div>
-      <div className="w-full sm:w-56">
-        {done ? (
-          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-calm">Claimed</span>
-        ) : (
-          <Suspense fallback={<Button className="w-full" busy>Claim {cr(claim.amount)}</Button>}>
-            <SignButton label={`Claim ${cr(claim.amount)}`} onSign={run} />
-          </Suspense>
-        )}
-      </div>
-    </li>
-  )
-}
 
 /** Which credits a history line moved. */
 function rowKind(t: HistoryRow): 'bought' | 'welcome' {
