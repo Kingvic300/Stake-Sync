@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, Ban, Check, Coins, HandCoins, Landmark, Lock, Plus, Repeat2, Trophy, Wallet as WalletIcon } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, Ban, Check, ChevronRight, Coins, HandCoins, Landmark, Lock, Plus, Repeat2, Trophy, Wallet as WalletIcon } from 'lucide-react'
 import { LinkedWallets } from '../../wallet/LinkedWallets'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -16,7 +16,7 @@ import { Button, Field, PageHeader } from '../../components/ui'
 import { useMine } from '../../data/useMine'
 import { useApiData } from '../../lib/useApiData'
 import { signAndSubmit, type SignBytes } from '../../wallet/sendUsdc'
-import { cx, cr, usd } from '../../lib/format'
+import { cx, cr, crNum, usd } from '../../lib/format'
 import { FEES } from '../../lib/fees'
 import { prefersMotion } from '../../lib/gsap'
 import { inputBase } from '../../lib/styles'
@@ -33,13 +33,14 @@ const WalletPanel = lazy(() => import('../../wallet/WalletPanel'))
 // Kept local so this page doesn't load the Solana library until someone sends money.
 const shortAddress = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`
 
-type Filter = 'all' | 'in' | 'out'
+/** History by kind of money: the two kinds of credits, and USDC (real-money mode). */
+type Filter = 'all' | 'bought' | 'welcome' | 'usdc'
 
 export function Wallet() {
   const ledger = useLedger()
   const { session } = useAuth()
   const toast = useToast()
-  const [sheet, setSheet] = useState<'add' | 'withdraw' | 'switch' | 'request' | 'buy' | 'cashout' | null>(null)
+  const [sheet, setSheet] = useState<'add' | 'withdraw' | 'switch' | 'request' | 'buy' | 'buy-naira' | 'buy-usdc' | 'cashout' | null>(null)
   const creditRequests = useCreditRequests()
   const [filter, setFilter] = useState<Filter>('all')
   const root = useRef<HTMLDivElement>(null)
@@ -88,7 +89,7 @@ export function Wallet() {
     document.getElementById('claims')?.scrollIntoView({ behavior: prefersMotion() ? 'smooth' : 'auto' })
   }
 
-  const txns = (history.data ?? []).filter((t) => (filter === 'all' ? true : filter === 'in' ? t.amount > 0 : t.amount < 0))
+  const txns = (history.data ?? []).filter((t) => filter === 'all' || rowKind(t) === filter)
 
   return (
     <div ref={root} className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
@@ -327,35 +328,37 @@ export function Wallet() {
 
       <section className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <div>
-          {!ledger.realMoney ? (
-            <>
-              <h2 className="text-2xl font-bold">How you buy credits</h2>
-              <p className="mt-1 text-slate">One credit is one US dollar. Both ways land as bought credits you can stake or withdraw.</p>
-              <ul className="mt-4 space-y-2">
-                <PayMethod icon={<Landmark size={18} />} title="Pay in naira" body="By card or bank transfer" active />
-                <PayMethod icon={<WalletIcon size={18} />} title="Send USDC" body="From any exchange or Stellar wallet, on the Stellar network" active />
-              </ul>
-            </>
-          ) : (
-          <>
-          <h2 className="text-2xl font-bold">How you add money</h2>
-          <p className="mt-1 text-slate">Switch any time. Both end up in your balance as USDC.</p>
+          <h2 className="text-2xl font-bold">Add money</h2>
+          <p className="mt-1 text-slate">Each way shows what it becomes. One credit is one US dollar.</p>
           <ul className="mt-4 space-y-2">
-            <PayMethod
+            <AddWay
               icon={<Landmark size={18} />}
-              title="Send USDC"
-              body={`From any exchange, on the ${network.chain === 'stellar' ? 'Stellar' : 'Solana'} network`}
-              active={session?.walletPath !== 'connect'}
+              title="Pay in naira"
+              body="Card, bank transfer or USSD on Paystack"
+              kind="bought"
+              note="Withdrawable 7 days after a transfer, 14 after a card"
+              onClick={() => setSheet('buy-naira')}
             />
-            <PayMethod
-              icon={<WalletIcon size={18} />}
-              title="Crypto wallet"
-              body="Phantom, Solflare, Backpack and others"
-              active={session?.walletPath === 'connect'}
+            <AddWay
+              icon={<Coins size={18} />}
+              title="Send USDC on Stellar"
+              body="From an exchange or a Stellar wallet, with your memo"
+              kind="bought"
+              note="Withdrawable straight away"
+              onClick={() => setSheet('buy-usdc')}
             />
+            {ledger.realMoney && (
+              <AddWay
+                icon={<WalletIcon size={18} />}
+                title="Fill your USDC wallet"
+                body="Your own Stellar wallet, for USDC challenges"
+                kind="usdc"
+                note="Stays USDC, not credits"
+                onClick={() => setSheet('add')}
+              />
+            )}
+            <AddWay icon={<HandCoins size={18} />} title="Ask for free credits" body="25, 50 or 100, reviewed by the team" kind="welcome" note="Play money for welcome-credit challenges" onClick={() => setSheet('request')} />
           </ul>
-          </>
-          )}
           <Link to="/add-money" target="_blank" className="mt-3 inline-block text-sm font-semibold text-cobalt hover:underline">
             Step-by-step guide to buying and withdrawing credits
           </Link>
@@ -364,24 +367,31 @@ export function Wallet() {
         <div>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <h2 className="text-2xl font-bold">History</h2>
-            <div className="flex gap-1" role="group" aria-label="Filter transactions">
+            <div className="inline-flex rounded-full bg-surface p-1 ring-1 ring-line" role="radiogroup" aria-label="Show">
               {(
                 [
                   ['all', 'All'],
-                  ['in', 'Credits in'],
-                  ['out', 'Credits out'],
-                ] as const
-              ).map(([k, l]) => (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={filter === k}
-                  onClick={() => setFilter(k)}
-                  className={cx('h-8 rounded-full px-3 text-sm font-semibold', filter === k ? 'bg-ink text-white' : 'text-slate hover:bg-tile')}
-                >
-                  {l}
-                </button>
-              ))}
+                  ['bought', 'Bought'],
+                  ['welcome', 'Welcome'],
+                  ...(ledger.realMoney ? ([['usdc', 'USDC']] as const) : []),
+                ] as [Filter, string][]
+              ).map(([k, l]) => {
+                const on = filter === k
+                const kind = k === 'bought' || k === 'welcome' ? CREDIT_KINDS[k] : null
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => setFilter(k)}
+                    className={cx('inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-semibold', on ? (kind ? kind.pill : 'bg-ink text-white') : 'text-slate hover:text-ink')}
+                  >
+                    {kind && <kind.Icon size={14} className={on ? undefined : kind.ink} aria-hidden />}
+                    {l}
+                  </button>
+                )
+              })}
             </div>
           </div>
           {!history.data ? (
@@ -400,6 +410,8 @@ export function Wallet() {
 
       {sheet === 'add' && <AddMoneySheet onClose={() => setSheet(null)} />}
       {sheet === 'buy' && <BuyCreditsSheet onClose={() => setSheet(null)} />}
+      {sheet === 'buy-naira' && <BuyCreditsSheet start="naira" onClose={() => setSheet(null)} />}
+      {sheet === 'buy-usdc' && <BuyCreditsSheet start="usdc" onClose={() => setSheet(null)} />}
       {sheet === 'cashout' && <CashOutSheet onClose={() => setSheet(null)} />}
       {sheet === 'request' && <CreditRequestSheet mine={creditRequests.data} onClose={() => setSheet(null)} onSent={creditRequests.refresh} />}
       {sheet === 'withdraw' && <WithdrawSheet onClose={() => setSheet(null)} />}
@@ -482,15 +494,29 @@ function Tile({ icon, label, value, sub }: { icon: ReactNode; label: string; val
   )
 }
 
-function PayMethod({ icon, title, body, active }: { icon: ReactNode; title: string; body: string; active: boolean }) {
+/** One way to add money, as a button that opens it, labelled with what it becomes. */
+function AddWay({ icon, title, body, kind, note, onClick }: { icon: ReactNode; title: string; body: string; kind: 'bought' | 'welcome' | 'usdc'; note: string; onClick: () => void }) {
+  const style = kind === 'usdc' ? null : CREDIT_KINDS[kind]
   return (
-    <li className="flex items-center gap-3 rounded-2xl bg-surface p-4">
-      <span className="grid size-10 place-items-center rounded-xl bg-ground">{icon}</span>
-      <span className="flex-1">
-        <span className="block font-semibold">{title}</span>
-        <span className="text-sm text-slate">{body}</span>
-      </span>
-      {active && <span className="text-xs font-semibold text-calm">Default</span>}
+    <li>
+      <button type="button" onClick={onClick} className="group flex w-full items-center gap-3 rounded-2xl bg-surface p-4 text-left ring-1 ring-transparent transition-shadow hover:ring-line">
+        <span className={cx('grid size-10 shrink-0 place-items-center rounded-xl', style ? cx(style.tile, style.ink) : 'bg-ground text-ink')}>{icon}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">{title}</span>
+          <span className="block text-sm text-slate">{body}</span>
+          <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+            {style ? (
+              <CreditPill kind={kind as 'bought' | 'welcome'} note={false} className="px-2 py-0.5" />
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full bg-ground px-2 py-0.5 font-semibold text-ink">
+                <WalletIcon size={12} aria-hidden /> USDC
+              </span>
+            )}
+            <span className="text-slate">{note}</span>
+          </span>
+        </span>
+        <ChevronRight size={18} className="shrink-0 text-slate transition-transform group-hover:translate-x-0.5" aria-hidden />
+      </button>
     </li>
   )
 }
@@ -563,37 +589,56 @@ function ClaimRow({ claim, onClaimed }: { claim: Claim; onClaimed: () => void })
   )
 }
 
+/** Which money a history line moved: bought or welcome credits, or USDC (on-chain). */
+function rowKind(t: HistoryRow): Filter {
+  return t.currency === 'credits' ? (t.bucket ?? 'welcome') : 'usdc'
+}
+
 function TxnRow({ t }: { t: HistoryRow }) {
   const incoming = t.amount > 0
+  const kind = rowKind(t)
+  const style = kind === 'bought' || kind === 'welcome' ? CREDIT_KINDS[kind] : null
   const local = t.fiatAmount && t.fiatCurrency ? `${t.fiatAmount.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${t.fiatCurrency}` : null
+  const when = new Date(t.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
   return (
     <li className="flex items-center gap-3 px-5 py-4">
-      <span className={cx('grid size-10 shrink-0 place-items-center rounded-xl', incoming ? 'bg-calm-soft text-calm' : 'bg-ground text-ink')}>
-        {incoming ? <ArrowDownLeft size={18} /> : <Lock size={16} />}
+      <span className={cx('grid size-10 shrink-0 place-items-center rounded-xl', incoming ? 'bg-calm-soft text-calm' : 'bg-ground text-slate')}>
+        {incoming ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}
       </span>
       <div className="min-w-0 flex-1">
-        <div className="font-semibold">
-          {t.kind}
-          {t.status === 'pending' && <span className="ml-2 text-sm font-normal text-gold-ink">Pending</span>}
-          {t.status === 'failed' && <span className="ml-2 text-sm font-normal text-miss">Didn’t go through</span>}
-          {t.bucket && <CreditPill kind={t.bucket} note={false} className="ml-2 px-2 py-0.5 align-middle" />}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="font-semibold">{t.kind}</span>
+          {t.status === 'pending' && <span className="text-sm text-gold-ink">Pending</span>}
+          {t.status === 'failed' && <span className="text-sm text-miss">Didn’t go through</span>}
         </div>
-        <div className="truncate text-sm text-slate">
-          {[t.challenge ?? local, new Date(t.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })].filter(Boolean).join(', ')}
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate">
+          {style ? (
+            <span className={cx('inline-flex items-center gap-1 font-semibold', style.ink)}>
+              <style.Icon size={13} aria-hidden /> {style.short}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 font-semibold text-ink">
+              <WalletIcon size={13} aria-hidden /> USDC
+            </span>
+          )}
+          <span aria-hidden>·</span>
+          <span className="truncate">{[t.challenge ?? local, when].filter(Boolean).join(', ')}</span>
         </div>
         {t.detail && <div className="mt-0.5 text-sm text-slate">{t.detail}</div>}
       </div>
-      <div className="text-right">
-        <div className={cx('font-display font-semibold tabular', incoming && 'text-calm')}>
+      <div className="shrink-0 text-right">
+        <div className={cx('font-display text-lg font-semibold tabular', incoming ? 'text-calm' : 'text-ink')}>
           {incoming ? '+' : '−'}
-          {cr(Math.abs(t.amount))}
-          {t.currency === 'credits' && <span className="ml-1 text-sm font-normal text-slate">credits</span>}
+          {crNum(Math.abs(t.amount))}
         </div>
-        {t.signature && (
-          <div className="text-xs text-slate tabular" title="Transaction record">
-            {t.signature.length > 16 ? `${t.signature.slice(0, 4)}…${t.signature.slice(-4)}` : t.signature}
-          </div>
-        )}
+        <div className="text-xs text-slate">
+          {kind === 'usdc' ? 'USDC' : Math.abs(t.amount) === 1 ? 'credit' : 'credits'}
+          {t.signature && (
+            <span className="ml-1 tabular" title="Transaction record">
+              · {t.signature.length > 16 ? `${t.signature.slice(0, 4)}…${t.signature.slice(-4)}` : t.signature}
+            </span>
+          )}
+        </div>
       </div>
     </li>
   )

@@ -41,7 +41,7 @@ const naira = (n: number) => `₦${n.toLocaleString('en', { maximumFractionDigit
  * Buy credits by bank transfer (your own account number), USDC (your own deposit address) or card.
  * Bought credits can be withdrawn, along with anything you win with them.
  */
-export function BuyCreditsSheet({ onClose }: { onClose: () => void }) {
+export function BuyCreditsSheet({ onClose, start }: { onClose: () => void; start?: 'naira' | 'usdc' }) {
   const deposit = useApiData<DepositInfo>('/credits/deposit')
   const card = useApiData<CardInfo>('/credits/purchase')
   const ways: [Way, string][] = [
@@ -52,7 +52,10 @@ export function BuyCreditsSheet({ onClose }: { onClose: () => void }) {
     ...(card.data?.card ? ([['card', 'Card']] as [Way, string][]) : []),
   ]
   const [picked, setPicked] = useState<Way | null>(null)
-  const way = picked && ways.some(([k]) => k === picked) ? picked : (ways[0]?.[0] ?? null)
+  // Opened from "Pay in naira" or "Send USDC": the first matching way, until the person picks a tab.
+  const preferred = start === 'naira' ? (['card', 'bank'] as Way[]) : start === 'usdc' ? (['stellar', 'usdc', 'chains'] as Way[]) : []
+  const startWay = preferred.find((k) => ways.some(([w]) => w === k)) ?? null
+  const way = picked && ways.some(([k]) => k === picked) ? picked : (startWay ?? ways[0]?.[0] ?? null)
   // USDC shows as coming soon until either network takes it.
   const anyUsdc = Boolean(deposit.data?.usdc.enabled || deposit.data?.stellar?.enabled)
   const tabs: [Way, string, boolean][] = [...ways.map(([k, l]) => [k, l, false] as [Way, string, boolean]), ...(anyUsdc ? [] : ([['usdc', 'USDC', true]] as [Way, string, boolean][]))]
