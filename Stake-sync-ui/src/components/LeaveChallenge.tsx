@@ -14,6 +14,8 @@ export function LeaveChallengeSheet({ c, stake, onClose, onLeft }: { c: Challeng
   const toast = useToast()
   const [busy, setBusy] = useState(false)
   const loses = stake > 0
+  // A 1-on-1 can't continue with one person: leaving ends it and the other person wins.
+  const duel = c.format === 'duel'
   // After the start, a group credit challenge keeps its early-leave fee out of the forfeited stake.
   const leavePct = c.fees?.leavePercent ?? 0
   const [openedAt] = useState(() => Date.now())
@@ -23,7 +25,11 @@ export function LeaveChallengeSheet({ c, stake, onClose, onLeft }: { c: Challeng
     setBusy(true)
     try {
       await api(`/challenges/${encodeURIComponent(c.id)}/leave`, { method: 'POST' })
-      toast({ title: `You left ${c.title}`, body: loses ? `Your ${crNum(stake)}-credit stake was forfeited.` : 'Your checks have stopped.' })
+      toast(
+        duel
+          ? { title: `You forfeited ${c.title}`, body: 'The 1-on-1 has ended.' }
+          : { title: `You left ${c.title}`, body: loses ? `Your ${crNum(stake)}-credit stake was forfeited.` : 'Your checks have stopped.' },
+      )
       onLeft()
       onClose()
     } catch (e) {
@@ -34,13 +40,13 @@ export function LeaveChallengeSheet({ c, stake, onClose, onLeft }: { c: Challeng
 
   return (
     <Sheet
-      title={`Leave ${c.title}?`}
+      title={duel ? `Forfeit ${c.title}?` : `Leave ${c.title}?`}
       onClose={onClose}
       width={460}
       footer={
         <div className="grid gap-2">
           <Button className="w-full" variant="danger" busy={busy} onClick={() => void leave()}>
-            {loses ? `Leave and forfeit ${cr(stake)}` : 'Leave challenge'}
+            {duel ? (loses ? `Forfeit and end the 1-on-1` : 'End the 1-on-1') : loses ? `Leave and forfeit ${cr(stake)}` : 'Leave challenge'}
           </Button>
           <Button className="w-full" variant="secondary" onClick={onClose}>
             Stay in
@@ -49,7 +55,15 @@ export function LeaveChallengeSheet({ c, stake, onClose, onLeft }: { c: Challeng
       }
     >
       <ul className="space-y-3 text-[15px]">
-        {loses && (
+        {duel && (
+          <li>
+            <span className="font-semibold">The 1-on-1 ends right now.</span>{' '}
+            {loses
+              ? `The other person wins your ${crNum(stake)}-credit stake, less Stake-Sync’s 20% fee. If nobody has accepted yet, your stake comes back instead.`
+              : 'Nobody wins anything.'}
+          </li>
+        )}
+        {!duel && loses && (
           <li>
             Your <span className="font-semibold">{crNum(stake)}-credit stake</span> is forfeited, no matter how your days have gone so far.{' '}
             {leaveFee > 0
