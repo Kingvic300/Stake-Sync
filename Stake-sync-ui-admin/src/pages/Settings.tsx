@@ -28,7 +28,7 @@ interface Limits {
 
 interface SettingsData {
   structures: PenaltyStructure[]
-  fees: { joinBps: number; forfeitBps: number }
+  fees: { joinBps: number; forfeitBps: number; leaveBps?: number; freezeBps?: number }
   banner: string | null
   limits: Limits
 }
@@ -127,7 +127,13 @@ export function Settings() {
               <input inputMode="numeric" value={limits.maxDurationDays || ''} onChange={(e) => setLimit('maxDurationDays', e.target.value)} className={inputClass} />
             </Field>
           </div>
-          {data && <p className="mt-4 text-sm text-slate">Join fee {data.fees.joinBps / 100}%. Platform share of forfeits {data.fees.forfeitBps / 100}%.</p>}
+          {data && (
+            <p className="mt-4 text-sm text-slate">
+              Join fee {data.fees.joinBps / 100}%. Platform share of forfeits {data.fees.forfeitBps / 100}%.
+              {data.fees.leaveBps ? ` Early-leave fee ${data.fees.leaveBps / 100}% of the stake.` : ''}
+              {data.fees.freezeBps ? ` Freeze fee ${data.fees.freezeBps / 100}% of the stake.` : ''} New challenges take these when created.
+            </p>
+          )}
           <Button className="mt-5" disabled={!data} onClick={() => setSaveLimits(true)}>Save limits</Button>
         </section>
 
