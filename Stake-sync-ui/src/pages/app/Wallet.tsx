@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, Coins, HandCoins, Landmark, Lock, Plus, Trophy, Wallet as WalletIcon } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, Ban, Check, Coins, HandCoins, Landmark, Lock, Plus, Repeat2, Trophy, Wallet as WalletIcon } from 'lucide-react'
 import { LinkedWallets } from '../../wallet/LinkedWallets'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -128,7 +128,7 @@ export function Wallet() {
               <Bone dark className="mt-2 h-4 w-72" />
             )}
             <div className="mt-8 flex flex-wrap gap-2">
-              <Button variant="gold" to="/explore">
+              <Button variant="gold" to={`/explore?credits=${ledger.creditsBought > 0 ? 'bought' : 'welcome'}`}>
                 Find a challenge
               </Button>
               <Button variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10" onClick={() => setSheet('buy')}>
@@ -175,6 +175,9 @@ export function Wallet() {
           <div className="mt-6 flex flex-wrap gap-2">
             <Button variant="gold" onClick={() => setSheet('buy')}>
               <Plus size={18} /> Buy credits
+            </Button>
+            <Button variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10" to="/explore?credits=bought">
+              Find a challenge
             </Button>
             {ledger.cashable > 0 && (
               <Button variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10" onClick={() => setSheet('cashout')}>
@@ -416,27 +419,53 @@ export function Wallet() {
 function Credits({ onAsk, status }: { onAsk: () => void; status: ReactNode }) {
   const ledger = useLedger()
   const welcome = CREDIT_KINDS.welcome
+  // The three things people get wrong about welcome credits, as plain rules.
+  const rules: [ReactNode, string][] = [
+    [<Check key="c" size={15} className="text-calm" />, 'Stake them in welcome-credit challenges'],
+    [<Repeat2 key="r" size={15} className="text-gold-ink" />, 'What you win with them stays welcome credits'],
+    [<Ban key="b" size={15} className="text-slate" />, 'Can’t be withdrawn, sent or used in bought-credit challenges'],
+  ]
   return (
-    <section className={cx('mt-5 flex flex-col gap-4 rounded-3xl p-6 sm:flex-row sm:items-center sm:p-7', welcome.tile)}>
-      <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-surface text-gold-ink">
-        <welcome.Icon size={22} />
-      </span>
-      <div className="min-w-0 flex-1">
-        <CreditPill kind="welcome" className="bg-surface" />
-        {ledger.ready ? <div className="mt-2 font-display text-3xl font-bold tabular">{cr(ledger.creditsWelcome)}</div> : <Bone className="mt-2 h-9 w-32" />}
-        <p className={cx('mt-1 text-sm', welcome.ink)}>
-          Free credits to practise with in welcome-credit challenges. What you win with them stays welcome credits. They can’t be withdrawn, sent or used in bought-credit challenges.
-        </p>
-        {status}
+    <section className="mt-5 overflow-hidden rounded-3xl bg-surface ring-1 ring-line">
+      <div className="h-1.5 bg-gold" aria-hidden />
+      <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-start sm:justify-between sm:p-7">
+        <div className="flex min-w-0 items-start gap-4">
+          <span className={cx('grid size-12 shrink-0 place-items-center rounded-2xl', welcome.tile, welcome.ink)}>
+            <welcome.Icon size={22} aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-lg font-bold">Welcome credits</h2>
+              <span className={cx('rounded-full px-2 py-0.5 text-xs font-semibold', welcome.tile, welcome.ink)}>Play money</span>
+            </div>
+            {ledger.ready ? (
+              <div className={cx('mt-1 font-display text-4xl font-bold tabular', welcome.ink)}>{cr(ledger.creditsWelcome)}</div>
+            ) : (
+              <Bone className="mt-2 h-10 w-36" />
+            )}
+            {ledger.rewardsWelcome > 0 && <div className="mt-0.5 text-sm text-slate">{cr(ledger.rewardsWelcome)} won with them so far</div>}
+          </div>
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <Button to="/explore?credits=welcome" variant="secondary">
+            Find a challenge
+          </Button>
+          <Button variant="secondary" onClick={onAsk}>
+            <HandCoins size={18} /> Ask for more
+          </Button>
+        </div>
       </div>
-      <div className="flex shrink-0 flex-wrap gap-2">
-        <Button variant="secondary" onClick={onAsk}>
-          <HandCoins size={18} /> Ask for credits
-        </Button>
-        <Button to="/explore" variant="secondary">
-          Find a challenge
-        </Button>
-      </div>
+      <ul className="grid gap-px border-t border-line bg-line sm:grid-cols-3">
+        {rules.map(([icon, text]) => (
+          <li key={text} className="flex items-start gap-2.5 bg-surface px-6 py-3.5 text-sm sm:px-7">
+            <span className="mt-0.5 shrink-0" aria-hidden>
+              {icon}
+            </span>
+            {text}
+          </li>
+        ))}
+      </ul>
+      {status && <div className="border-t border-line px-6 pb-4 sm:px-7">{status}</div>}
     </section>
   )
 }

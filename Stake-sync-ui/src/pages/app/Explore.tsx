@@ -1,5 +1,7 @@
 import { KeyRound, Search, SlidersHorizontal } from 'lucide-react'
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router'
+import { CREDIT_KINDS, type CreditKindName } from '../../lib/creditKinds'
 import { ChallengeRow, ListHeader, SponsoredBlock } from '../../components/ChallengeItem'
 import { JoinCodeSheet } from '../../components/JoinCode'
 import { Sheet } from '../../components/Sheet'
@@ -21,8 +23,11 @@ interface Filters {
   duration: 'any' | 'short' | 'month' | 'long'
   difficulty: Difficulty[]
   privacy: Privacy | 'any'
+  /** Which credits the stake is in. Links such as /explore?credits=welcome open with it set. */
+  credits: 'any' | CreditKindName
 }
-const none: Filters = { stake: 'any', reward: 'any', providers: [], duration: 'any', difficulty: [], privacy: 'any' }
+const none: Filters = { stake: 'any', reward: 'any', providers: [], duration: 'any', difficulty: [], privacy: 'any', credits: 'any' }
+const creditsParam = (v: string | null): Filters['credits'] => (v === 'welcome' || v === 'bought' ? v : 'any')
 const sorts = {
   popular: 'Most joined',
   pool: 'Biggest sponsor pool',
@@ -38,7 +43,8 @@ function activeCount(f: Filters) {
     f.providers.length +
     Number(f.duration !== 'any') +
     f.difficulty.length +
-    Number(f.privacy !== 'any')
+    Number(f.privacy !== 'any') +
+    Number(f.credits !== 'any')
   )
 }
 
@@ -59,13 +65,28 @@ function matches(c: Challenge, q: string, cat: Category | null, f: Filters) {
   if (f.duration === 'long' && c.durationDays <= 31) return false
   if (f.difficulty.length && !f.difficulty.includes(c.difficulty)) return false
   if (f.privacy !== 'any' && c.privacy !== f.privacy) return false
+  // Welcome or bought: only credit challenges with a stake in that kind.
+  if (f.credits !== 'any' && !(c.currency === 'credits' && c.stakeMode !== 'none' && (c.creditPool ?? 'welcome') === f.credits)) return false
   return true
 }
 
 export function Explore() {
   const [q, setQ] = useState('')
   const [cat, setCat] = useState<Category | null>(null)
-  const [filters, setFilters] = useState<Filters>(none)
+  const [params, setParams] = useSearchParams()
+  const [filters, setFilters] = useState<Filters>(() => ({ ...none, credits: creditsParam(params.get('credits')) }))
+  // Keep ?credits= in the address bar, so the filtered list can be shared or reopened.
+  useEffect(() => {
+    if (creditsParam(params.get('credits')) === filters.credits) return
+    setParams(
+      (p) => {
+        if (filters.credits === 'any') p.delete('credits')
+        else p.set('credits', filters.credits)
+        return p
+      },
+      { replace: true },
+    )
+  }, [filters.credits, params, setParams])
   const [sort, setSort] = useState<Sort>('popular')
   const [sheet, setSheet] = useState<'filters' | 'code' | null>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -136,7 +157,26 @@ export function Explore() {
             )}
           </Button>
         </div>
-        <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" role="group" aria-label="Category">
+        <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" role="group" aria-label="Which credits">
+          {(['welcome', 'bought'] as const).map((k) => {
+            const kind = CREDIT_KINDS[k]
+            const on = filters.credits === k
+            return (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setFilters({ ...filters, credits: on ? 'any' : k })}
+                className={cx(
+                  'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold ring-1 ring-inset transition-colors',
+                  on ? cx(kind.pill, 'ring-current') : 'bg-surface ring-line hover:ring-slate',
+                )}
+              >
+                <kind.Icon size={15} className={on ? undefined : kind.ink} aria-hidden /> {kind.label}
+              </button>
+            )
+          })}
+          <span className="mx-1 w-px shrink-0 self-stretch bg-line" aria-hidden />
           <Chip on={cat === null} onClick={() => setCat(null)}>
             All
           </Chip>
@@ -362,6 +402,16 @@ function FilterSheet({ all, value, onApply, onClose }: { all: Challenge[]; value
           ['under10', 'Under 10 credits'],
           ['10to25', '10–25 credits'],
           ['over25', 'Over 25 credits'],
+        ]}
+      />
+      <Group
+        legend="Credits"
+        value={f.credits}
+        onChange={(credits) => setF({ ...f, credits })}
+        options={[
+          ['any', 'Any'],
+          ['welcome', 'Welcome credits (play money)'],
+          ['bought', 'Bought credits (withdrawable)'],
         ]}
       />
       <Group
