@@ -212,6 +212,15 @@ function Panel({ side, onClose }: { side: 'left' | 'right'; onClose: () => void 
   const [text, setText] = useState('')
   const [thinking, setThinking] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
+  /** "Your request is processing…" while the answer waits its turn; it retries by itself. */
+  const [holding, setHolding] = useState<string | null>(null)
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
   const root = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -270,11 +279,30 @@ function Panel({ side, onClose }: { side: 'left' | 'right'; onClose: () => void 
     setThinking(true)
     setFailed(null)
     try {
-      const r = await api<{ answer: string }>('/assistant/chat', { method: 'POST', body: { messages: history.slice(-20).map(({ role, content }) => ({ role, content })), page: pathname } })
-      setMsgs([...history, { role: 'assistant', content: r.answer || 'Sorry, I don’t have an answer for that. Email stakesync2@gmail.com and the team will help.', at: Date.now() }])
+      // When the assistant is at its limit the server says so (busy) instead of answering. Show that
+      // the request is processing and ask again after the wait it gives, a few times.
+      for (let attempt = 0; ; attempt++) {
+        const r = await api<{ answer: string; busy?: boolean; retryAfter?: number }>('/assistant/chat', {
+          method: 'POST',
+          body: { messages: history.slice(-20).map(({ role, content }) => ({ role, content })), page: pathname },
+        })
+        if (!alive.current) return
+        if (!r.busy) {
+          setMsgs([...history, { role: 'assistant', content: r.answer || 'Sorry, I don’t have an answer for that. Email stakesync2@gmail.com and the team will help.', at: Date.now() }])
+          return
+        }
+        if (attempt >= 4) {
+          setFailed('Still busy. Hold on a minute, then tap Try again.')
+          return
+        }
+        setHolding(r.answer)
+        await new Promise((done) => setTimeout(done, Math.min(Math.max(r.retryAfter ?? 10, 2), 60) * 1000))
+        if (!alive.current) return
+      }
     } catch (e) {
       setFailed(e instanceof ApiError ? e.message : 'The assistant couldn’t answer just now. Please try again.')
     } finally {
+      setHolding(null)
       setThinking(false)
     }
   }
@@ -355,11 +383,12 @@ function Panel({ side, onClose }: { side: 'left' | 'right'; onClose: () => void 
           {thinking && (
             <Row who="bot">
               <span role="status" className="flex h-6 items-center gap-1">
-                <span className="sr-only">Writing an answer</span>
+                <span className="sr-only">{holding ?? 'Writing an answer'}</span>
                 {[0, 150, 300].map((d) => (
                   <span key={d} aria-hidden className="size-2 animate-bounce rounded-full bg-slate/60" style={{ animationDelay: `${d}ms` }} />
                 ))}
               </span>
+              {holding && <p className="mt-1 text-sm text-slate">{holding}</p>}
             </Row>
           )}
           {failed && (
