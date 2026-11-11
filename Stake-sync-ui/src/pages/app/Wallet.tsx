@@ -389,9 +389,24 @@ function Credits({ onAsk, onBuy, onCashOut, status }: { onAsk: () => void; onBuy
       <div className="min-w-0 flex-1">
         <div className="text-sm font-semibold text-gold-ink">Credits</div>
         {ledger.ready ? (
-          <div className="font-display text-3xl font-bold tabular" data-credits>
-            {cr(ledger.credits)}
-          </div>
+          // Two kinds that never mix: bought (paid for, withdrawable) and welcome (play money).
+          <dl className="mt-1 flex flex-wrap gap-x-8 gap-y-2">
+            <div>
+              <dt className="text-sm text-gold-ink">Bought</dt>
+              <dd className="font-display text-3xl font-bold tabular" data-credits>
+                {cr(ledger.creditsBought)}
+              </dd>
+              {ledger.held > 0 && ledger.heldUntil && (
+                <dd className="text-sm text-gold-ink">
+                  {cr(ledger.held)} withdrawable from {new Date(ledger.heldUntil).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                </dd>
+              )}
+            </div>
+            <div>
+              <dt className="text-sm text-gold-ink">Welcome (play money)</dt>
+              <dd className="font-display text-3xl font-bold tabular">{cr(ledger.creditsWelcome)}</dd>
+            </div>
+          </dl>
         ) : (
           <Bone className="mt-1 h-9 w-32" />
         )}

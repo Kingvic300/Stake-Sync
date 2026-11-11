@@ -35,6 +35,9 @@ export interface Ledger {
   creditsWelcome: number
   /** What can be withdrawn right now */
   cashable: number
+  /** Bought credits still waiting out the hold after a card or bank payment, and when the last frees up */
+  held: number
+  heldUntil: string | null
   /** Lifetime winnings from bought-credit challenges (withdrawable) */
   rewardsBought: number
   /** Lifetime winnings from welcome-credit challenges (play money) */

@@ -15,13 +15,13 @@ interface WalletSummary {
   wallets: { address: string; usdc: number | null; chain?: 'solana' | 'stellar'; native?: { coin: string; amount: number | null } | null }[]
   native?: { coin: string; amount: number | null } | null
   mainWalletOtherChain?: boolean
-  credits: { balance: number; bought?: number; welcome?: number; locked: number; cashable?: number; rewardsBought?: number; rewardsWelcome?: number }
+  credits: { balance: number; bought?: number; welcome?: number; locked: number; cashable?: number; held?: number; heldUntil?: string | null; rewardsBought?: number; rewardsWelcome?: number }
   realMoney?: boolean
 }
 
 export function LedgerProvider({ children }: { children: ReactNode }) {
   const { live } = useAuth()
-  const [s, set] = useState({ available: 0, locked: 0, claimable: 0, forfeited: 0, lifetimeRewards: 0, credits: 0, creditsBought: 0, creditsWelcome: 0, cashable: 0, creditsLocked: 0, rewardsBought: 0, rewardsWelcome: 0, realMoney: false })
+  const [s, set] = useState({ available: 0, locked: 0, claimable: 0, forfeited: 0, lifetimeRewards: 0, credits: 0, creditsBought: 0, creditsWelcome: 0, cashable: 0, held: 0, heldUntil: null as string | null, creditsLocked: 0, rewardsBought: 0, rewardsWelcome: 0, realMoney: false })
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
   const [walletBalances, setWalletBalances] = useState<Record<string, number | null>>({})
@@ -51,6 +51,8 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
           creditsBought: w.credits.bought ?? 0,
           creditsWelcome: w.credits.welcome ?? w.credits.balance,
           cashable: w.credits.cashable ?? 0,
+          held: w.credits.held ?? 0,
+          heldUntil: w.credits.heldUntil ?? null,
           creditsLocked: w.credits.locked,
           rewardsBought: w.credits.rewardsBought ?? 0,
           rewardsWelcome: w.credits.rewardsWelcome ?? 0,
