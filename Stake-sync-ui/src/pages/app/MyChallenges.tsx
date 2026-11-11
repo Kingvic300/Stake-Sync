@@ -381,6 +381,8 @@ function FreezeSheet({ c, p, onClose, onConfirm }: { c: Challenge; p: Participat
   const missedToday = p.days[p.today - 1]?.state === 'failed'
   const from = p.today + 1
   const to = p.today + c.freeze.days
+  // Credit challenges created with a freeze fee charge it from your credits when you freeze.
+  const freezeFee = !onChain && (c.fees?.freezePercent ?? 0) > 0 && p.stake > 0 ? Math.floor(p.stake * (c.fees?.freezePercent ?? 0)) / 100 : 0
 
   async function freezeLive(sign?: SignBytes) {
     setBusy(true)
@@ -453,7 +455,7 @@ function FreezeSheet({ c, p, onClose, onConfirm }: { c: Challenge; p: Participat
           <ul className="mt-5 space-y-2.5 text-[15px]">
             {[
               `Pauses days ${from} to ${to}, starting tomorrow`,
-              'Your strikes and stake are unaffected',
+              freezeFee > 0 ? `Costs ${cr(freezeFee)} (${c.fees?.freezePercent}% of your stake), taken from your credits now` : 'Your strikes and stake are unaffected',
               'Can’t be used on a day that has already been missed',
             ].map((t) => (
               <li key={t} className="flex items-start gap-2.5">

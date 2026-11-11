@@ -14,6 +14,10 @@ export function LeaveChallengeSheet({ c, stake, onClose, onLeft }: { c: Challeng
   const toast = useToast()
   const [busy, setBusy] = useState(false)
   const loses = stake > 0
+  // After the start, a group credit challenge keeps its early-leave fee out of the forfeited stake.
+  const leavePct = c.fees?.leavePercent ?? 0
+  const [openedAt] = useState(() => Date.now())
+  const leaveFee = loses && leavePct > 0 && c.format !== 'duel' && new Date(c.startsAt).getTime() <= openedAt ? Math.floor(stake * leavePct) / 100 : 0
 
   async function leave() {
     setBusy(true)
@@ -47,7 +51,10 @@ export function LeaveChallengeSheet({ c, stake, onClose, onLeft }: { c: Challeng
       <ul className="space-y-3 text-[15px]">
         {loses && (
           <li>
-            Your <span className="font-semibold">{crNum(stake)}-credit stake</span> is forfeited, no matter how your days have gone so far. It goes to the challenge’s forfeit pool, and the joining fee isn’t returned.
+            Your <span className="font-semibold">{crNum(stake)}-credit stake</span> is forfeited, no matter how your days have gone so far.{' '}
+            {leaveFee > 0
+              ? `Stake-Sync keeps ${cr(leaveFee)} of it (the ${leavePct}% early-leave fee) and the rest goes to the challenge’s forfeit pool. It costs you nothing beyond the stake. The joining fee isn’t returned.`
+              : 'It goes to the challenge’s forfeit pool, and the joining fee isn’t returned.'}
           </li>
         )}
         <li>Your checks stop now. You’ll stay on the list, shown as not finished.</li>

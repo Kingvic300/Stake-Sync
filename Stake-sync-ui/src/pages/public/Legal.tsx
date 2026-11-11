@@ -146,7 +146,8 @@ const terms: LegalSection[] = [
         </p>
         <p>
           Some challenges allow one emergency freeze, which pauses your requirements for a set number of days. A freeze
-          can’t be used after a requirement has already been missed.
+          can’t be used after a requirement has already been missed. In credit challenges a freeze costs a small fee, shown
+          before you confirm (see Fees).
         </p>
       </>
     ),
@@ -229,7 +230,7 @@ const terms: LegalSection[] = [
     title: 'Fees',
     body: (
       <>
-        <p>Stake-Sync charges two fees on challenges with stakes. Both are shown before you join and are part of the rules you accept:</p>
+        <p>Stake-Sync charges these fees on challenges with stakes. Each challenge’s rules show the fees that apply to it before you join:</p>
         <ul>
           <li>
             <strong>Joining fee:</strong> 2% on top of your stake. A 20-credit stake costs 20.40 credits. It’s refunded
@@ -242,6 +243,19 @@ const terms: LegalSection[] = [
           <li>
             <strong>Organization sponsor pools:</strong> organizations pay 5% on top of what they put in a challenge’s
             pool. A 1,000-credit pool costs 1,050 credits. The fee is refunded in full if the challenge is cancelled.
+          </li>
+          <li>
+            <strong>Early-leave fee:</strong> if you leave a group credit challenge after it has started, your stake is forfeited
+            and Stake-Sync keeps 5% of it before the rest is shared as a forfeit. It costs you nothing beyond your stake.
+            1-on-1 challenges don’t have it.
+          </li>
+          <li>
+            <strong>Freeze fee:</strong> using your emergency freeze in a credit challenge costs 1% of your stake, taken from
+            your credits when you freeze.
+          </li>
+          <li>
+            <strong>Withdrawal fee:</strong> 1.5% of the credits you withdraw, at least 0.50 credits (see “Buying credits and
+            withdrawing”).
           </li>
         </ul>
         <p>

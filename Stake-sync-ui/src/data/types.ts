@@ -96,7 +96,7 @@ export interface Challenge {
   /** Credit challenges: which credits they take. Bought-credit winnings can be withdrawn. */
   creditPool?: 'welcome' | 'bought'
   /** The fees this challenge was created with (each challenge keeps its own) */
-  fees?: { joinPercent: number; platformSharePercent: number; summary?: string }
+  fees?: { joinPercent: number; platformSharePercent: number; leavePercent?: number; freezePercent?: number; summary?: string }
   stakeRange?: [number, number]
   sponsorPool: number
   durationDays: number
