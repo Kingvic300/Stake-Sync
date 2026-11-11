@@ -22,10 +22,17 @@ interface Series {
 const SWATCHES = ['bg-cobalt', 'bg-gold', 'bg-calm', 'bg-slate', 'bg-ink', 'bg-miss', 'bg-cobalt-soft']
 
 const UNIT_META: Record<string, { title: string; icon: typeof Coins; blurb: string }> = {
-  USDC: { title: 'Real money', icon: Coins, blurb: 'USDC paid to the treasury wallet by the escrow contract, plus organization sponsor fees.' },
+  USDC: { title: 'USDC (on-chain)', icon: Coins, blurb: 'USDC paid to the treasury wallet by the escrow contract, plus organization sponsor fees.' },
   credits: { title: 'Credits', icon: Landmark, blurb: 'Fees and forfeits kept by credit challenges. Bought credits are backed by money already received (card or Stellar USDC), so what they keep is real income; welcome credits are not.' },
 }
-const unitMeta = (u: Unit) => UNIT_META[u] ?? { title: `Card sales (${u})`, icon: CreditCard, blurb: 'What Paystack collected for credits. Paystack holds it until it settles to the company bank account.' }
+// Naira (or another currency) members paid on Paystack for bought credits. Real money, but not income:
+// members can withdraw those credits. What the platform earns from them is under Credits (fees, forfeits).
+const unitMeta = (u: Unit) =>
+  UNIT_META[u] ?? {
+    title: `Credit sales (${u})`,
+    icon: CreditCard,
+    blurb: 'Real money members paid on Paystack (card, bank transfer or USSD) for bought credits. It isn’t income: members can withdraw those credits. Paystack holds it until it settles to the company bank account. What Stake-Sync earns from credits is under Credits.',
+  }
 
 function seriesFor(unit: Unit, monthly: RevenueData['monthly']): Series[] {
   const pick = (f: (m: RevenueData['monthly'][number]) => number) => monthly.map(f)
