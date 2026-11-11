@@ -7,7 +7,7 @@ import { PanelSkeleton } from '../components/Skeleton'
 import { Avatar, Button, PageHeader, Tag } from '../components/ui'
 import type { AdminOrg } from '../data/admin'
 import { api } from '../lib/api'
-import { cr, cx, plural, usd } from '../lib/format'
+import { cr, cx, plural } from '../lib/format'
 import { stamp, timeAgo } from '../lib/time'
 import { useAdminApi } from '../lib/useAdminApi'
 import { useToast } from '../toast/context'
@@ -336,7 +336,7 @@ function OrgSheet({ slug, onClose, onDecide }: { slug: string; onClose: () => vo
                     </div>
                   </div>
                   <div className="shrink-0 text-right text-sm">
-                    <div className="font-semibold tabular">{c.stake ? (c.currency === 'credits' ? cr(c.stake) : usd(c.stake)) : 'No stake'}</div>
+                    <div className="font-semibold tabular">{c.stake ? cr(c.stake) : 'No stake'}</div>
                     {c.creditPool && <div className={c.creditPool === 'bought' ? 'text-cobalt-deep' : 'text-gold-ink'}>{c.creditPool === 'bought' ? 'Bought credits' : 'Welcome credits'}</div>}
                     {c.pool > 0 && <div className="text-gold-ink tabular">{c.pool} cr pool</div>}
                   </div>
@@ -377,8 +377,8 @@ function OrgSheet({ slug, onClose, onDecide }: { slug: string; onClose: () => vo
                     </div>
                   </div>
                   <div className="shrink-0 text-right text-sm tabular">
-                    <div className="font-semibold text-gold-ink">{s.inCredits ? cr(s.amount) : usd(s.amount)}</div>
-                    {s.fee > 0 && <div className="text-slate">+{s.inCredits ? cr(s.fee) : usd(s.fee)} fee</div>}
+                    <div className="font-semibold text-gold-ink">{cr(s.amount)}</div>
+                    {s.fee > 0 && <div className="text-slate">+{cr(s.fee)} fee</div>}
                   </div>
                 </li>
               ))}

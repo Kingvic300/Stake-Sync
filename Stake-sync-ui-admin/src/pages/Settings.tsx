@@ -114,10 +114,10 @@ export function Settings() {
         <section className="rounded-3xl bg-surface p-5 sm:p-7">
           <h2 className="text-xl font-bold">Platform limits</h2>
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <Field label="Maximum stake" hint="USDC per participant">
+            <Field label="Maximum stake" hint="Credits per participant">
               <input inputMode="numeric" value={limits.maxStakeUsd || ''} onChange={(e) => setLimit('maxStakeUsd', e.target.value)} className={inputClass} />
             </Field>
-            <Field label="Maximum sponsor pool" hint="USDC per challenge">
+            <Field label="Maximum sponsor pool" hint="Credits per challenge">
               <input inputMode="numeric" value={limits.maxSponsorUsd || ''} onChange={(e) => setLimit('maxSponsorUsd', e.target.value)} className={inputClass} />
             </Field>
             <Field label="Maximum participants">
