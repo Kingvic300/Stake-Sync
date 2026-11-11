@@ -38,7 +38,7 @@ export interface AdminStore {
   disputes: AdminDispute[]
   reviews: ProofReview[]
   risks: RiskFlag[]
-  reports: { id: string; author: { name: string; handle: string; hue: number }; challenge: string | null; body: string; reason: string; reporters: number; at: string }[]
+  reports: { id: string; kind?: 'message' | 'account' | 'challenge'; targetId?: string; author: { name: string; handle: string; hue: number }; challenge: string | null; body: string; reason: string; reporters: number; at: string }[]
   audit: AuditEntry[]
   approvals: Approval[]
   outages: Outage[]

@@ -1,5 +1,6 @@
 import {
   Banknote,
+  MessagesSquare,
   Undo2,
   BadgeCheck,
   Building2,
@@ -79,7 +80,12 @@ function useNav(): { title: string; items: NavItem[] }[] {
       items: [
         { to: '/disputes', label: 'Disputes', icon: Scale, count: disputes.filter((d) => open(d.status)).length },
         ...(seesReviews ? [{ to: '/reviews', label: 'Proof reviews', icon: Camera, count: reviews.length }] : []),
-        ...(seesReports ? [{ to: '/reports', label: 'Reports', icon: Flag, count: reports.length }] : []),
+        ...(seesReports
+          ? [
+              { to: '/reports', label: 'Reports', icon: Flag, count: reports.length },
+              { to: '/chats', label: 'Chats', icon: MessagesSquare },
+            ]
+          : []),
         { to: '/approvals', label: 'Approvals', icon: KeyRound, count: approvals.length },
         { to: '/credit-requests', label: 'Credit requests', icon: HandCoins, count: creditRequests?.length ?? 0 },
         ...(seesFinance

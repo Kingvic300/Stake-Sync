@@ -30,6 +30,7 @@ const router = createBrowserRouter([
           { path: 'blocked-ips', element: <RequireRole roles={LOG_ROLES}>{lazyPage(() => import('./pages/BlockedIps'), 'BlockedIps', <ListPageSkeleton />)}</RequireRole> },
           { path: 'appeals', element: <RequireRole roles={RISK_ROLES}>{lazyPage(() => import('./pages/Appeals'), 'Appeals', <ListPageSkeleton />)}</RequireRole> },
           { path: 'reports', element: <RequireRole roles={['Super admin', 'Moderator']}>{lazyPage(() => import('./pages/Reports'), 'Reports', <ListPageSkeleton />)}</RequireRole> },
+          { path: 'chats', element: <RequireRole roles={['Super admin', 'Moderator']}>{lazyPage(() => import('./pages/Chats'), 'Chats', <ListPageSkeleton />)}</RequireRole> },
           { path: 'approvals', element: lazyPage(() => import('./pages/Approvals'), 'Approvals', <ListPageSkeleton />) },
           { path: 'users', element: lazyPage(() => import('./pages/Users'), 'Users', <ListPageSkeleton />) },
           { path: 'challenges', element: lazyPage(() => import('./pages/Challenges'), 'Challenges', <ListPageSkeleton />) },
