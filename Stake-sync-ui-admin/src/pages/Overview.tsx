@@ -16,7 +16,6 @@ import { useCounts } from '../lib/useCounts'
 interface OverviewData {
   activeChallenges: number
   participants: number
-  escrow: number
   sponsorPools: number
   creditsHeld?: { bought: number; welcome: number }
   boughtOwed?: number
