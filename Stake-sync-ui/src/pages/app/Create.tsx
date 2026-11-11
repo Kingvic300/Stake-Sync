@@ -637,10 +637,10 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
   const [topUp, setTopUp] = useState(false)
   // The idea picked in this session; nothing is selected until someone picks one.
   const [picked, setPicked] = useState<string | null>(null)
-  // Credits only until real money is on: every stake is in credits.
+  // Every stake is in credits. On-chain USDC challenges can't be created any more.
   useEffect(() => {
-    if (!ledger.realMoney && !d.credits) setD((v) => ({ ...v, credits: true }))
-  }, [ledger.realMoney, d.credits])
+    if (!d.credits) setD((v) => ({ ...v, credits: true }))
+  }, [d.credits])
   // Drop a pool the challenge can't have any more (e.g. switched to welcome credits or a 1-on-1).
   const canPool = poolAllowed(d, ledger.realMoney)
   useEffect(() => {
@@ -878,7 +878,7 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
             )}
             {step === 'Requirement' && <Requirement d={d} set={set} />}
             {step === 'Rules' && <RulesStep d={d} set={set} />}
-            {step === 'Stake' && <StakeStep d={d} set={set} realMoney={ledger.realMoney} />}
+            {step === 'Stake' && <StakeStep d={d} set={set} />}
             {step === 'Strikes' && <StrikesStep d={d} set={set} />}
             {step === 'Rewards' && <Rewards d={d} set={set} available={poolBalance} onAddMoney={() => setTopUp(true)} realMoney={ledger.realMoney} />}
             {step === 'Review' && <Review d={d} available={poolBalance} agreed={agreed} onAgree={setAgreed} />}
@@ -1587,7 +1587,7 @@ const STAKE_PRESETS = [5, 10, 20, 50]
 /** Smallest stake (the server enforces the same). */
 const MIN_STAKE = 1
 
-function StakeStep({ d, set, realMoney }: { d: Draft; set: SetFn; realMoney: boolean }) {
+function StakeStep({ d, set }: { d: Draft; set: SetFn }) {
   const [other, setOther] = useState(() => !STAKE_PRESETS.includes(d.stake))
   return (
     <div className="space-y-6">
@@ -1606,30 +1606,6 @@ function StakeStep({ d, set, realMoney }: { d: Draft; set: SetFn; realMoney: boo
           </Choice>
         ))}
       </div>
-      {d.stakeMode !== 'none' && (
-        <fieldset>
-          <legend className="text-sm font-semibold">Paid in</legend>
-          <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
-            {realMoney ? (
-              <Choice on={!d.credits} onClick={() => set('credits', false)}>
-                <span className="block font-semibold">On-chain USDC</span>
-                <span className="text-sm text-slate">USDC stakes in an on-chain escrow</span>
-              </Choice>
-            ) : (
-              <div aria-disabled className="rounded-2xl p-4 opacity-60">
-                <span className="block font-semibold">
-                  On-chain USDC <span className="ml-1 text-xs text-gold-ink">Coming soon</span>
-                </span>
-                <span className="text-sm text-slate">USDC stakes in an on-chain escrow</span>
-              </div>
-            )}
-            <Choice on={Boolean(d.credits)} onClick={() => set('credits', true)}>
-              <span className="block font-semibold">Credits</span>
-              <span className="text-sm text-slate">{FEES.joinPct}% joining fee; finishers split {100 - FEES.platformSharePct}% of forfeits</span>
-            </Choice>
-          </div>
-        </fieldset>
-      )}
       {inCredits(d) && (
         <fieldset>
           <legend className="text-sm font-semibold">Which credits</legend>

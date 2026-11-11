@@ -1,5 +1,4 @@
 import { ArrowDownLeft, ArrowUpRight, Ban, Check, ChevronRight, Coins, HandCoins, Landmark, Lock, Plus, Repeat2, Trophy, Wallet as WalletIcon } from 'lucide-react'
-import { LinkedWallets } from '../../wallet/LinkedWallets'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../../auth/context'
@@ -34,26 +33,18 @@ const WalletPanel = lazy(() => import('../../wallet/WalletPanel'))
 // Kept local so this page doesn't load the Solana library until someone sends money.
 const shortAddress = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`
 
-/** History by kind of money: the two kinds of credits, and USDC (real-money mode). */
-type Filter = 'all' | 'bought' | 'welcome' | 'usdc'
+/** History by kind of credits. Everything runs on credits, so on-chain USDC lines aren't shown. */
+type Filter = 'all' | 'bought' | 'welcome'
 
 export function Wallet() {
   const ledger = useLedger()
-  const { session } = useAuth()
   const toast = useToast()
   const [sheet, setSheet] = useState<'add' | 'withdraw' | 'switch' | 'request' | 'buy' | 'buy-naira' | 'buy-usdc' | 'cashout' | null>(null)
   const creditRequests = useCreditRequests()
   const [filter, setFilter] = useState<Filter>('all')
   const root = useRef<HTMLDivElement>(null)
-  const { refresh, failed, ready } = ledger
-  // Money in linked wallets other than the main one can't be staked until it's made main.
-  const others = Object.entries(ledger.walletBalances).filter(([a, v]) => a !== session?.wallets?.[0] && (v ?? 0) > 0)
-  const elsewhere = others.reduce((sum, [, v]) => sum + (v ?? 0), 0)
-  const otherCount = others.length
+  const { refresh } = ledger
 
-  useEffect(() => {
-    if (failed && ledger.realMoney) toast({ tone: 'error', title: 'Couldn’t read your wallet', body: ready ? 'Your balance may be out of date.' : 'Your balance will show once we can reach the network.', action: { label: 'Try again', onClick: refresh }, inbox: false })
-  }, [failed, ready, refresh, toast, ledger.realMoney])
 
   // Back from Paystack's checkout: confirm the payment once, then tidy the address bar.
   const [params, setParams] = useSearchParams()
@@ -90,7 +81,7 @@ export function Wallet() {
     document.getElementById('claims')?.scrollIntoView({ behavior: prefersMotion() ? 'smooth' : 'auto' })
   }
 
-  const txns = (history.data ?? []).filter((t) => filter === 'all' || rowKind(t) === filter)
+  const txns = (history.data ?? []).filter((t) => t.currency === 'credits' && (filter === 'all' || rowKind(t) === filter))
 
   return (
     <div ref={root} className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
@@ -188,48 +179,10 @@ export function Wallet() {
             )}
           </div>
 
-          {/* The USDC wallet is a different balance: on-chain, for USDC challenges. */}
-          <div className="mt-7 border-t border-white/10 pt-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-sm text-white/70">
-                <WalletIcon size={15} aria-hidden /> USDC wallet, for USDC challenges
-              </span>
-              {ledger.ready ? (
-                <span className="font-display text-2xl font-semibold tabular" data-available>
-                  {usd(ledger.available, { cents: true })}
-                </span>
-              ) : ledger.failed ? (
-                <span className="font-display text-2xl font-semibold text-white/70">—</span>
-              ) : (
-                <Bone dark className="h-7 w-24" />
-              )}
-            </div>
-            {ledger.native && ledger.native.amount != null && (
-              <p className="mt-1 text-sm text-white/60">
-                Plus <span className="font-semibold text-white/80 tabular">{ledger.native.amount.toLocaleString('en-US', { maximumFractionDigits: 2 })} {ledger.native.coin}</span>, your account’s network minimum.
-              </p>
-            )}
-            {ledger.mainWalletOtherChain && (
-              <p className="mt-2 text-sm text-gold">Your main wallet is a Solana wallet. Stake-Sync runs on Stellar now: tap Switch wallet below and connect a Stellar wallet to add money and stake.</p>
-            )}
-            {elsewhere > 0 && (
-              <p className="mt-2 text-sm text-gold">
-                {usd(elsewhere, { cents: true })} is in your other {otherCount === 1 ? 'wallet' : 'wallets'}. Make {otherCount === 1 ? 'it' : 'one'} your main wallet below to use it.
-              </p>
-            )}
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button size="sm" variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10" onClick={() => setSheet('add')}>
-                <Plus size={16} /> Add USDC
-              </Button>
-              <Button size="sm" variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10" onClick={() => setSheet('withdraw')}>
-                <ArrowUpRight size={16} /> Withdraw USDC
-              </Button>
-            </div>
-          </div>
         </div>
 
         <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-3xl bg-line">
-          <Tile icon={<Lock size={16} />} label="In USDC challenges" value={ledger.locked} sub="USDC locked in escrow until settlement" />
+          <Tile icon={<Lock size={16} />} label="In challenges" value={ledger.creditsLocked} sub="Staked credits, back when you finish (less any penalties)" />
           <div data-claim-tile className="flex flex-col bg-surface p-5">
             <dt className="flex items-center gap-2 text-sm text-slate">
               <Trophy size={16} /> Ready to claim
@@ -250,8 +203,6 @@ export function Wallet() {
       )}
 
       {ledger.realMoney && <Credits onAsk={() => setSheet('request')} status={<CreditRequestStatus mine={creditRequests.data} />} />}
-
-      {ledger.realMoney && <LinkedWallets onAdd={() => setSheet('switch')} />}
 
       <section className="mt-10">
         <StakesByChallenge stakes={stakes} />
@@ -298,16 +249,6 @@ export function Wallet() {
               note="Withdrawable straight away"
               onClick={() => setSheet('buy-usdc')}
             />
-            {ledger.realMoney && (
-              <AddWay
-                icon={<WalletIcon size={18} />}
-                title="Fill your USDC wallet"
-                body="Your own Stellar wallet, for USDC challenges"
-                kind="usdc"
-                note="Stays USDC, not credits"
-                onClick={() => setSheet('add')}
-              />
-            )}
             <AddWay icon={<HandCoins size={18} />} title="Ask for free credits" body="25, 50 or 100, reviewed by the team" kind="welcome" note="Play money for welcome-credit challenges" onClick={() => setSheet('request')} />
           </ul>
           <Link to="/add-money" target="_blank" className="mt-3 inline-block text-sm font-semibold text-cobalt hover:underline">
@@ -324,11 +265,10 @@ export function Wallet() {
                   ['all', 'All'],
                   ['bought', 'Bought'],
                   ['welcome', 'Welcome'],
-                  ...(ledger.realMoney ? ([['usdc', 'USDC']] as const) : []),
                 ] as [Filter, string][]
               ).map(([k, l]) => {
                 const on = filter === k
-                const kind = k === 'bought' || k === 'welcome' ? CREDIT_KINDS[k] : null
+                const kind = k === 'all' ? null : CREDIT_KINDS[k]
                 return (
                   <button
                     key={k}
@@ -540,15 +480,15 @@ function ClaimRow({ claim, onClaimed }: { claim: Claim; onClaimed: () => void })
   )
 }
 
-/** Which money a history line moved: bought or welcome credits, or USDC (on-chain). */
-function rowKind(t: HistoryRow): Filter {
-  return t.currency === 'credits' ? (t.bucket ?? 'welcome') : 'usdc'
+/** Which credits a history line moved. */
+function rowKind(t: HistoryRow): 'bought' | 'welcome' {
+  return t.bucket ?? 'welcome'
 }
 
 function TxnRow({ t }: { t: HistoryRow }) {
   const incoming = t.amount > 0
   const kind = rowKind(t)
-  const style = kind === 'bought' || kind === 'welcome' ? CREDIT_KINDS[kind] : null
+  const style = CREDIT_KINDS[kind]
   const local = t.fiatAmount && t.fiatCurrency ? `${t.fiatAmount.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${t.fiatCurrency}` : null
   const when = new Date(t.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
   return (
@@ -563,15 +503,9 @@ function TxnRow({ t }: { t: HistoryRow }) {
           {t.status === 'failed' && <span className="text-sm text-miss">Didn’t go through</span>}
         </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate">
-          {style ? (
-            <span className={cx('inline-flex items-center gap-1 font-semibold', style.ink)}>
-              <style.Icon size={13} aria-hidden /> {style.short}
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1 font-semibold text-ink">
-              <WalletIcon size={13} aria-hidden /> USDC
-            </span>
-          )}
+          <span className={cx('inline-flex items-center gap-1 font-semibold', style.ink)}>
+            <style.Icon size={13} aria-hidden /> {style.short}
+          </span>
           <span aria-hidden>·</span>
           <span className="truncate">{[t.challenge ?? local, when].filter(Boolean).join(', ')}</span>
         </div>
@@ -583,7 +517,7 @@ function TxnRow({ t }: { t: HistoryRow }) {
           {crNum(Math.abs(t.amount))}
         </div>
         <div className="text-xs text-slate">
-          {kind === 'usdc' ? 'USDC' : Math.abs(t.amount) === 1 ? 'credit' : 'credits'}
+          {Math.abs(t.amount) === 1 ? 'credit' : 'credits'}
           {t.signature && (
             <span className="ml-1 tabular" title="Transaction record">
               · {t.signature.length > 16 ? `${t.signature.slice(0, 4)}…${t.signature.slice(-4)}` : t.signature}
@@ -660,13 +594,16 @@ function WithdrawSheet({ onClose }: { onClose: () => void }) {
   )
 }
 
-/** Money on the line in each challenge you're in: what it is, what's safe, and when it comes back. */
-function StakesByChallenge({ stakes }: { stakes: { c: Challenge; p: Participation }[] }) {
+/**
+ * Credits on the line in each challenge you're in: which kind, what's safe, and when it comes back.
+ * Everything runs on credits, so old on-chain USDC stakes aren't shown.
+ */
+function StakesByChallenge({ stakes: all }: { stakes: { c: Challenge; p: Participation }[] }) {
+  const stakes = all.filter(({ c, p }) => c.currency === 'credits' || p.stake === 0)
   const staked = stakes.filter(({ p }) => p.stake > 0)
-  const kindOf = (c: Challenge): Filter => (c.currency === 'credits' ? (c.creditPool ?? 'welcome') : 'usdc')
-  const total = (k: Filter) => staked.filter(({ c }) => kindOf(c) === k).reduce((n, { p }) => n + p.stake, 0)
+  const total = (k: 'bought' | 'welcome') => staked.filter(({ c }) => (c.creditPool ?? 'welcome') === k).reduce((n, { p }) => n + p.stake, 0)
   const atRisk = staked.reduce((n, { p }) => n + (p.penaltySoFar ?? 0), 0)
-  const totals = (['bought', 'welcome', 'usdc'] as const).filter((k) => total(k) > 0)
+  const totals = (['bought', 'welcome'] as const).filter((k) => total(k) > 0)
 
   return (
     <>
@@ -678,13 +615,13 @@ function StakesByChallenge({ stakes }: { stakes: { c: Challenge; p: Participatio
         {totals.length > 0 && (
           <dl className="flex flex-wrap gap-2">
             {totals.map((k) => {
-              const style = k === 'usdc' ? null : CREDIT_KINDS[k]
+              const style = CREDIT_KINDS[k]
               return (
-                <div key={k} className={cx('rounded-2xl px-4 py-2', style ? style.tile : 'bg-surface ring-1 ring-line')}>
-                  <dt className={cx('inline-flex items-center gap-1 text-xs font-semibold', style ? style.ink : 'text-slate')}>
-                    {style ? <style.Icon size={12} aria-hidden /> : <WalletIcon size={12} aria-hidden />} {style ? style.short : 'USDC'} staked
+                <div key={k} className={cx('rounded-2xl px-4 py-2', style.tile)}>
+                  <dt className={cx('inline-flex items-center gap-1 text-xs font-semibold', style.ink)}>
+                    <style.Icon size={12} aria-hidden /> {style.short} staked
                   </dt>
-                  <dd className="font-display text-lg font-semibold tabular">{k === 'usdc' ? usd(total(k), { cents: true }) : cr(total(k))}</dd>
+                  <dd className="font-display text-lg font-semibold tabular">{cr(total(k))}</dd>
                 </div>
               )
             })}
@@ -717,9 +654,8 @@ function StakesByChallenge({ stakes }: { stakes: { c: Challenge; p: Participatio
 }
 
 function StakeCard({ c, p }: { c: Challenge; p: Participation }) {
-  const credits = c.currency === 'credits'
   const pool = c.creditPool ?? 'welcome'
-  const style = credits && p.stake > 0 ? CREDIT_KINDS[pool] : null
+  const style = p.stake > 0 ? CREDIT_KINDS[pool] : null
   const end = new Date(c.startsAt)
   end.setDate(end.getDate() + c.durationDays)
   const started = p.today >= 1
@@ -737,12 +673,8 @@ function StakeCard({ c, p }: { c: Challenge; p: Participation }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         {p.stake === 0 ? (
           <span className="text-xs font-semibold text-slate">No stake</span>
-        ) : style ? (
-          <CreditPill kind={pool} note={false} className="px-2 py-0.5" />
         ) : (
-          <span className="inline-flex items-center gap-1 rounded-full bg-ground px-2 py-0.5 text-xs font-semibold">
-            <Lock size={12} aria-hidden /> USDC in escrow
-          </span>
+          <CreditPill kind={pool} note={false} className="px-2 py-0.5" />
         )}
         <span className={cx('text-xs font-semibold', dispute ? 'text-gold-ink' : p.leftAt ? 'text-miss' : 'text-slate')}>{status}</span>
       </div>
@@ -754,7 +686,7 @@ function StakeCard({ c, p }: { c: Challenge; p: Participation }) {
       <div className="mt-3 flex items-end justify-between gap-3">
         <div>
           <div className="text-xs text-slate">Staked</div>
-          <div className="font-display text-2xl font-bold tabular">{p.stake > 0 ? (credits ? cr(p.stake) : usd(p.stake, { cents: true })) : '—'}</div>
+          <div className="font-display text-2xl font-bold tabular">{p.stake > 0 ? cr(p.stake) : '—'}</div>
         </div>
         {p.stake > 0 && (
           <div className="text-right">
