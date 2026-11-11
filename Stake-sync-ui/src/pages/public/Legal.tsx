@@ -288,7 +288,7 @@ const terms: LegalSection[] = [
           challenge rules.
         </p>
         <p>
-          Some words aren’t allowed in chats; a message containing one isn’t posted and you’re asked to rephrase it. You can
+          Some words aren’t allowed in chats, organization messages or announcements; a message containing one isn’t posted and you’re asked to rephrase it. You can
           report a chat message or a member. When you report a message, our moderators see the whole conversation it was
           part of, as it was at that moment. The person you report isn’t told who reported them.
         </p>
