@@ -46,7 +46,7 @@ export function cr(n: number) {
 /** An amount in its own unit: USDC as dollars, credits as credits, anything else as that currency. */
 export function money(n: number, unit: string, opts: { compact?: boolean } = {}) {
   if (unit === 'USDC') return opts.compact ? usdShort(n) : usd(n, { cents: true })
-  if (unit === 'credits') return opts.compact ? `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 2, notation: Math.abs(n) >= 100_000 ? 'compact' : 'standard' }).format(n)} cr` : cr(n)
+  if (unit === 'credits' || unit === 'bought' || unit === 'welcome') return opts.compact ? `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 2, notation: Math.abs(n) >= 100_000 ? 'compact' : 'standard' }).format(n)} cr` : cr(n)
   try {
     return new Intl.NumberFormat('en-NG', { style: 'currency', currency: unit, notation: opts.compact && Math.abs(n) >= 100_000 ? 'compact' : 'standard', maximumFractionDigits: 2 }).format(n)
   } catch {
