@@ -287,6 +287,11 @@ const terms: LegalSection[] = [
           or suspend your account. Any effect on your funds is decided through the dispute and settlement process and the
           challenge rules.
         </p>
+        <p>
+          Some words aren’t allowed in chats; a message containing one isn’t posted and you’re asked to rephrase it. You can
+          report a chat message or a member. When you report a message, our moderators see the whole conversation it was
+          part of, as it was at that moment. The person you report isn’t told who reported them.
+        </p>
       </>
     ),
   },
@@ -459,7 +464,8 @@ const privacy: LegalSection[] = [
       <>
         <p>
           Your username, avatar, commitment score and achievements are visible on your profile. Other participants in a
-          challenge can see your progress on its leaderboard and your messages in its chat. You can make your profile
+          challenge can see your progress on its leaderboard and your messages in its chat. Stake-Sync moderators can read
+          challenge chats to keep them safe, handle reports and enforce these terms. You can make your profile
           private, hide active challenges, hide amounts staked and appear anonymously on leaderboards in your settings.
         </p>
         <p>

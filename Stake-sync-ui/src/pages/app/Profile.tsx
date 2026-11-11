@@ -1,9 +1,10 @@
-import { BadgeCheck, CalendarPlus, Check, Link2, Share2 } from 'lucide-react'
+import { BadgeCheck, CalendarPlus, Check, Flag, Link2, Share2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../../auth/context'
 import { CalendarReminderSheet } from '../../components/CalendarReminder'
 import { EditProfileSheet } from '../../components/EditProfile'
+import { ReportUserSheet } from '../../components/ReportUser'
 import { DayGrid } from '../../components/DayGrid'
 import { Tabs } from '../../components/Tabs'
 import { Sheet } from '../../components/Sheet'
@@ -107,6 +108,7 @@ function ProfileBody({ handle, own, remote }: { handle: string; own: boolean; re
   // Your own edits show at once; everyone else sees the saved theme.
   const theme = themeOf(own ? (session?.theme ?? remote.theme) : remote.theme)
   const [editing, setEditing] = useState(false)
+  const [reporting, setReporting] = useState(false)
 
   useMotion(() => {
     const el = root.current?.querySelector<HTMLElement>('[data-score]')
@@ -147,18 +149,25 @@ function ProfileBody({ handle, own, remote }: { handle: string; own: boolean; re
                 Edit profile
               </Button>
             ) : (
-              <Button
-                variant="secondary"
-                size="sm"
-                className="order-2 sm:order-3"
-                onClick={() => {
-                  void navigator.clipboard?.writeText(window.location.href)
-                  toast({ title: 'Profile link copied', inbox: false })
-                }}
-              >
-                <Share2 size={15} /> Share
-              </Button>
+              <div className="order-2 flex gap-2 sm:order-3">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(window.location.href)
+                    toast({ title: 'Profile link copied', inbox: false })
+                  }}
+                >
+                  <Share2 size={15} /> Share
+                </Button>
+                {session && (
+                  <Button variant="ghost" size="sm" className="text-slate hover:text-miss" onClick={() => setReporting(true)} aria-label={`Report @${handle}`}>
+                    <Flag size={15} /> Report
+                  </Button>
+                )}
+              </div>
             )}
+            {reporting && <ReportUserSheet handle={handle} name={person.name} onClose={() => setReporting(false)} />}
           </div>
 
           <dl className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line sm:grid-cols-4">
