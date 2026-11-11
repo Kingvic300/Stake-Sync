@@ -5,6 +5,8 @@ import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../../auth/context'
 import { AddMoneySheet } from '../../components/AddMoneySheet'
 import { BuyCreditsSheet } from '../../components/BuyCreditsSheet'
+import { CreditPill } from '../../components/CreditKind'
+import { CREDIT_KINDS } from '../../lib/creditKinds'
 import { CashOutSheet } from '../../components/CashOutSheet'
 import { CreditRequestSheet, CreditRequestStatus } from '../../components/CreditRequest'
 import { useCreditRequests } from '../../lib/creditRequests'
@@ -14,7 +16,7 @@ import { Button, Field, PageHeader } from '../../components/ui'
 import { useMine } from '../../data/useMine'
 import { useApiData } from '../../lib/useApiData'
 import { signAndSubmit, type SignBytes } from '../../wallet/sendUsdc'
-import { cx, cr, crNum, crShort, usd } from '../../lib/format'
+import { cx, cr, usd } from '../../lib/format'
 import { FEES } from '../../lib/fees'
 import { prefersMotion } from '../../lib/gsap'
 import { inputBase } from '../../lib/styles'
@@ -95,9 +97,9 @@ export function Wallet() {
       {!ledger.realMoney ? (
         <section className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
           <div className="rounded-3xl bg-ink p-6 text-white sm:p-8">
-            <div className="text-sm text-white/70">Bought credits</div>
+            <CreditPill kind="bought" dark />
             {ledger.ready ? (
-              <div className="mt-1 font-display text-5xl font-bold tabular sm:text-6xl" data-credits>
+              <div className="mt-2 font-display text-5xl font-bold tabular sm:text-6xl" data-credits>
                 {cr(ledger.creditsBought)}
               </div>
             ) : (
@@ -115,11 +117,12 @@ export function Wallet() {
                   )}
                   .
                 </div>
-                {ledger.creditsWelcome > 0 && (
-                  <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1 text-xs text-white/60">
-                    <span className="font-semibold text-white/80 tabular">{crNum(ledger.creditsWelcome)}</span> welcome credits, play money only
+                {ledger.held > 0 && ledger.heldUntil && (
+                  <div className="mt-2 text-sm text-white/70">
+                    {cr(ledger.held)} bought recently can be withdrawn from {new Date(ledger.heldUntil).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}.
                   </div>
                 )}
+                {ledger.creditsWelcome > 0 && <CreditPill kind="welcome" amount={ledger.creditsWelcome} dark className="mt-3" />}
               </>
             ) : (
               <Bone dark className="mt-2 h-4 w-72" />
@@ -155,42 +158,73 @@ export function Wallet() {
       ) : (
       <section className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div className="rounded-3xl bg-ink p-6 text-white sm:p-8">
-          <div className="text-sm text-white/70">Available balance</div>
+          {/* Bought credits lead: it's what members top up in naira or USDC and can withdraw. */}
+          <CreditPill kind="bought" dark />
           {ledger.ready ? (
-            <div className="mt-1 font-display text-5xl font-bold tabular sm:text-6xl" data-available>
-              {crShort(ledger.available)}
+            <div className="mt-2 font-display text-5xl font-bold tabular sm:text-6xl" data-credits>
+              {cr(ledger.creditsBought)}
             </div>
-          ) : ledger.failed ? (
-            <div className="mt-1 font-display text-5xl font-bold text-white/70 sm:text-6xl">—</div>
           ) : (
             <Bone dark className="mt-2 h-14 w-56" />
           )}
-          <div className="text-sm text-white/70">Ready to stake or withdraw.</div>
-          {ledger.native && ledger.native.amount != null && (
-            <p className="mt-2 text-sm text-white/70">
-              <span className="font-semibold text-white tabular">{ledger.native.amount.toLocaleString('en-US', { maximumFractionDigits: 2 })} {ledger.native.coin}</span> in your wallet too. Stake-Sync pays network fees, so it’s only your account’s minimum.
-            </p>
-          )}
-          {ledger.mainWalletOtherChain && (
-            <p className="mt-2 text-sm text-gold">Your main wallet is a Solana wallet. Stake-Sync runs on Stellar now: tap Switch wallet below and connect a Stellar wallet to add money and stake.</p>
-          )}
-          {elsewhere > 0 && (
-            <p className="mt-2 text-sm text-gold">
-              {usd(elsewhere, { cents: true })} is in your other {otherCount === 1 ? 'wallet' : 'wallets'}. Make {otherCount === 1 ? 'it' : 'one'} your main wallet below to use it.
-            </p>
-          )}
-          <div className="mt-8 flex flex-wrap gap-2">
-            <Button variant="gold" onClick={() => setSheet('add')}>
-              <Plus size={18} /> Add money
+          <div className="mt-1 text-sm text-white/70">
+            Yours to stake in bought-credit challenges or withdraw to your bank.
+            {ledger.held > 0 && ledger.heldUntil && ` ${cr(ledger.held)} bought recently can be withdrawn from ${new Date(ledger.heldUntil).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}.`}
+          </div>
+          {ledger.creditsWelcome > 0 && <CreditPill kind="welcome" amount={ledger.creditsWelcome} dark className="mt-3" />}
+          <div className="mt-6 flex flex-wrap gap-2">
+            <Button variant="gold" onClick={() => setSheet('buy')}>
+              <Plus size={18} /> Buy credits
             </Button>
-            <Button variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10" onClick={() => setSheet('withdraw')}>
-              <ArrowUpRight size={18} /> Withdraw
-            </Button>
+            {ledger.cashable > 0 && (
+              <Button variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10" onClick={() => setSheet('cashout')}>
+                <ArrowUpRight size={18} /> Withdraw credits
+              </Button>
+            )}
+          </div>
+
+          {/* The USDC wallet is a different balance: on-chain, for USDC challenges. */}
+          <div className="mt-7 border-t border-white/10 pt-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-sm text-white/70">
+                <WalletIcon size={15} aria-hidden /> USDC wallet, for USDC challenges
+              </span>
+              {ledger.ready ? (
+                <span className="font-display text-2xl font-semibold tabular" data-available>
+                  {usd(ledger.available, { cents: true })}
+                </span>
+              ) : ledger.failed ? (
+                <span className="font-display text-2xl font-semibold text-white/70">—</span>
+              ) : (
+                <Bone dark className="h-7 w-24" />
+              )}
+            </div>
+            {ledger.native && ledger.native.amount != null && (
+              <p className="mt-1 text-sm text-white/60">
+                Plus <span className="font-semibold text-white/80 tabular">{ledger.native.amount.toLocaleString('en-US', { maximumFractionDigits: 2 })} {ledger.native.coin}</span>, your account’s network minimum.
+              </p>
+            )}
+            {ledger.mainWalletOtherChain && (
+              <p className="mt-2 text-sm text-gold">Your main wallet is a Solana wallet. Stake-Sync runs on Stellar now: tap Switch wallet below and connect a Stellar wallet to add money and stake.</p>
+            )}
+            {elsewhere > 0 && (
+              <p className="mt-2 text-sm text-gold">
+                {usd(elsewhere, { cents: true })} is in your other {otherCount === 1 ? 'wallet' : 'wallets'}. Make {otherCount === 1 ? 'it' : 'one'} your main wallet below to use it.
+              </p>
+            )}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button size="sm" variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10" onClick={() => setSheet('add')}>
+                <Plus size={16} /> Add USDC
+              </Button>
+              <Button size="sm" variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10" onClick={() => setSheet('withdraw')}>
+                <ArrowUpRight size={16} /> Withdraw USDC
+              </Button>
+            </div>
           </div>
         </div>
 
         <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-3xl bg-line">
-          <Tile icon={<Lock size={16} />} label="In challenges" value={ledger.locked} sub="Locked in escrow until settlement" />
+          <Tile icon={<Lock size={16} />} label="In USDC challenges" value={ledger.locked} sub="USDC locked in escrow until settlement" />
           <div data-claim-tile className="flex flex-col bg-surface p-5">
             <dt className="flex items-center gap-2 text-sm text-slate">
               <Trophy size={16} /> Ready to claim
@@ -210,7 +244,7 @@ export function Wallet() {
       </section>
       )}
 
-      {ledger.realMoney && <Credits onAsk={() => setSheet('request')} onBuy={() => setSheet('buy')} onCashOut={() => setSheet('cashout')} status={<CreditRequestStatus mine={creditRequests.data} />} />}
+      {ledger.realMoney && <Credits onAsk={() => setSheet('request')} status={<CreditRequestStatus mine={creditRequests.data} />} />}
 
       {ledger.realMoney && <LinkedWallets onAdd={() => setSheet('switch')} />}
 
@@ -379,53 +413,23 @@ export function Wallet() {
 }
 
 /** Welcome credits: play money for credit challenges, kept apart from USDC. */
-function Credits({ onAsk, onBuy, onCashOut, status }: { onAsk: () => void; onBuy: () => void; onCashOut: () => void; status: ReactNode }) {
+function Credits({ onAsk, status }: { onAsk: () => void; status: ReactNode }) {
   const ledger = useLedger()
+  const welcome = CREDIT_KINDS.welcome
   return (
-    <section className="mt-5 flex flex-col gap-4 rounded-3xl bg-gold-soft p-6 sm:flex-row sm:items-center sm:p-8">
+    <section className={cx('mt-5 flex flex-col gap-4 rounded-3xl p-6 sm:flex-row sm:items-center sm:p-7', welcome.tile)}>
       <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-surface text-gold-ink">
-        <Coins size={22} />
+        <welcome.Icon size={22} />
       </span>
       <div className="min-w-0 flex-1">
-        <div className="text-sm font-semibold text-gold-ink">Credits</div>
-        {ledger.ready ? (
-          // Two kinds that never mix: bought (paid for, withdrawable) and welcome (play money).
-          <dl className="mt-1 flex flex-wrap gap-x-8 gap-y-2">
-            <div>
-              <dt className="text-sm text-gold-ink">Bought</dt>
-              <dd className="font-display text-3xl font-bold tabular" data-credits>
-                {cr(ledger.creditsBought)}
-              </dd>
-              {ledger.held > 0 && ledger.heldUntil && (
-                <dd className="text-sm text-gold-ink">
-                  {cr(ledger.held)} withdrawable from {new Date(ledger.heldUntil).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
-                </dd>
-              )}
-            </div>
-            <div>
-              <dt className="text-sm text-gold-ink">Welcome (play money)</dt>
-              <dd className="font-display text-3xl font-bold tabular">{cr(ledger.creditsWelcome)}</dd>
-            </div>
-          </dl>
-        ) : (
-          <Bone className="mt-1 h-9 w-32" />
-        )}
-        <p className="mt-1 text-sm text-gold-ink">
-          {ledger.creditsLocked > 0 && `${cr(ledger.creditsLocked)} more is staked in challenges. `}
-          Stake them on credit challenges; anything you win comes back as credits. Bought credits, and what you win with them, can be withdrawn to your bank; welcome credits can’t.
-          Buy more in naira by card or bank transfer.
+        <CreditPill kind="welcome" className="bg-surface" />
+        {ledger.ready ? <div className="mt-2 font-display text-3xl font-bold tabular">{cr(ledger.creditsWelcome)}</div> : <Bone className="mt-2 h-9 w-32" />}
+        <p className={cx('mt-1 text-sm', welcome.ink)}>
+          Free credits to practise with in welcome-credit challenges. What you win with them stays welcome credits. They can’t be withdrawn, sent or used in bought-credit challenges.
         </p>
         {status}
       </div>
       <div className="flex shrink-0 flex-wrap gap-2">
-        <Button onClick={onBuy}>
-          <Plus size={18} /> Buy credits
-        </Button>
-        {ledger.cashable > 0 && (
-          <Button variant="secondary" onClick={onCashOut}>
-            Withdraw credits
-          </Button>
-        )}
         <Button variant="secondary" onClick={onAsk}>
           <HandCoins size={18} /> Ask for credits
         </Button>
@@ -475,6 +479,8 @@ interface HistoryRow {
   fiatCurrency?: string | null
   detail?: string | null
   currency?: 'usd' | 'credits'
+  /** Credits only: which kind moved */
+  bucket?: 'bought' | 'welcome'
 }
 
 interface Claim {
@@ -541,6 +547,7 @@ function TxnRow({ t }: { t: HistoryRow }) {
           {t.kind}
           {t.status === 'pending' && <span className="ml-2 text-sm font-normal text-gold-ink">Pending</span>}
           {t.status === 'failed' && <span className="ml-2 text-sm font-normal text-miss">Didn’t go through</span>}
+          {t.bucket && <CreditPill kind={t.bucket} note={false} className="ml-2 px-2 py-0.5 align-middle" />}
         </div>
         <div className="truncate text-sm text-slate">
           {[t.challenge ?? local, new Date(t.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })].filter(Boolean).join(', ')}

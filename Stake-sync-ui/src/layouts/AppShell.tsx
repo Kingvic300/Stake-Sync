@@ -1,10 +1,10 @@
-import { Building2, Compass, House, LayoutGrid, Plus, Trophy, Wallet } from 'lucide-react'
+import { Banknote, Building2, Compass, Gift, House, LayoutGrid, Plus, Trophy, Wallet } from 'lucide-react'
 import { Link, NavLink, Outlet } from 'react-router'
 import { FlaggedNotice } from '../components/AccountStanding'
 import { Logo } from '../components/Logo'
 import { ReconnectPrompt } from '../components/ReconnectPrompt'
 import { ScrollToTop } from '../components/ScrollToTop'
-import { cx, cr, crNum, crShort } from '../lib/format'
+import { cx, crNum } from '../lib/format'
 import { useLedger } from '../state/ledger-context'
 import { AccountMenu } from './AccountMenu'
 import { NotificationsMenu } from './NotificationsMenu'
@@ -23,8 +23,6 @@ const nav = [
 
 export function AppShell() {
   const ledger = useLedger()
-  // Bought credits lead: they're real money. Welcome credits are play money and stay in the Wallet.
-  const available = ledger.realMoney ? ledger.available : ledger.creditsBought
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -53,14 +51,22 @@ export function AppShell() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+            {/* Both kinds of credits, each in its own colour and icon: blue banknote = bought, gold gift = welcome. */}
             <Link
               to="/wallet"
-              aria-label={`${ledger.realMoney ? 'Balance' : 'Bought credits'} ${cr(available)}. Open wallet`}
-              title={ledger.realMoney ? cr(available) : `${crNum(available)} bought credits`}
-              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-surface px-3 text-sm sm:pr-4 font-semibold whitespace-nowrap ring-1 ring-line transition-shadow hover:ring-slate"
+              aria-label={`${crNum(ledger.creditsBought)} bought credits, ${crNum(ledger.creditsWelcome)} welcome credits. Open wallet`}
+              title={`${crNum(ledger.creditsBought)} bought credits (withdrawable) · ${crNum(ledger.creditsWelcome)} welcome credits (play money)`}
+              className="inline-flex h-10 shrink-0 items-center gap-2.5 rounded-full bg-surface px-3 text-sm font-semibold whitespace-nowrap ring-1 ring-line transition-shadow hover:ring-slate sm:pr-4"
             >
-              <span className="size-2 rounded-full bg-calm" aria-hidden />
-              <span className="tabular">{crShort(available)}</span>
+              <span className="inline-flex items-center gap-1 text-cobalt-deep">
+                <Banknote size={16} className="text-cobalt" aria-hidden />
+                <span className="tabular">{crNum(ledger.creditsBought)}</span>
+              </span>
+              <span className="h-4 w-px bg-line" aria-hidden />
+              <span className="inline-flex items-center gap-1 text-gold-ink">
+                <Gift size={15} className="text-gold" aria-hidden />
+                <span className="tabular">{crNum(ledger.creditsWelcome)}</span>
+              </span>
             </Link>
             <ThemeToggle />
             <NotificationsMenu />

@@ -1,6 +1,7 @@
 import { Check, Copy, Crosshair, Eye, Lock, Plus, Search, ShieldCheck, Snowflake, Swords, Trash2, Users, X } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { AddMoneySheet } from '../../components/AddMoneySheet'
+import { CreditPill } from '../../components/CreditKind'
 import { BuyCreditsSheet } from '../../components/BuyCreditsSheet'
 import { Strikes } from '../../components/DayGrid'
 import { Avatar, Button, Field, ProviderMark, Tag, Toggle } from '../../components/ui'
@@ -1627,12 +1628,12 @@ function StakeStep({ d, set, realMoney }: { d: Draft; set: SetFn; realMoney: boo
           <p className="mt-0.5 text-sm text-slate">Everyone stakes the same kind. The two never mix.</p>
           <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
             <Choice on={d.creditPool === 'welcome'} onClick={() => set('creditPool', 'welcome')}>
-              <span className="block font-semibold">Welcome credits</span>
-              <span className="text-sm text-slate">Free play money. Winnings stay welcome credits</span>
+              <CreditPill kind="welcome" />
+              <span className="mt-1.5 block text-sm text-slate">Free play money. Winnings stay welcome credits</span>
             </Choice>
             <Choice on={d.creditPool === 'bought'} onClick={() => set('creditPool', 'bought')}>
-              <span className="block font-semibold">Bought credits</span>
-              <span className="text-sm text-slate">Bought with naira or USDC. Winnings can be withdrawn, and joiners need a checked account</span>
+              <CreditPill kind="bought" />
+              <span className="mt-1.5 block text-sm text-slate">Bought with naira or USDC. Winnings can be withdrawn, and joiners need a checked account</span>
             </Choice>
           </div>
         </fieldset>

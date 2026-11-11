@@ -1,10 +1,11 @@
-import { ArrowUpRight, Check, Clock, Coins, Hourglass, KeyRound, Plus, Scale, TrendingUp } from 'lucide-react'
+import { ArrowUpRight, Check, Clock, Hourglass, KeyRound, Plus, Scale, TrendingUp, Wallet as WalletIcon } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../../auth/context'
 import { DayDot, Strikes } from '../../components/DayGrid'
 import { AddMoneySheet } from '../../components/AddMoneySheet'
 import { BuyCreditsSheet } from '../../components/BuyCreditsSheet'
+import { CreditPill } from '../../components/CreditKind'
 import { JoinCodeSheet } from '../../components/JoinCode'
 import { Button, Panel, ProviderMark } from '../../components/ui'
 import type { Challenge, Notice, Participation } from '../../data/types'
@@ -236,8 +237,8 @@ function Balance() {
       <div className="relative">
         {!ledger.realMoney ? (
           <>
-            <div className="text-sm text-white/70">Bought credits</div>
-            <div className="mt-1 font-display text-4xl font-bold tabular sm:text-5xl" data-credits>
+            <CreditPill kind="bought" dark />
+            <div className="mt-2 font-display text-4xl font-bold tabular sm:text-5xl" data-credits>
               {cr(ledger.creditsBought)}
             </div>
             <div className="text-sm text-white/70">Yours to stake or withdraw{ledger.creditsLocked > 0 ? `. ${cr(ledger.creditsLocked)} more staked in challenges` : ''}</div>
@@ -254,26 +255,25 @@ function Balance() {
           </>
         ) : (
           <>
-        <div className="text-sm text-white/70">Available balance</div>
-        <div className="mt-1 font-display text-4xl font-bold tabular sm:text-5xl" data-available>
-          {crShort(ledger.available)}
+        {/* Bought credits lead (what members top up and can withdraw); the USDC wallet is a separate line. */}
+        <CreditPill kind="bought" dark />
+        <div className="mt-2 font-display text-4xl font-bold tabular sm:text-5xl" data-credits>
+          {cr(ledger.creditsBought)}
         </div>
-        <div className="text-sm text-white/70">1 credit = 1 USDC</div>
+        <div className="text-sm text-white/70">
+          Yours to stake or withdraw{ledger.held > 0 && ledger.heldUntil ? `. ${cr(ledger.held)} withdrawable from ${new Date(ledger.heldUntil).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : ''}
+        </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          {ledger.credits > 0 && (
-            <Link to="/wallet" className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-sm font-semibold text-gold hover:bg-white/10">
-              <Coins size={14} /> {cr(ledger.credits)}
-            </Link>
-          )}
-          <button type="button" onClick={() => setBuying(true)} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold text-white/80 ring-1 ring-white/15 hover:bg-white/10">
-            Buy credits with naira
-          </button>
+          <WelcomeLine amount={ledger.creditsWelcome} inline />
+          <Link to="/wallet" className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold text-white/80 hover:bg-white/15" data-available>
+            <WalletIcon size={13} aria-hidden /> USDC wallet {crShort(ledger.available)}
+          </Link>
         </div>
         {buying && <BuyCreditsSheet onClose={() => setBuying(false)} />}
 
         <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-white/10 pt-5">
           <div>
-            <dt className="text-sm text-white/70">In challenges</dt>
+            <dt className="text-sm text-white/70">In USDC challenges</dt>
             <dd className="font-display text-xl font-semibold tabular">{cr(ledger.locked)}</dd>
           </div>
           <div>
@@ -285,18 +285,17 @@ function Balance() {
         </dl>
 
         <div className="mt-6 grid grid-cols-2 gap-2">
-          {ledger.claimable > 0 ? (
-            <Button variant="gold" onClick={claim}>
+          <Button variant="gold" onClick={() => setBuying(true)}>
+            Buy credits
+          </Button>
+          <Button variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10" onClick={() => setAdding(true)}>
+            Add USDC
+          </Button>
+          {ledger.claimable > 0 && (
+            <Button variant="secondary" className="col-span-2" onClick={claim}>
               Claim {cr(ledger.claimable)}
             </Button>
-          ) : (
-            <Button variant="secondary" className="ring-0" to="/wallet">
-              Nothing to claim
-            </Button>
           )}
-          <Button variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10" onClick={() => setAdding(true)}>
-            Add money
-          </Button>
         </div>
         {adding && <AddMoneySheet onClose={() => setAdding(false)} />}
           </>
@@ -508,11 +507,7 @@ function Recommended() {
 }
 
 /** Welcome credits stay in the background: a small line under the bought balance. */
-function WelcomeLine({ amount }: { amount: number }) {
+function WelcomeLine({ amount, inline }: { amount: number; inline?: boolean }) {
   if (amount <= 0) return null
-  return (
-    <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1 text-xs text-white/60">
-      <span className="font-semibold text-white/80 tabular">{crNum(amount)}</span> welcome credits, play money only
-    </div>
-  )
+  return <CreditPill kind="welcome" amount={amount} dark className={inline ? undefined : 'mt-3'} />
 }

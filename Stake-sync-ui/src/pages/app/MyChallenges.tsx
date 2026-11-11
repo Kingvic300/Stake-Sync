@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { DayGrid, GridLegend, Strikes } from '../../components/DayGrid'
 import { CalendarReminderSheet } from '../../components/CalendarReminder'
 import { LeaveChallengeSheet } from '../../components/LeaveChallenge'
+import { CreditKindTag } from '../../components/ChallengeItem'
 import { PhotoProofSheet } from '../../components/ProofSheets'
 import { Sheet } from '../../components/Sheet'
 import { Tabs } from '../../components/Tabs'
@@ -155,6 +156,7 @@ function ChallengeProgress({ p, c, hosting, onChanged }: { p: Participation; c: 
               <ProviderMark key={pr} provider={pr} size={14} />
             ))}
             {c.org?.name ?? c.category}
+            <CreditKindTag c={c} />
             {hosting && (
               <span className="ml-1">
                 <Tag tone="ink">You host this</Tag>

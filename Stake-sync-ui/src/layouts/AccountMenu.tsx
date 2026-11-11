@@ -20,8 +20,6 @@ export function AccountMenu() {
   const button = useRef<HTMLButtonElement>(null)
   const { session, signOut } = useAuth()
   const ledger = useLedger()
-  // Bought credits lead: they're real money. Welcome credits are play money and stay in the Wallet.
-  const available = ledger.realMoney ? ledger.available : ledger.creditsBought
   const [theme, setTheme] = useState<ThemePref>(getThemePref)
   useEffect(() => onThemeChange(() => setTheme(getThemePref())), [])
   const navigate = useNavigate()
@@ -120,7 +118,7 @@ export function AccountMenu() {
             <Item to={`/u/${handle}`} icon={<User size={18} />} onClick={close}>
               Your profile
             </Item>
-            <Item to="/wallet" icon={<Wallet size={18} />} onClick={close} trail={<span className="text-sm text-slate tabular">{cr(available)}</span>}>
+            <Item to="/wallet" icon={<Wallet size={18} />} onClick={close} trail={<span className="text-sm text-slate tabular" title="Bought credits">{cr(ledger.creditsBought)}</span>}>
               Wallet
             </Item>
             <Item to="/leaderboard" icon={<Trophy size={18} />} onClick={close}>

@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import type { Challenge } from '../data/types'
 import { compact, cx, relative, cr, plural } from '../lib/format'
 import { creditKind, stakeLabel } from '../lib/styles'
+import { CreditPill } from './CreditKind'
 import { ProviderMark, Tag } from './ui'
 
 /**
@@ -12,23 +13,7 @@ import { ProviderMark, Tag } from './ui'
 export function CreditKindTag({ c, dark }: { c: Pick<Challenge, 'currency' | 'creditPool' | 'stakeMode'>; dark?: boolean }) {
   const kind = c.stakeMode === 'none' ? null : creditKind(c)
   if (!kind) return null
-  return (
-    <span
-      title={kind.note}
-      className={cx(
-        'inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap',
-        kind.kind === 'bought'
-          ? dark
-            ? 'bg-cobalt/25 text-white'
-            : 'bg-cobalt-soft text-cobalt-deep'
-          : dark
-            ? 'bg-gold/20 text-gold'
-            : 'bg-gold-soft text-gold-ink',
-      )}
-    >
-      {kind.label}
-    </span>
-  )
+  return <CreditPill kind={kind.kind} dark={dark} note={false} className="px-2 py-0.5" />
 }
 
 function timing(c: Challenge) {

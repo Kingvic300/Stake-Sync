@@ -10,6 +10,7 @@ import { Strikes } from '../../components/DayGrid'
 import { CalendarReminderSheet } from '../../components/CalendarReminder'
 import { CheckinSheet, FriendsSheet, HealthAppSheet, PhotoProofSheet, PostProofSheet } from '../../components/ProofSheets'
 import { AddMoneySheet } from '../../components/AddMoneySheet'
+import { CreditPill } from '../../components/CreditKind'
 import { ShareSheet } from '../../components/ShareSheet'
 import { Sheet } from '../../components/Sheet'
 import { Tabs } from '../../components/Tabs'
@@ -578,16 +579,7 @@ function JoinCard({ c, onJoin }: { c: Challenge; onJoin: () => void }) {
     <div className="hidden rounded-3xl bg-surface p-6 shadow-(--shadow-lift) lg:block">
       <div className="text-sm text-slate">Stake to join</div>
       <div className="mt-0.5 font-display text-4xl font-bold tabular">{stakeLabel(c, { amountOnly: true })}</div>
-      {kind && (
-        <span
-          className={cx(
-            'mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold',
-            kind.kind === 'bought' ? 'bg-cobalt-soft text-cobalt-deep' : 'bg-gold-soft text-gold-ink',
-          )}
-        >
-          {kind.label} · {kind.note}
-        </span>
-      )}
+      {kind && <CreditPill kind={kind.kind} className="mt-2" />}
       <p className="mt-2 text-sm text-slate">
         {kind
           ? `Paid from your ${kind.kind} credits and returned when you finish.${kind.kind === 'welcome' ? ' Bought credits can’t be used here.' : ' Welcome credits can’t be used here.'}`
