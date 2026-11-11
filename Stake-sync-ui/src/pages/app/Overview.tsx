@@ -221,6 +221,7 @@ function Balance() {
   const ledger = useLedger()
   const card = useRef<HTMLDivElement>(null)
   const [adding, setAdding] = useState(false)
+  const [buying, setBuying] = useState(false)
 
   const navigate = useNavigate()
 
@@ -258,11 +259,17 @@ function Balance() {
           {crShort(ledger.available)}
         </div>
         <div className="text-sm text-white/70">1 credit = 1 USDC</div>
-        {ledger.credits > 0 && (
-          <Link to="/wallet" className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-sm font-semibold text-gold hover:bg-white/10">
-            <Coins size={14} /> {cr(ledger.credits)}
-          </Link>
-        )}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {ledger.credits > 0 && (
+            <Link to="/wallet" className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-sm font-semibold text-gold hover:bg-white/10">
+              <Coins size={14} /> {cr(ledger.credits)}
+            </Link>
+          )}
+          <button type="button" onClick={() => setBuying(true)} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold text-white/80 ring-1 ring-white/15 hover:bg-white/10">
+            Buy credits with naira
+          </button>
+        </div>
+        {buying && <BuyCreditsSheet onClose={() => setBuying(false)} />}
 
         <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-white/10 pt-5">
           <div>

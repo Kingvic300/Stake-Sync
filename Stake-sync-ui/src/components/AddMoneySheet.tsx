@@ -5,6 +5,7 @@ import { useAuth, type WalletPath } from '../auth/context'
 import { cx } from '../lib/format'
 import { useLedger } from '../state/ledger-context'
 import { AddMoney } from './AddMoney'
+import { BuyCreditsSheet } from './BuyCreditsSheet'
 import { Sheet } from './Sheet'
 import { useToast } from '../toast/context'
 
@@ -52,6 +53,9 @@ function AddUsdc({ onClose, onAdded, need }: { onClose: () => void; onAdded?: (u
   const toast = useToast()
   const { session } = useAuth()
   const [path, setPath] = useState<WalletPath>(session?.walletPath ?? 'local')
+  // Naira can't become USDC here: Paystack holds it, and it buys credits for credit challenges instead.
+  const [naira, setNaira] = useState(false)
+  if (naira) return <BuyCreditsSheet onClose={onClose} />
   return (
     <Sheet title={need ? `Add at least $${need.toFixed(2)}` : 'Add money'} onClose={onClose}>
       <div className={cx('grid grid-cols-2 gap-1 rounded-xl bg-ground p-1')} role="tablist" aria-label="How to add money">
@@ -85,6 +89,13 @@ function AddUsdc({ onClose, onAdded, need }: { onClose: () => void; onAdded?: (u
             onClose()
           }}
         />
+      </div>
+      <div className="mt-6 rounded-2xl bg-ground p-4">
+        <p className="text-[15px] font-semibold">Paying in naira?</p>
+        <p className="mt-1 text-sm text-slate">Buy credits by card, bank transfer or USSD on Paystack. Credits are for credit challenges and can be withdrawn to your bank.</p>
+        <Button variant="secondary" size="sm" className="mt-3" onClick={() => setNaira(true)}>
+          <CreditCard size={16} /> Buy credits with naira
+        </Button>
       </div>
     </Sheet>
   )

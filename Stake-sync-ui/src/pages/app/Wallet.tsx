@@ -210,7 +210,7 @@ export function Wallet() {
       </section>
       )}
 
-      {ledger.realMoney && <Credits onAsk={() => setSheet('request')} status={<CreditRequestStatus mine={creditRequests.data} />} />}
+      {ledger.realMoney && <Credits onAsk={() => setSheet('request')} onBuy={() => setSheet('buy')} onCashOut={() => setSheet('cashout')} status={<CreditRequestStatus mine={creditRequests.data} />} />}
 
       {ledger.realMoney && <LinkedWallets onAdd={() => setSheet('switch')} />}
 
@@ -379,7 +379,7 @@ export function Wallet() {
 }
 
 /** Welcome credits: play money for credit challenges, kept apart from USDC. */
-function Credits({ onAsk, status }: { onAsk: () => void; status: ReactNode }) {
+function Credits({ onAsk, onBuy, onCashOut, status }: { onAsk: () => void; onBuy: () => void; onCashOut: () => void; status: ReactNode }) {
   const ledger = useLedger()
   return (
     <section className="mt-5 flex flex-col gap-4 rounded-3xl bg-gold-soft p-6 sm:flex-row sm:items-center sm:p-8">
@@ -397,11 +397,20 @@ function Credits({ onAsk, status }: { onAsk: () => void; status: ReactNode }) {
         )}
         <p className="mt-1 text-sm text-gold-ink">
           {ledger.creditsLocked > 0 && `${cr(ledger.creditsLocked)} more is staked in challenges. `}
-          Stake them on credit challenges; anything you win comes back as credits. Credits can’t be withdrawn or sent.
+          Stake them on credit challenges; anything you win comes back as credits. Bought credits, and what you win with them, can be withdrawn to your bank; welcome credits can’t.
+          Buy more in naira by card or bank transfer.
         </p>
         {status}
       </div>
       <div className="flex shrink-0 flex-wrap gap-2">
+        <Button onClick={onBuy}>
+          <Plus size={18} /> Buy credits
+        </Button>
+        {ledger.cashable > 0 && (
+          <Button variant="secondary" onClick={onCashOut}>
+            Withdraw credits
+          </Button>
+        )}
         <Button variant="secondary" onClick={onAsk}>
           <HandCoins size={18} /> Ask for credits
         </Button>
