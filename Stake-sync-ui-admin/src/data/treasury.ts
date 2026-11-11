@@ -1,25 +1,34 @@
-/** GET /admin/treasury. Money is in USD (USDC). */
-export interface Liquidity {
-  /** The platform's hot wallet: pays network fees and holds organization sponsor fees until challenges end. */
-  platformWallet: { address: string; explorer: string; usdc: number | null; sol: number | null; native?: 'XLM' | 'SOL' } | null
-  sponsorFeesHeld: { amount: number; count: number }
-  /** Whether the hot wallet's USDC covers the sponsor fees it holds; null if the balance couldn't be read. */
-  covered: boolean | null
-  purchasesPending: number
-  /** Card payments that didn't match their purchase and weren't credited. */
-  purchasesNeedingCheck: number
+/** Money for one payout currency: what moved, how many credits it was, and how many times. */
+export interface Flow {
+  /** Naira for NGN, dollars for USDC. */
+  amount: number
+  credits: number
+  count: number
 }
 
+export interface StellarWallet {
+  address: string
+  explorer: string
+  usdc: number | null
+  native?: number | null
+  coin?: 'XLM' | 'SOL'
+}
+
+/** GET /admin/treasury. The money behind bought credits. Credits are 1 credit = $1. */
 export interface Treasury {
-  cluster: string
-  chain?: 'solana' | 'stellar'
-  liquidity: Liquidity
-  /** `native` is the chain's own coin balance; `coin` names it (XLM on Stellar). */
-  wallet: { address: string; explorer: string; usdc: number | null; native?: number | null; coin?: 'XLM' | 'SOL' } | null
-  /** The escrow program's own settings; null until it's deployed and set up. */
-  program: { treasury: string; matches: boolean; admin: string; joinPercent: number; platformSharePercent: number; paused: boolean } | null
-  fees: { joinPercent: number; platformSharePercent: number }
-  totals: { allTime: number; last30: number; joinFees: number; forfeitShare: number; heldInEscrow: number; challenges: number }
-  monthly: { month: string; joinFees: number; forfeitShare: number }[]
-  recent: { id: string; title: string; settledAt: string | null; total: number; joinFees: number; forfeitShare: number; finishers: number }[]
+  network: string
+  /** Receives Stellar USDC for credits and pays USDC withdrawals. `native` is XLM for reserves and fees. */
+  wallet: StellarWallet | null
+  /** The platform's own Stellar account: signs automatically and pays network fees. */
+  platformWallet: StellarWallet | null
+  /** Naira in the Paystack account, which pays naira withdrawals. Null when it couldn't be read. */
+  naira: { paystack: number | null }
+  /** Bought credits the company owes members: in their balances, plus staked in running challenges. */
+  owed: { total: number; inBalances: number; inChallenges: number }
+  received: { ngn: Flow; usdc: Flow }
+  withdrawn: { ngn: Flow; usdc: Flow }
+  /** Withdrawals requested, approved or sending, not paid yet. */
+  waiting: { ngn: Flow; usdc: Flow }
+  checks: { purchasesPending: number; purchasesNeedingCheck: number; usdcCoversWaiting: boolean | null; ngnCoversWaiting: boolean | null }
+  recent: { at: string; kind: string; detail: string; direction: 'in' | 'out'; amount: number; currency: string; credits: number }[]
 }
