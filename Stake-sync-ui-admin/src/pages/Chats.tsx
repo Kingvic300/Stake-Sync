@@ -184,7 +184,7 @@ function WordsSheet({ onClose }: { onClose: () => void }) {
       }
     >
       <p className="text-[15px] text-slate">
-        A chat message containing any of these is refused, and the member is asked to rephrase it. Matching ignores case, accents, letter swaps like 0 for o, and stretched letters. Someone who tries 3 times in a day shows up in Reports.
+        A challenge chat message, organization message or organization announcement containing any of these is refused, and the person is asked to rephrase it. Matching ignores case, accents, letter swaps like 0 for o, and stretched letters. Someone who tries 3 times in a day shows up in Reports.
       </p>
       <label className="mt-4 block">
         <span className="text-sm font-semibold">One word or phrase per line</span>
