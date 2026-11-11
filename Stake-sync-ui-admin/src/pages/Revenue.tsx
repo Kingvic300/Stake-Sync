@@ -19,7 +19,7 @@ interface Series {
 }
 
 /** Up to three series per chart. Cobalt / gold / calm read apart for common colour-vision types; a table view is always offered. */
-const SWATCHES = ['bg-cobalt', 'bg-gold', 'bg-calm', 'bg-slate']
+const SWATCHES = ['bg-cobalt', 'bg-gold', 'bg-calm', 'bg-slate', 'bg-ink']
 
 const UNIT_META: Record<string, { title: string; icon: typeof Coins; blurb: string }> = {
   USDC: { title: 'Real money', icon: Coins, blurb: 'USDC paid to the treasury wallet by the escrow contract, plus organization sponsor fees.' },
@@ -42,6 +42,7 @@ function seriesFor(unit: Unit, monthly: RevenueData['monthly']): Series[] {
             { key: 'creditForfeit', label: 'Share of forfeits', values: pick((m) => m.creditForfeit) },
             { key: 'creditDuel', label: '1-on-1 winner fee', values: pick((m) => m.creditDuel ?? 0) },
             { key: 'creditSponsor', label: 'Sponsor fees', values: pick((m) => m.creditSponsor ?? 0) },
+            { key: 'withdrawalFee', label: 'Withdrawal fees', values: pick((m) => m.withdrawalFee ?? 0) },
           ]
         : [{ key: `card-${unit}`, label: 'Card sales', values: pick((m) => m.card[unit] ?? 0) }]
   return raw.map((s, i) => ({ ...s, swatch: SWATCHES[i] }))

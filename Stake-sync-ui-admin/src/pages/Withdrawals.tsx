@@ -13,8 +13,8 @@ import { timeAgo } from '../lib/time'
 import { useAdminApi } from '../lib/useAdminApi'
 import { useToast } from '../toast/context'
 
-type Status = 'requested' | 'approved' | 'sending' | 'paid' | 'rejected' | 'cancelled'
-type Tab = 'open' | 'paid' | 'rejected' | 'cancelled'
+type Status = 'requested' | 'approved' | 'sending' | 'paid' | 'rejected' | 'cancelled' | 'reversed'
+type Tab = 'open' | 'paid' | 'rejected' | 'cancelled' | 'reversed'
 
 interface WithdrawalRow {
   id: string
@@ -23,6 +23,8 @@ interface WithdrawalRow {
   status: Status
   currency: 'NGN' | 'USDC'
   credits: number
+  /** Withdrawal fee in credits, part of `credits` */
+  fee?: number
   rate: number
   amount: string
   to: string
@@ -40,11 +42,26 @@ interface WithdrawalRow {
   decidedBy: string | null
 }
 
+type FxProblem = 'feed_stale' | 'below_market' | 'above_market' | null
+
 interface Config {
   rates: { ngnPerCreditSell: number | null; ngnPerCreditBuy?: number | null }
-  limits: { minUsd: number; dailyMaxUsd: number; dualApprovalUsd: number; cooldownHours: number }
+  limits: { minUsd: number; dailyMaxUsd: number; dualApprovalUsd: number; cooldownHours: number; feeBps: number; feeMinUsd: number }
   /** Paystack Transfers switched on: approved naira withdrawals can be sent from here. */
   paystackTransfers?: boolean
+  /** Market USD/NGN. Naira buying pauses if the buy rate is too far under it, naira payouts if the payout rate is too far over. */
+  fx?: { market: number | null; lastRate: number | null; fetchedAt: string | null; stale: boolean; marginPct: number; buyProblem: FxProblem; sellProblem: FxProblem }
+}
+
+/** Why naira buying or payouts are paused, or null. */
+function fxWarning(fx: Config['fx']) {
+  if (!fx) return null
+  if (fx.stale) return 'No fresh USD/NGN rate for 24 hours: naira buying and payouts are paused until the feed is back.'
+  const parts = [
+    fx.buyProblem === 'below_market' && `the buy rate is more than ${fx.marginPct}% under market, so naira buying is paused`,
+    fx.sellProblem === 'above_market' && `the payout rate is more than ${fx.marginPct}% over market, so naira payouts are paused`,
+  ].filter(Boolean)
+  return parts.length ? `Update the rates: ${parts.join('; ')}.` : null
 }
 
 const tabs: [Tab, string][] = [
@@ -52,6 +69,7 @@ const tabs: [Tab, string][] = [
   ['paid', 'Paid'],
   ['rejected', 'Rejected'],
   ['cancelled', 'Cancelled'],
+  ['reversed', 'Came back'],
 ]
 
 /**
@@ -111,10 +129,13 @@ export function Withdrawals() {
         }
       />
 
+      {config && fxWarning(config.fx) && <p className="mb-3 rounded-2xl bg-gold-soft p-4 text-[15px] text-gold-ink">{fxWarning(config.fx)}</p>}
       {config && (
-        <dl className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line sm:grid-cols-5">
+        <dl className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line sm:grid-cols-4 xl:grid-cols-7">
           {[
             ['Naira per credit', config.rates.ngnPerCreditSell ? `₦${config.rates.ngnPerCreditSell.toLocaleString('en')} out${config.rates.ngnPerCreditBuy ? `, ₦${config.rates.ngnPerCreditBuy.toLocaleString('en')} in` : ''}` : 'Not set: naira closed'],
+            ['Market, per $', config.fx?.market ? `₦${config.fx.market.toLocaleString('en', { maximumFractionDigits: 2 })}` : config.fx?.lastRate ? `₦${config.fx.lastRate.toLocaleString('en', { maximumFractionDigits: 2 })} (stale)` : 'Unknown'],
+            ['Fee', `${config.limits.feeBps / 100}%, at least ${cr(config.limits.feeMinUsd)}`],
             ['Smallest', cr(config.limits.minUsd)],
             ['Per person a day', cr(config.limits.dailyMaxUsd)],
             ['Two admins from', cr(config.limits.dualApprovalUsd)],
@@ -167,7 +188,9 @@ export function Withdrawals() {
                     <div className="text-right">
                       <div className="font-display text-2xl font-bold tabular">{r.amount}</div>
                       <div className="text-sm text-slate">
-                        {cr(r.credits)}{r.currency === 'NGN' ? ` at ₦${r.rate.toLocaleString('en')}` : ''}, asked {timeAgo(r.createdAt)}
+                        {cr(r.credits)}
+                        {r.fee ? ` less ${cr(r.fee)} fee` : ''}
+                        {r.currency === 'NGN' ? ` at ₦${r.rate.toLocaleString('en')}` : ''}, asked {timeAgo(r.createdAt)}
                       </div>
                     </div>
                   </div>
@@ -220,7 +243,8 @@ export function Withdrawals() {
                         {r.status === 'sending' && `Sending through Paystack. Reference ${r.reference}`}
                         {r.status === 'paid' && `Paid${r.paidAt ? ` ${timeAgo(r.paidAt)}` : ''}${r.decidedBy ? ` by ${r.decidedBy}` : ''}. Reference ${r.reference}`}
                         {r.status === 'rejected' && `Rejected${r.decidedBy ? ` by ${r.decidedBy}` : ''}. “${r.note}”`}
-                        {r.status === 'cancelled' && 'Cancelled by the member'}
+                        {r.status === 'cancelled' && (r.note?.startsWith('Cancelled: payment') ? r.note : 'Cancelled by the member')}
+                        {r.status === 'reversed' && 'The bank sent the transfer back after it was paid. The credits went back to the member.'}
                       </p>
                     )}
                   </div>
@@ -256,7 +280,7 @@ export function Withdrawals() {
   )
 }
 
-const statusLabel: Record<Status, string> = { requested: 'Waiting for approval', approved: 'Approved, send it', sending: 'Sending', paid: 'Paid', rejected: 'Rejected', cancelled: 'Cancelled' }
+const statusLabel: Record<Status, string> = { requested: 'Waiting for approval', approved: 'Approved, send it', sending: 'Sending', paid: 'Paid', rejected: 'Rejected', cancelled: 'Cancelled', reversed: 'Came back' }
 
 function Destination({ row }: { row: WithdrawalRow }) {
   const toast = useToast()
@@ -343,6 +367,8 @@ function ConfigSheet({ config, onClose, onDone }: { config: Config; onClose: () 
   const [rate, setRate] = useState(config.rates.ngnPerCreditSell ? String(config.rates.ngnPerCreditSell) : '')
   const [buy, setBuy] = useState(config.rates.ngnPerCreditBuy ? String(config.rates.ngnPerCreditBuy) : '')
   const [limits, setLimits] = useState(config.limits)
+  const fx = config.fx
+  const range = fx?.market ? { floor: Math.ceil(fx.market * (1 - fx.marginPct / 100)), ceiling: Math.floor(fx.market * (1 + fx.marginPct / 100)) } : null
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const rateNum = Number(rate)
@@ -350,7 +376,8 @@ function ConfigSheet({ config, onClose, onDone }: { config: Config; onClose: () 
   const buyChanged = buy !== '' && buyNum !== (config.rates.ngnPerCreditBuy ?? null)
   const rateChanged = (rate !== '' && rateNum !== config.rates.ngnPerCreditSell) || buyChanged
   const limitsChanged = (Object.keys(limits) as (keyof Config['limits'])[]).some((k) => limits[k] !== config.limits[k])
-  const ok = reason.trim().length >= 3 && (rateChanged || limitsChanged) && (!rateChanged || rateNum >= 1) && (!buy || buyNum >= rateNum)
+  const outOfRange = Boolean(range && ((rate !== '' && rateNum > range.ceiling) || (buy !== '' && buyNum < range.floor)))
+  const ok = reason.trim().length >= 3 && (rateChanged || limitsChanged) && (!rateChanged || rateNum >= 1) && (!buy || buyNum >= rateNum) && !outOfRange
 
   async function submit() {
     if (!ok) return
@@ -386,6 +413,16 @@ function ConfigSheet({ config, onClose, onDone }: { config: Config; onClose: () 
       }
     >
       <div className="space-y-5">
+        <p className="rounded-2xl bg-ground p-4 text-sm">
+          {range && fx?.market ? (
+            <>
+              Market rate: <span className="font-semibold tabular">₦{fx.market.toLocaleString('en', { maximumFractionDigits: 2 })}</span> per dollar. Keep the payout rate at most{' '}
+              <span className="font-semibold tabular">₦{range.ceiling.toLocaleString('en')}</span> and the buy rate at least <span className="font-semibold tabular">₦{range.floor.toLocaleString('en')}</span> ({fx.marginPct}% either side), or naira payouts or buying pause.
+            </>
+          ) : (
+            'No fresh market rate right now. Rates still save, but naira buying and payouts stay paused until the USD/NGN feed is back.'
+          )}
+        </p>
         <label className="block">
           <span className="text-sm font-semibold">Naira paid per credit</span>
           <span className="mt-0.5 block text-sm text-slate">Keep it below what a credit costs to buy, so the gap covers converting USDC to naira. USDC is always 1 credit = 1 USDC.</span>
@@ -400,6 +437,12 @@ function ConfigSheet({ config, onClose, onDone }: { config: Config; onClose: () 
         {num('dailyMaxUsd', 'Most per person in 24 hours, in credits', 'Counts everything not rejected or cancelled.')}
         {num('dualApprovalUsd', 'Two admins from, $', 'At or above this, a second admin has to approve.')}
         {num('cooldownHours', 'New payout details wait, hours', 'Protects people whose account was taken over.')}
+        {num('feeBps', 'Withdrawal fee, basis points', '150 = 1.5%. Taken from the amount withdrawn.')}
+        <label className="block">
+          <span className="text-sm font-semibold">Smallest withdrawal fee, in credits</span>
+          <span className="mt-0.5 block text-sm text-slate">The fee is never less than this, e.g. 0.50.</span>
+          <input type="number" inputMode="decimal" min={0} step="0.01" value={limits.feeMinUsd} onChange={(e) => setLimits({ ...limits, feeMinUsd: Math.max(0, Math.round(Number(e.target.value) * 100) / 100) })} className={cx(inputClass, 'mt-2 tabular')} />
+        </label>
         <label className="block">
           <span className="text-sm font-semibold">Reason</span>
           <span className="mt-0.5 block text-sm text-slate">Kept in the audit log.</span>

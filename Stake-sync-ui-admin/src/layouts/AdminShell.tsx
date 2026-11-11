@@ -1,5 +1,6 @@
 import {
   Banknote,
+  Undo2,
   BadgeCheck,
   Building2,
   Camera,
@@ -70,6 +71,7 @@ function useNav(): { title: string; items: NavItem[] }[] {
   const creditRequests = useAdminApi<{ id: string }[]>('/admin/credit-requests?status=pending').data
   const appeals = useAdminApi<{ id: string }[]>(seesAppeals ? '/admin/appeals?status=pending' : null).data
   const withdrawals = useAdminApi<{ status: string }[]>(seesFinance ? '/admin/withdrawals?status=open' : null).data
+  const refunds = useAdminApi<{ id: string }[]>(seesFinance ? '/admin/refund-cases?status=open' : null).data
   return [
     { title: '', items: [{ to: '/', label: 'Overview', icon: Gauge }] },
     {
@@ -80,7 +82,12 @@ function useNav(): { title: string; items: NavItem[] }[] {
         ...(seesReports ? [{ to: '/reports', label: 'Reports', icon: Flag, count: reports.length }] : []),
         { to: '/approvals', label: 'Approvals', icon: KeyRound, count: approvals.length },
         { to: '/credit-requests', label: 'Credit requests', icon: HandCoins, count: creditRequests?.length ?? 0 },
-        ...(seesFinance ? [{ to: '/withdrawals', label: 'Withdrawals', icon: Banknote, count: withdrawals?.length ?? 0 }] : []),
+        ...(seesFinance
+          ? [
+              { to: '/withdrawals', label: 'Withdrawals', icon: Banknote, count: withdrawals?.length ?? 0 },
+              { to: '/refunds', label: 'Refunds', icon: Undo2, count: refunds?.length ?? 0 },
+            ]
+          : []),
       ],
     },
     {
