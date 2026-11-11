@@ -21,6 +21,8 @@ export interface Tokens {
 
 interface SessionBinding {
   get: () => Tokens | null
+  /** The tokens saved in storage, which another tab may have refreshed. */
+  stored?: () => Tokens | null
   update: (t: Required<Tokens>) => void
   expire: () => void
 }
@@ -34,20 +36,36 @@ export function bindSession(b: SessionBinding) {
 
 let refreshing: Promise<boolean> | null = null
 
+/**
+ * Swaps the refresh token for new tokens. Admin tabs share one sign-in, and each refresh token works
+ * once (reusing one ends the session), so tabs take turns under a browser lock, and a tab that finds
+ * a newer token saved by another tab uses that instead of refreshing again.
+ */
+async function refreshOnce() {
+  const mine = binding?.get()?.refreshToken
+  const saved = binding?.stored?.()
+  if (saved?.refreshToken && saved.accessToken && saved.refreshToken !== mine) {
+    binding?.update({ accessToken: saved.accessToken, refreshToken: saved.refreshToken })
+    return true
+  }
+  if (!mine) return false
+  try {
+    const r = await fetch(`${BASE}/auth/refresh`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: mine }) })
+    if (!r.ok) return false
+    const j = (await r.json()) as { accessToken: string; refreshToken: string }
+    binding?.update({ accessToken: j.accessToken, refreshToken: j.refreshToken })
+    return true
+  } catch {
+    return false
+  }
+}
+
 async function refresh() {
-  const rt = binding?.get()?.refreshToken
-  if (!rt) return false
-  refreshing ??= fetch(`${BASE}/auth/refresh`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: rt }) })
-    .then(async (r) => {
-      if (!r.ok) return false
-      const j = (await r.json()) as { accessToken: string; refreshToken: string }
-      binding?.update({ accessToken: j.accessToken, refreshToken: j.refreshToken })
-      return true
-    })
-    .catch(() => false)
-    .finally(() => {
-      refreshing = null
-    })
+  if (!binding?.get()?.refreshToken) return false
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
+  refreshing ??= (locks ? locks.request('stakesync-admin-refresh', refreshOnce) : refreshOnce()).finally(() => {
+    refreshing = null
+  })
   return refreshing
 }
 
