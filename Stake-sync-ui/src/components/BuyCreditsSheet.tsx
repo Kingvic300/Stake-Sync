@@ -185,7 +185,7 @@ function Bank({ info, onChange }: { info: DepositInfo['bank']; onChange: () => v
     return (
       <div>
         <p className="text-[15px]">Get your own account number, then pay into it by bank transfer from any Nigerian bank. Credits are added when the money lands, usually within minutes.</p>
-        <p className="mt-3 text-sm text-slate">{naira(price)} buys 1 credit ($1).</p>
+        <p className="mt-3 text-sm text-slate">{naira(price)} buys 1 credit ($1). Credits bought by bank transfer can be staked at once and withdrawn after 7 days.</p>
         <Button className="mt-5 w-full" busy={create.busy} onClick={() => void create.run()}>
           Get my account number
         </Button>
@@ -209,7 +209,7 @@ function Bank({ info, onChange }: { info: DepositInfo['bank']; onChange: () => v
         )}
       </div>
       <p className="mt-3 text-sm text-slate">
-        {naira(price)} = 1 credit. For example, {naira(price * 10)} adds 10 credits. You’ll get a notification when they’re in.
+        {naira(price)} = 1 credit. For example, {naira(price * 10)} adds 10 credits. You’ll get a notification when they’re in. You can stake them at once; withdrawing them opens after 7 days.
       </p>
     </div>
   )
@@ -376,6 +376,11 @@ function OtherChains({ info, onChange }: { info: NonNullable<DepositInfo['wallet
           ))}
         </div>
       </fieldset>
+      {chain.kind === 'evm' && (
+        <p className="mt-4 rounded-2xl bg-gold-soft p-4 text-[15px] text-gold-ink">
+          Use a regular wallet such as MetaMask, Trust or Rabby. Payments from smart wallets (Coinbase Smart Wallet, Safe) can’t be matched to your account and need a manual refund.
+        </p>
+      )}
       <div className="mt-5">
         <Suspense fallback={<Bone className="h-64 w-full" />}>
           {chain.kind === 'solana' ? <PayFromSolana key={chain.id} chain={chain} tag={info.tag} /> : <PayFromEvm key={chain.id} chain={chain} tag={info.tag} />}
@@ -416,7 +421,7 @@ function Card({ info }: { info: CardInfo }) {
       <Button className="mt-5 w-full" busy={busy} disabled={!ok} onClick={() => void pay()}>
         Pay {info.currency === 'USD' ? `$${total.toFixed(2)}` : naira(total)}
       </Button>
-      <p className="mt-3 text-sm text-slate">You’ll pay on Paystack’s secure page, then come straight back here.</p>
+      <p className="mt-3 text-sm text-slate">You’ll pay on Paystack’s secure page, then come straight back here. Credits bought by card can be staked at once and withdrawn after 14 days.</p>
     </div>
   )
 }

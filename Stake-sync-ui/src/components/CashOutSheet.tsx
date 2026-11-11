@@ -26,9 +26,11 @@ interface PayoutAccount {
 interface WithdrawalItem {
   id: string
   createdAt: string
-  status: 'requested' | 'approved' | 'sending' | 'paid' | 'rejected' | 'cancelled'
+  status: 'requested' | 'approved' | 'sending' | 'paid' | 'rejected' | 'cancelled' | 'reversed'
   currency: Currency
   credits: number
+  /** Withdrawal fee, in credits, part of `credits` */
+  fee?: number
   amount: string
   to: string
   note: string | null
@@ -36,6 +38,12 @@ interface WithdrawalItem {
 }
 interface Overview {
   cashable: number
+  /** Bought credits still on hold after a recent card or bank payment, and when the last of them frees up */
+  held?: number
+  heldUntil?: string | null
+  hold?: { cardDays: number; bankDays: number }
+  /** Withdrawal fee: bps of the amount (150 = 1.5%), at least minUsd */
+  fee?: { bps: number; minUsd: number }
   rates: { NGN: number | null; USDC: number }
   /** Payout types open right now (USDC is off until it's switched on) */
   currencies?: Currency[]
@@ -51,7 +59,16 @@ const statusText: Record<WithdrawalItem['status'], string> = {
   paid: 'Sent',
   rejected: 'Not sent, credits returned',
   cancelled: 'Cancelled',
+  reversed: 'Came back from the bank, credits returned',
 }
+
+/** The fee on a withdrawal of `value` credits, as the server works it out: a share, at least the minimum, never more than the amount. */
+function feeFor(value: number, fee: Overview['fee']) {
+  if (!fee || value <= 0) return 0
+  return Math.min(value, Math.max(Math.floor(value * fee.bps) / 10_000, fee.minUsd))
+}
+
+const holdText = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 
 const opensText = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })
 
@@ -100,13 +117,17 @@ export function CashOutSheet({ onClose }: { onClose: () => void }) {
   const account = d.accounts.find((a) => a.id === accountId) ?? d.accounts[0]
   const value = Number(amount)
   const rate = account.currency === 'NGN' ? d.rates.NGN : 1
-  const receive = rate && value > 0 ? (account.currency === 'NGN' ? `₦${(Math.floor(value * rate * 100) / 100).toLocaleString('en', { minimumFractionDigits: 2 })}` : `${value.toFixed(2)} USDC`) : null
+  const fee = feeFor(value, d.fee)
+  const net = value - fee
+  const receive = rate && net > 0 ? (account.currency === 'NGN' ? `₦${(Math.floor(net * rate * 100) / 100).toLocaleString('en', { minimumFractionDigits: 2 })}` : `${(Math.floor(net * 100) / 100).toFixed(2)} USDC`) : null
+  const feeNote = d.fee && d.fee.bps > 0 ? `${d.fee.bps / 100}% fee, at least ${cr(d.fee.minUsd)}` : null
+  const held = d.held ?? 0
   const problem = account.opensAt
     ? `New payout details are held for ${plural(d.limits.cooldownHours, 'hour')} to keep your money safe. This one opens ${opensText(account.opensAt)}.`
     : account.currency === 'NGN' && !d.rates.NGN
       ? 'Naira withdrawals are being set up. Choose a USDC address, or try again later.'
       : value > d.cashable
-        ? `You can withdraw up to ${cr(d.cashable)}.`
+        ? `You can withdraw up to ${cr(d.cashable)}.${held > 0 && d.heldUntil ? ` ${cr(held)} you bought recently is on hold until ${holdText(d.heldUntil)}.` : ''}`
         : value > 0 && value < d.limits.minUsd
           ? `The smallest withdrawal is ${cr(d.limits.minUsd)}.`
           : null
@@ -165,6 +186,14 @@ export function CashOutSheet({ onClose }: { onClose: () => void }) {
         <div className="text-sm text-slate">You can withdraw</div>
         <div className="font-display text-3xl font-bold tabular">{cr(d.cashable)}</div>
         <div className="text-sm text-slate">Bought credits and what you won with them. Welcome credits stay in the app.</div>
+        {held > 0 && d.heldUntil && (
+          <p className="mt-2 text-sm">
+            <span className="font-semibold">{cr(held)} on hold until {holdText(d.heldUntil)}.</span>{' '}
+            <span className="text-slate">
+              Credits bought by card wait {d.hold?.cardDays ?? 14} days and by bank transfer {d.hold?.bankDays ?? 7} days before they can be withdrawn, in case the payment is reversed. You can stake them meanwhile.
+            </span>
+          </p>
+        )}
       </div>
 
       <fieldset className="mt-5">
@@ -203,7 +232,7 @@ export function CashOutSheet({ onClose }: { onClose: () => void }) {
       <label className="mt-5 block">
         <span className="text-sm font-semibold">Credits to withdraw</span>
         <span className="mt-0.5 block text-sm text-slate">
-          {account.currency === 'NGN' ? (d.rates.NGN ? `1 credit = ₦${d.rates.NGN.toLocaleString('en')}.` : '') : '1 credit = 1 USDC.'} Up to {cr(d.limits.dailyMaxUsd)} a day.
+          {account.currency === 'NGN' ? (d.rates.NGN ? `1 credit = ₦${d.rates.NGN.toLocaleString('en')}.` : '') : '1 credit = 1 USDC.'} Up to {cr(d.limits.dailyMaxUsd)} a day.{feeNote ? ` ${feeNote}.` : ''}
         </span>
         <div className="relative mt-2">
           <input
@@ -219,7 +248,16 @@ export function CashOutSheet({ onClose }: { onClose: () => void }) {
           </button>
         </div>
       </label>
-      {problem ? <p className="mt-2 text-sm text-miss">{problem}</p> : receive && <p className="mt-2 text-sm text-slate">You get {receive}. This is a request: the team checks it and sends it within 2–3 working days. You can cancel until it’s approved.</p>}
+      {problem ? (
+        <p className="mt-2 text-sm text-miss">{problem}</p>
+      ) : (
+        receive && (
+          <p className="mt-2 text-sm text-slate">
+            You get {receive}
+            {fee > 0 ? ` after the ${cr(fee)} fee` : ''}. This is a request: the team checks it and sends it within 2–3 working days. You can cancel until it’s approved.
+          </p>
+        )
+      )}
 
       {d.withdrawals.length > 0 && (
         <section className="mt-7">
@@ -231,7 +269,7 @@ export function CashOutSheet({ onClose }: { onClose: () => void }) {
                   <div className="font-semibold tabular">
                     {w.amount} <span className="font-normal text-slate">to {w.to}</span>
                   </div>
-                  <div className={cx('text-sm', w.status === 'rejected' ? 'text-miss' : 'text-slate')}>
+                  <div className={cx('text-sm', w.status === 'rejected' || w.status === 'reversed' ? 'text-miss' : 'text-slate')}>
                     {statusText[w.status]}
                     {w.status === 'rejected' && w.note ? `: ${w.note}` : ''}
                     {w.status === 'paid' && w.reference ? `. Reference ${w.reference}` : ''}

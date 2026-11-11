@@ -206,7 +206,16 @@ const terms: LegalSection[] = [
           You can withdraw bought credits to a Nigerian bank account in naira, or as USDC to a Stellar address you choose.
           New payout details wait a short period before money can go to them. Each withdrawal is checked and sent within 2–3
           working days, and you can cancel a request until it is approved. Where you withdraw in a different currency from
-          the one you paid in, we convert at the rate shown before you confirm.
+          the one you paid in, we convert at the rate shown before you confirm. A withdrawal fee (shown before you confirm,
+          currently 1.5% with a minimum of 0.50 credits) is taken from the amount withdrawn. If a withdrawal is rejected,
+          cancelled or returned by your bank, the full amount, fee included, goes back to your balance.
+        </p>
+        <p>
+          Credits bought by card can be withdrawn 14 days after the payment, and credits bought by bank transfer after 7 days;
+          you can stake them straight away. USDC payments have no wait. If a payment is charged back, reversed or refunded,
+          we remove the credits it bought (your balance can go below zero), cancel open withdrawals and pause the account
+          while we review it. You can appeal from the app. Naira buying and naira withdrawals may pause while we update the
+          exchange rate.
         </p>
         <p>
           Buying, selling or withdrawing USDC on an exchange is between you and that exchange; its terms, fees and identity
