@@ -319,6 +319,14 @@ const presets = {
 } as const
 type Preset = keyof typeof presets
 
+/** Challenges shorter than this many days allow only one free strike and a one-day freeze (the server enforces the same). */
+const SHORT_CHALLENGE_DAYS = 7
+const isShort = (d: Pick<Draft, 'duration'>) => d.duration < SHORT_CHALLENGE_DAYS
+/** Free strikes a preset gives on this challenge, after the short-challenge cap. */
+const freeStrikes = (d: Pick<Draft, 'duration'>, k: Preset) => (isShort(d) ? Math.min(1, presets[k].free) : presets[k].free)
+/** Freeze length sent and shown, after the short-challenge cap. */
+const freezeLength = (d: Pick<Draft, 'duration' | 'freezeDays'>) => (isShort(d) ? 1 : d.freezeDays)
+
 interface Draft {
   /** 'me' or the slug of an organization you manage */
   host: string
@@ -465,7 +473,7 @@ function clearDraft() {
  */
 function neededDays(d: Draft) {
   if (d.stakeMode !== 'none') return d.required
-  return d.duration - Math.min(presets[d.preset].free, d.duration - d.required)
+  return d.duration - Math.min(freeStrikes(d, d.preset), d.duration - d.required)
 }
 
 /** The headline requirement, built from the matrix so it says exactly what's checked. */
@@ -765,7 +773,7 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
         ...(inCredits(d) ? { currency: 'credits', creditPool: d.creditPool } : {}),
         preset: d.preset,
         freeze: d.freeze,
-        ...(d.freeze ? { freezeDays: d.freezeDays } : {}),
+        ...(d.freeze ? { freezeDays: freezeLength(d) } : {}),
         ...(d.pool > 0 && canPool ? { pool: d.pool } : {}),
         forfeits: d.forfeits,
         chat: d.chat,
@@ -1714,19 +1722,21 @@ function StrikesStep({ d, set }: { d: Draft; set: SetFn }) {
       <div className="grid gap-2">
         {(Object.keys(presets) as Preset[]).map((k) => {
           const p = presets[k]
+          const free = freeStrikes(d, k)
           return (
             <Choice key={k} on={d.preset === k} onClick={() => set('preset', k)} className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
               <span>
                 <span className="block font-semibold">{p.name}</span>
                 <span className="text-sm text-slate">
-                  {p.free} free {p.free === 1 ? 'strike' : 'strikes'}, then {p.penalties.join('%, ')}% of the stake. {p.note}.
+                  {free} free {free === 1 ? 'strike' : 'strikes'}, then {p.penalties.join('%, ')}% of the stake. {p.note}.
                 </span>
               </span>
-              <Strikes total={p.free} used={0} size={18} />
+              <Strikes total={free} used={0} size={18} />
             </Choice>
           )
         })}
       </div>
+      {isShort(d) && <p className="text-sm text-slate">Challenges shorter than {SHORT_CHALLENGE_DAYS} days get at most 1 free strike and a 1-day freeze.</p>}
       {d.stakeMode === 'none' && (
         <p className="text-sm text-slate">
           With no stake, penalties don’t apply. Once the free strikes are used, the next miss takes a participant out of the challenge.
@@ -1739,7 +1749,7 @@ function StrikesStep({ d, set }: { d: Draft; set: SetFn }) {
             <Snowflake size={17} className="text-cobalt" /> Allow an emergency freeze
           </div>
           <p className="mt-1 text-sm text-slate">One per person. Can’t be used after a day is already missed.</p>
-          {d.freeze && (
+          {d.freeze && !isShort(d) && (
             <label className="mt-3 flex items-center gap-3 text-sm">
               Up to
               <Select
@@ -2301,7 +2311,7 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
         </h3>
         <div className="mt-3 space-y-3">
           <RulesMatrix rows={matrixRows(preview)} />
-          <AtStake o={outcomes({ ...preview, freeStrikes: presets[d.preset].free, penalties: [...presets[d.preset].penalties], staked: d.stakeMode !== 'none', duel: d.format === 'duel' })} />
+          <AtStake o={outcomes({ ...preview, freeStrikes: freeStrikes(d, d.preset), penalties: [...presets[d.preset].penalties], staked: d.stakeMode !== 'none', duel: d.format === 'duel' })} />
         </div>
       </section>
     </div>
@@ -2445,12 +2455,13 @@ function verificationConfig(d: Draft): VerificationSettings {
 
 function rulesList(d: Draft): [string, string][] {
   const p = presets[d.preset]
+  const free = freeStrikes(d, d.preset)
   return [
     ['Requirement', requirementText(d)],
     ['Starts', d.start ? new Date(`${d.start}T00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) : 'Not picked yet'],
     ['Stake', d.stakeMode === 'none' ? 'No stake' : `${d.stakeMode === 'fixed' ? crNum(d.stake) : `${crNum(d.range[0])}–${crNum(d.range[1])}`} ${inCredits(d) ? (d.creditPool === 'bought' ? 'bought credits' : d.creditPool === 'welcome' ? 'welcome credits' : 'credits (kind not chosen)') : 'credits'}`],
-    ['Strikes', d.stakeMode === 'none' ? `${p.name}: ${p.free} free, then the next miss is out` : `${p.name}: ${p.free} free, then ${p.penalties.join('%, ')}%`],
-    ['Freeze', d.freeze ? `Up to ${plural(d.freezeDays, 'day')}, once` : 'Not allowed'],
+    ['Strikes', d.stakeMode === 'none' ? `${p.name}: ${free} free, then the next miss is out` : `${p.name}: ${free} free, then ${p.penalties.join('%, ')}%`],
+    ['Freeze', d.freeze ? `Up to ${plural(freezeLength(d), 'day')}, once` : 'Not allowed'],
     ['Sponsor pool', d.pool ? (inCredits(d) ? `${poolText(d)}, equal shares` : `${cr(d.pool)}, ${d.split === 'equal' ? 'equal shares' : 'by progress'}`) : 'None'],
     ['Verification', `${d.provider}, ${verificationLevel(d)} level`],
     ['Who can join', d.format === 'duel' ? '1 on 1: you and one person with your code' : d.privacy === 'public' ? 'Anyone' : d.privacy === 'private' ? 'Private: only people with your link or code' : 'Organization members only'],
@@ -2561,7 +2572,7 @@ function Preview({ d, hosts }: { d: Draft; hosts: MyOrg[] }) {
         </dl>
         <div className="mt-4 flex items-center justify-between border-t border-line pt-4">
           <span className="text-sm text-slate">Free strikes</span>
-          <Strikes total={presets[d.preset].free} used={0} size={16} />
+          <Strikes total={freeStrikes(d, d.preset)} used={0} size={16} />
         </div>
       </div>
       <p className="mt-3 text-sm text-slate">This is how it appears in Explore and on invites.</p>
