@@ -43,8 +43,7 @@ function activeCount(f: Filters) {
     f.providers.length +
     Number(f.duration !== 'any') +
     f.difficulty.length +
-    Number(f.privacy !== 'any') +
-    Number(f.credits !== 'any')
+    Number(f.privacy !== 'any')
   )
 }
 
@@ -97,7 +96,7 @@ export function Explore() {
   const settling = useApiData('/challenges?status=settling&sort=new&limit=12', (r: { items: Challenge[] }) => r.items)
   const ended = useApiData('/challenges?status=ended&sort=new&limit=12', (r: { items: Challenge[] }) => r.items)
   const visible = useMemo(() => (source.data ?? []).filter((c) => c.status !== 'ended'), [source.data])
-  const filtering = q !== '' || cat !== null || activeCount(filters) > 0
+  const filtering = q !== '' || cat !== null || filters.credits !== 'any' || activeCount(filters) > 0
   const results = useMemo(() => {
     const r = visible.filter((c) => matches(c, q, cat, filters))
     const by: Record<Sort, (a: Challenge, b: Challenge) => number> = {
@@ -157,34 +156,55 @@ export function Explore() {
             )}
           </Button>
         </div>
-        <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" role="group" aria-label="Which credits">
-          {(['welcome', 'bought'] as const).map((k) => {
-            const kind = CREDIT_KINDS[k]
-            const on = filters.credits === k
-            return (
-              <button
-                key={k}
-                type="button"
-                aria-pressed={on}
-                onClick={() => setFilters({ ...filters, credits: on ? 'any' : k })}
-                className={cx(
-                  'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold ring-1 ring-inset transition-colors',
-                  on ? cx(kind.pill, 'ring-current') : 'bg-surface ring-line hover:ring-slate',
-                )}
-              >
-                <kind.Icon size={15} className={on ? undefined : kind.ink} aria-hidden /> {kind.label}
-              </button>
-            )
-          })}
-          <span className="mx-1 w-px shrink-0 self-stretch bg-line" aria-hidden />
-          <Chip on={cat === null} onClick={() => setCat(null)}>
-            All
-          </Chip>
-          {categories.map((c) => (
-            <Chip key={c} on={cat === c} onClick={() => setCat(cat === c ? null : c)}>
-              {c}
-            </Chip>
-          ))}
+        <div className="mt-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-4">
+          {/* Which credits: a segmented control, its own decision, apart from the topic. */}
+          <div role="radiogroup" aria-label="Which credits" className="inline-flex shrink-0 self-start rounded-full bg-surface p-1 ring-1 ring-line">
+            {(['any', 'welcome', 'bought'] as const).map((k) => {
+              const on = filters.credits === k
+              const kind = k === 'any' ? null : CREDIT_KINDS[k]
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  title={kind ? `${kind.label}: ${kind.note.toLowerCase()}` : 'Challenges in any credits, or no stake'}
+                  onClick={() => setFilters({ ...filters, credits: k })}
+                  className={cx(
+                    'inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold whitespace-nowrap transition-colors',
+                    on ? (kind ? kind.pill : 'bg-ink text-white') : 'text-slate hover:text-ink',
+                  )}
+                >
+                  {kind && <kind.Icon size={15} className={on ? undefined : kind.ink} aria-hidden />}
+                  {kind ? kind.label : 'All credits'}
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Topics: quieter text tabs that scroll, so they don't compete with the credits choice. */}
+          <div className="relative min-w-0 flex-1">
+            <div className="-mx-4 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Category">
+              {[null, ...categories].map((c) => {
+                const on = cat === c
+                return (
+                  <button
+                    key={c ?? 'all'}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setCat(c === null || cat === c ? null : c)}
+                    className={cx(
+                      'h-8 shrink-0 rounded-full px-3 text-sm font-semibold whitespace-nowrap transition-colors',
+                      on ? 'bg-surface text-ink shadow-sm ring-1 ring-line' : 'text-slate hover:bg-surface/70 hover:text-ink',
+                    )}
+                  >
+                    {c ?? 'All topics'}
+                  </button>
+                )
+              })}
+            </div>
+            <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 hidden w-10 bg-gradient-to-l from-ground sm:block" />
+          </div>
         </div>
       </div>
 
@@ -197,7 +217,7 @@ export function Explore() {
               {results.length} {results.length === 1 ? 'challenge' : 'challenges'}
             </p>
             <div className="flex items-center gap-3">
-              {(activeCount(filters) > 0 || q || cat) && (
+              {(activeCount(filters) > 0 || q || cat || filters.credits !== 'any') && (
                 <button
                   type="button"
                   onClick={() => {
@@ -402,16 +422,6 @@ function FilterSheet({ all, value, onApply, onClose }: { all: Challenge[]; value
           ['under10', 'Under 10 credits'],
           ['10to25', '10–25 credits'],
           ['over25', 'Over 25 credits'],
-        ]}
-      />
-      <Group
-        legend="Credits"
-        value={f.credits}
-        onChange={(credits) => setF({ ...f, credits })}
-        options={[
-          ['any', 'Any'],
-          ['welcome', 'Welcome credits (play money)'],
-          ['bought', 'Bought credits (withdrawable)'],
         ]}
       />
       <Group
