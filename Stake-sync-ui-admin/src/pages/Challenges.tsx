@@ -6,18 +6,19 @@ import { PanelSkeleton } from '../components/Skeleton'
 import { Sheet } from '../components/Sheet'
 import { Button, PageHeader, ProviderMark, Tag } from '../components/ui'
 import type { AdminChallenge } from '../data/admin'
-import { cr, cx, money, plural, usd } from '../lib/format'
+import { cr, cx, money, plural } from '../lib/format'
 import { api } from '../lib/api'
 import { useAdminApi } from '../lib/useAdminApi'
 import { useCounts } from '../lib/useCounts'
 import { useToast } from '../toast/context'
 
-/** Stakes held now, in the challenge's own unit. Welcome credits are marked: they aren't cashable. */
-const held = (c: AdminChallenge) => (c.currency === 'credits' ? `${money(c.escrow, 'credits')}${c.creditPool === 'welcome' ? ' welcome' : ''}` : usd(c.escrow))
+/** Credits staked now. Welcome credits are marked: they aren't cashable. Everything runs on credits, so anything else shows a dash. */
+const held = (c: AdminChallenge) => (c.currency === 'credits' ? `${money(c.escrow, 'credits')}${c.creditPool === 'welcome' ? ' welcome' : ''}` : '–')
+const pool = (c: AdminChallenge) => (c.sponsor && c.currency === 'credits' ? cr(c.sponsor) : '–')
 
 type Filter = 'all' | 'live' | 'flagged' | 'settling' | 'ended'
 type Act = 'pause' | 'cancel'
-/** Bought credits are real money (cashable); welcome credits are free and can't be cashed out. Other = USDC or no stake. */
+/** Bought credits are real money (cashable); welcome credits are free and can't be cashed out. Other = no stake. */
 type Kind = 'any' | 'bought' | 'welcome' | 'other'
 
 export function Challenges() {
@@ -91,10 +92,10 @@ export function Challenges() {
             ['any', 'Any stake'],
             ['bought', 'Bought credits'],
             ['welcome', 'Welcome credits'],
-            ['other', 'USDC or no stake'],
+            ['other', 'No stake'],
           ] as const
         )
-          // The USDC chip shows only once there are such challenges (real money is off for now).
+          // The No stake chip shows only once there are such challenges.
           .filter(([k]) => k !== 'other' || kind === 'other' || allChallenges.some((c) => kindOf(c) === 'other'))
           .map(([k, l]) => (
             <button
@@ -117,7 +118,7 @@ export function Challenges() {
               <th className="px-5 py-3 font-normal">Challenge</th>
               <th className="py-3 font-normal">Status</th>
               <th className="py-3 text-right font-normal">People</th>
-              <th className="hidden py-3 text-right font-normal md:table-cell">In escrow</th>
+              <th className="hidden py-3 text-right font-normal md:table-cell">Staked</th>
               <th className="hidden py-3 text-right font-normal lg:table-cell">Sponsor pool</th>
               <th className="hidden py-3 text-right font-normal xl:table-cell">Auto-verified</th>
               <th className="px-5 py-3 text-right font-normal">Disputes</th>
@@ -145,7 +146,7 @@ export function Challenges() {
                 </td>
                 <td className="py-3 text-right tabular">{c.participants.toLocaleString('en-US')}</td>
                 <td className="hidden py-3 text-right tabular md:table-cell">{held(c)}</td>
-                <td className="hidden py-3 text-right text-gold-ink tabular lg:table-cell">{c.sponsor ? (c.currency === 'credits' ? cr(c.sponsor) : usd(c.sponsor)) : '–'}</td>
+                <td className="hidden py-3 text-right text-gold-ink tabular lg:table-cell">{pool(c)}</td>
                 <td className="hidden py-3 text-right tabular xl:table-cell">{c.verifyRate}%</td>
                 <td className="px-5 py-3 text-right tabular">{c.disputes}</td>
               </tr>
@@ -201,8 +202,8 @@ function ChallengeSheet({ c, paused, canCancel, onClose, onAct }: { c: AdminChal
       <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line">
         {[
           ['Participants', c.participants.toLocaleString('en-US')],
-          ['In escrow', held(c)],
-          ['Sponsor pool', c.sponsor ? (c.currency === 'credits' ? cr(c.sponsor) : usd(c.sponsor)) : 'None'],
+          ['Staked', held(c)],
+          ['Sponsor pool', pool(c) === '–' ? 'None' : pool(c)],
           ['Auto-verified', `${c.verifyRate}%`],
         ].map(([k, v]) => (
           <div key={k} className="bg-surface p-4">
@@ -211,13 +212,9 @@ function ChallengeSheet({ c, paused, canCancel, onClose, onAct }: { c: AdminChal
           </div>
         ))}
       </dl>
-      <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl bg-ground px-4 py-3">
-        <span className="flex items-center gap-2 text-[15px]">
-          <Lock size={16} className="text-slate" /> Escrow account
-        </span>
-        <span className="font-display font-semibold tabular">{c.address}</span>
-      </div>
-      <p className="mt-3 text-sm text-slate">The rules and the money are controlled by the contract. Admin tools can’t edit either.</p>
+      <p className="mt-4 flex items-start gap-2 text-sm text-slate">
+        <Lock size={15} className="mt-0.5 shrink-0" /> Rules are locked once people join, and stakes pay out only by those rules. Admin tools can’t edit the rules or move credits.
+      </p>
       <div className="mt-6 grid gap-2 sm:grid-cols-2">
         <Button variant="secondary" onClick={() => onAct('pause')}>
           {paused ? 'Resume new joins' : 'Pause new joins'}
