@@ -1,4 +1,4 @@
-import { ChevronDown, Trophy, X } from 'lucide-react'
+import { ArrowRight, ChevronDown, Trophy, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import type { Challenge, LeaderRow } from '../data/types'
@@ -7,63 +7,83 @@ import { useApiData } from '../lib/useApiData'
 import { RetryPanel } from './RetryPanel'
 import { Avatar } from './ui'
 
-/** A finished challenge: how many won and lost, and who, opened in place. */
+/**
+ * A finished challenge: how many won and lost. The whole card opens the list of who; when there's
+ * nobody to list (still paying out, cancelled, nobody joined) the card goes to the challenge instead.
+ */
 export function PastChallenge({ c }: { c: Challenge }) {
   const unit = c.mode === 'count' ? (c.countUnit ?? 'done') : 'day'
   const [open, setOpen] = useState(false)
   const r = c.results
   const settling = c.status === 'settling'
+  const expandable = !settling && !c.cancelled && c.participants > 0
+  const body = (
+    <>
+      <span className="min-w-0">
+        <span className="block text-sm text-slate">
+          {c.category} · {plural(c.durationDays, 'day')}
+        </span>
+        <span className="mt-1 block truncate text-lg font-semibold group-hover:text-cobalt sm:text-xl">{c.title}</span>
+        <span className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px]">
+          {settling ? (
+            <span className="text-slate">Results are being paid out.</span>
+          ) : c.cancelled ? (
+            <span className="text-slate">Cancelled. Stakes were refunded.</span>
+          ) : !c.participants ? (
+            <span className="text-slate">Nobody joined this one.</span>
+          ) : (
+            <>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-calm">
+                <Trophy size={15} aria-hidden /> <span className="tabular">{r?.won ?? 0}</span> won
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-miss">
+                <X size={15} aria-hidden /> <span className="tabular">{r?.lost ?? 0}</span> lost
+              </span>
+            </>
+          )}
+        </span>
+      </span>
+      {expandable ? (
+        <span className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-surface px-4 text-sm font-semibold ring-1 ring-line group-hover:ring-slate">
+          {open ? 'Hide' : 'See who'}
+          <ChevronDown size={16} aria-hidden className={cx('transition-transform', open && 'rotate-180')} />
+        </span>
+      ) : (
+        <ArrowRight size={18} aria-hidden className="mt-1 shrink-0 text-slate group-hover:text-cobalt" />
+      )}
+    </>
+  )
+  const card = 'group flex w-full items-start justify-between gap-4 rounded-2xl px-4 py-5 text-left transition-colors hover:bg-surface sm:px-5'
   return (
-    <li className="rounded-2xl px-4 py-5 sm:px-5">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-sm text-slate">
-            {c.category} · {plural(c.durationDays, 'day')}
-          </p>
-          <Link to={`/c/${c.id}`} className="mt-1 block truncate text-lg font-semibold hover:text-cobalt sm:text-xl">
-            {c.title}
+    <li>
+      {expandable ? (
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className={card}>
+          {body}
+        </button>
+      ) : (
+        <Link to={`/c/${c.id}`} className={card}>
+          {body}
+        </Link>
+      )}
+      {open && (
+        <div className="px-4 pb-5 sm:px-5">
+          <Outcomes id={c.id} unit={unit} money={(n) => (c.currency === 'credits' ? cr(n) : usd(n))} />
+          <Link to={`/c/${c.id}`} className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-cobalt hover:underline">
+            View challenge <ArrowRight size={15} aria-hidden />
           </Link>
-          <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px]">
-            {settling ? (
-              <span className="text-slate">Results are being paid out.</span>
-            ) : c.cancelled ? (
-              <span className="text-slate">Cancelled. Stakes were refunded.</span>
-            ) : (
-              <>
-                <span className="inline-flex items-center gap-1.5 font-semibold text-calm">
-                  <Trophy size={15} aria-hidden /> <span className="tabular">{r?.won ?? 0}</span> won
-                </span>
-                <span className="inline-flex items-center gap-1.5 font-semibold text-miss">
-                  <X size={15} aria-hidden /> <span className="tabular">{r?.lost ?? 0}</span> lost
-                </span>
-              </>
-            )}
-          </p>
         </div>
-        {!settling && !c.cancelled && c.participants > 0 && (
-          <button
-            type="button"
-            onClick={() => setOpen((v) => !v)}
-            aria-expanded={open}
-            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-surface px-4 text-sm font-semibold ring-1 ring-line hover:ring-slate"
-          >
-            {open ? 'Hide' : 'See who'}
-            <ChevronDown size={16} aria-hidden className={cx('transition-transform', open && 'rotate-180')} />
-          </button>
-        )}
-      </div>
-      {open && <Outcomes id={c.id} unit={unit} money={(n) => (c.currency === 'credits' ? cr(n) : usd(n))} />}
+      )}
     </li>
   )
 }
 
 function Outcomes({ id, unit, money }: { id: string; unit: string; money: (n: number) => string }) {
   const src = useApiData<LeaderRow[]>(`/challenges/${encodeURIComponent(id)}/leaderboard`)
-  if (!src.data) return src.error ? <div className="mt-4"><RetryPanel onRetry={src.refresh} /></div> : <p className="mt-4 text-sm text-slate">Loading…</p>
+  if (!src.data) return src.error ? <RetryPanel onRetry={src.refresh} /> : <p className="text-sm text-slate">Loading…</p>
   const won = src.data.filter((r) => r.outcome === 'won')
   const lost = src.data.filter((r) => r.outcome === 'lost')
   return (
-    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+    <div className="grid gap-3 sm:grid-cols-2">
       <People title="Won" tone="calm" unit={unit} money={money} rows={won} empty="Nobody finished this one." />
       <People title="Lost" tone="miss" unit={unit} money={money} rows={lost} empty="Everyone made it." />
     </div>
