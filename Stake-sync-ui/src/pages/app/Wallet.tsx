@@ -23,10 +23,11 @@ import { api, ApiError } from '../../lib/api'
 import { embeddedWalletsEnabled } from '../../lib/payments'
 import { useToast } from '../../toast/context'
 import { network } from '../../lib/network'
+import { keepWaiting } from '../../lib/lazyPage'
 
-const SendPanel = lazy(() => import('../../wallet/SendPanel'))
-const EmbeddedSend = lazy(() => import('../../wallet/embedded/EmbeddedSend'))
-const WalletPanel = lazy(() => import('../../wallet/WalletPanel'))
+const SendPanel = lazy(() => keepWaiting(import('../../wallet/SendPanel')))
+const EmbeddedSend = lazy(() => keepWaiting(import('../../wallet/embedded/EmbeddedSend')))
+const WalletPanel = lazy(() => keepWaiting(import('../../wallet/WalletPanel')))
 // Kept local so this page doesn't load the Solana library until someone sends money.
 const shortAddress = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`
 

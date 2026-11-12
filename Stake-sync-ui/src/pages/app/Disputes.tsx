@@ -11,13 +11,14 @@ import { RetryPanel } from '../../components/RetryPanel'
 import { PanelSkeleton } from '../../components/Skeleton'
 import { signAndSubmit, type SignBytes } from '../../wallet/sendUsdc'
 
-const SignButton = lazy(() => import('../../wallet/SignButton'))
+const SignButton = lazy(() => keepWaiting(import('../../wallet/SignButton')))
 import type { Dispute, VerificationEvent } from '../../data/types'
 import { cx, cr, crNum } from '../../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
 import { inputClass } from '../../lib/styles'
 import { useToast } from '../../toast/context'
 import { Select } from '../../components/Select'
+import { keepWaiting } from '../../lib/lazyPage'
 
 type Status = Dispute['status']
 interface Case extends Dispute {

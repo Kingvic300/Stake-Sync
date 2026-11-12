@@ -11,6 +11,7 @@ import { ComingSoonTag } from './ComingSoonTag'
 import { Sheet } from './Sheet'
 import { Bone } from './Skeleton'
 import { Button } from './ui'
+import { keepWaiting } from '../lib/lazyPage'
 
 interface DepositInfo {
   bank: { enabled: boolean; pricePerCredit: number | null; account: { accountNumber: string; bankName: string | null; accountName: string | null } | null }
@@ -31,9 +32,9 @@ interface CardInfo {
 type Way = 'bank' | 'usdc' | 'stellar' | 'xlm' | 'chains' | 'card'
 
 // Loads the Stellar SDK and wallet kit only when someone picks XLM.
-const PayWithXlm = lazy(() => import('../wallet/stellar/PayWithXlm'))
-const PayFromEvm = lazy(() => import('../wallet/topup/PayFromEvm'))
-const PayFromSolana = lazy(() => import('../wallet/topup/PayFromSolana'))
+const PayWithXlm = lazy(() => keepWaiting(import('../wallet/stellar/PayWithXlm')))
+const PayFromEvm = lazy(() => keepWaiting(import('../wallet/topup/PayFromEvm')))
+const PayFromSolana = lazy(() => keepWaiting(import('../wallet/topup/PayFromSolana')))
 
 const naira = (n: number) => `₦${n.toLocaleString('en', { maximumFractionDigits: 2 })}`
 

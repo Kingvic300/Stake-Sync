@@ -7,6 +7,7 @@ import { CopyAddress } from './CopyAddress'
 import { WalletSkeleton } from './Skeleton'
 import { Button } from './ui'
 import { network } from '../lib/network'
+import { keepWaiting } from '../lib/lazyPage'
 
 /** Smallest top-up worth sending: below this, network and exchange fees eat most of it. */
 export const MIN_ADD_USD = 1
@@ -15,8 +16,8 @@ export const MIN_ADD_USD = 1
 const onThisNetwork = (a: string) => (network.chain === 'stellar' ? /^G[A-Z2-7]{55}$/.test(a) : /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a))
 
 // All Solana code lives in this chunk; it only downloads when someone picks the wallet path.
-const WalletPanel = lazy(() => import('../wallet/WalletPanel'))
-const EmbeddedSetup = lazy(() => import('../wallet/embedded/EmbeddedSetup'))
+const WalletPanel = lazy(() => keepWaiting(import('../wallet/WalletPanel')))
+const EmbeddedSetup = lazy(() => keepWaiting(import('../wallet/embedded/EmbeddedSetup')))
 
 /** Send USDC to the person's own address (the default), or top up from a crypto wallet they connect. */
 export function AddMoney({

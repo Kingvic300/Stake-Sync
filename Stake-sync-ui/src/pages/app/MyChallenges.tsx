@@ -22,8 +22,9 @@ import { useAuth } from '../../auth/context'
 import { api, ApiError } from '../../lib/api'
 import { useToast } from '../../toast/context'
 import { signAndSubmit, type SignBytes } from '../../wallet/sendUsdc'
+import { keepWaiting } from '../../lib/lazyPage'
 
-const SignButton = lazy(() => import('../../wallet/SignButton'))
+const SignButton = lazy(() => keepWaiting(import('../../wallet/SignButton')))
 
 type Tab = 'active' | 'hosting' | 'completed'
 

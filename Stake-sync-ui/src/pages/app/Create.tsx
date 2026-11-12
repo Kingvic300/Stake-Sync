@@ -26,11 +26,12 @@ import { api, ApiError } from '../../lib/api'
 import { useToast } from '../../toast/context'
 import { signAndSubmit, type SignBytes } from '../../wallet/sendUsdc'
 
-const SignButton = lazy(() => import('../../wallet/SignButton'))
+const SignButton = lazy(() => keepWaiting(import('../../wallet/SignButton')))
 import { Select } from '../../components/Select'
 import { DatePicker } from '../../components/DatePicker'
 import { ReadingSetup } from './ReadingSetup'
 import { initialReading, readingConfig, readingDraftFrom, readingProblem, type ReadingDraft } from '../../lib/reading'
+import { keepWaiting } from '../../lib/lazyPage'
 
 const steps = ['Basics', 'Requirement', 'Rules', 'Stake', 'Strikes', 'Rewards', 'Review'] as const
 type Step = (typeof steps)[number]
