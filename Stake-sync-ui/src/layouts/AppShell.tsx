@@ -68,7 +68,7 @@ export function AppShell() {
                 <span className="tabular">{crNum(ledger.creditsWelcome)}</span>
               </span>
             </Link>
-            <ThemeToggle />
+            <ThemeToggle className="max-[419px]:hidden" />
             <NotificationsMenu />
             <AccountMenu />
           </div>

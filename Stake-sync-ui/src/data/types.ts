@@ -125,6 +125,10 @@ export interface Challenge {
   metric?: 'steps' | 'distance'
   /** Everything that's checked: the verification matrix */
   verification?: VerificationSettings
+  /** True when the host cancelled it (shown as ended) */
+  cancelled?: boolean
+  /** Finished challenges: how many people won and lost */
+  results?: { won: number; lost: number }
 }
 
 export interface DayRecord {
@@ -167,6 +171,10 @@ export interface LeaderRow {
   person: Person
   completed: number
   consistency: number
+  /** Set once the challenge has ended */
+  outcome?: 'won' | 'lost'
+  /** Net result once ended: winnings over the stake, or a negative for what was lost */
+  amount?: number
   you?: boolean
 }
 

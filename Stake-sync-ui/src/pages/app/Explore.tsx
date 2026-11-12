@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router'
 import { CREDIT_KINDS, type CreditKindName } from '../../lib/creditKinds'
 import { ChallengeRow, ListHeader, SponsoredBlock } from '../../components/ChallengeItem'
 import { JoinCodeSheet } from '../../components/JoinCode'
+import { PastChallenge } from '../../components/PastChallenge'
 import { Sheet } from '../../components/Sheet'
 import { RetryPanel } from '../../components/RetryPanel'
 import { ChallengeRowsSkeleton } from '../../components/Skeleton'
@@ -310,11 +311,15 @@ export function Explore() {
           )}
 
           {finished.length > 0 && (
-            <Section title="Recently ended" intro="Finished challenges. Open one to see who made it.">
-              {finished.map((c) => (
-                <ChallengeRow key={c.id} c={c} />
-              ))}
-            </Section>
+            <section className="mt-12">
+              <h2 className="text-2xl font-bold">Previous challenges</h2>
+              <p className="text-slate">Finished challenges, and who won and lost.</p>
+              <ul className="mt-4 divide-y divide-line">
+                {finished.map((c) => (
+                  <PastChallenge key={c.id} c={c} />
+                ))}
+              </ul>
+            </section>
           )}
 
           {!sponsored.length && !soon.length && !trending.length && !live.length && !finished.length && (
