@@ -61,13 +61,18 @@ export function Overview() {
     <div ref={root} className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
       <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
+          {/* The top bar drops the name on narrow phones, so it's said here. */}
+          <p className="mb-3 font-display text-2xl font-bold min-[420px]:hidden">
+            Stake-<span className="text-cobalt">Sync</span>
+          </p>
           <p className="text-slate">{today.date}</p>
           <h1 className="mt-1 text-4xl font-bold sm:text-5xl">
             {today.greeting}, {first}
           </h1>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="ghost" onClick={() => setCode(true)}>
+        {/* Phones: the two main actions side by side, the code link full width under them. */}
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          <Button variant="ghost" className="order-last col-span-2 sm:order-none" onClick={() => setCode(true)}>
             <KeyRound size={17} /> Join with a code
           </Button>
           <Button to="/explore" variant="secondary">

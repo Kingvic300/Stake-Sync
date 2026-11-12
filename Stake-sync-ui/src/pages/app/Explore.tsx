@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { CREDIT_KINDS, type CreditKindName } from '../../lib/creditKinds'
 import { ChallengeRow, ListHeader, SponsoredBlock } from '../../components/ChallengeItem'
+import { Tabs } from '../../components/Tabs'
 import { JoinCodeSheet } from '../../components/JoinCode'
 import { PastChallenge } from '../../components/PastChallenge'
 import { Sheet } from '../../components/Sheet'
@@ -87,6 +88,17 @@ export function Explore() {
       { replace: true },
     )
   }, [filters.credits, params, setParams])
+  // Open and live challenges, or finished ones with who won and lost. ?view=previous opens the second.
+  const view: 'open' | 'previous' = params.get('view') === 'previous' ? 'previous' : 'open'
+  const setView = (v: 'open' | 'previous') =>
+    setParams(
+      (p) => {
+        if (v === 'open') p.delete('view')
+        else p.set('view', v)
+        return p
+      },
+      { replace: true },
+    )
   const [sort, setSort] = useState<Sort>('popular')
   const [sheet, setSheet] = useState<'filters' | 'code' | null>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -94,8 +106,8 @@ export function Explore() {
   // Open and running challenges; filtering and sorting happen here so they respond instantly.
   const source = useApiData('/challenges?limit=50', (r: { items: Challenge[] }) => r.items)
   // Finished ones aren't in the main list: settling (results being paid out) and ended, newest first.
-  const settling = useApiData('/challenges?status=settling&sort=new&limit=12', (r: { items: Challenge[] }) => r.items)
-  const ended = useApiData('/challenges?status=ended&sort=new&limit=12', (r: { items: Challenge[] }) => r.items)
+  const settling = useApiData('/challenges?status=settling&sort=new&limit=50', (r: { items: Challenge[] }) => r.items)
+  const ended = useApiData('/challenges?status=ended&sort=new&limit=50', (r: { items: Challenge[] }) => r.items)
   const visible = useMemo(() => (source.data ?? []).filter((c) => c.status !== 'ended'), [source.data])
   const filtering = q !== '' || cat !== null || filters.credits !== 'any' || activeCount(filters) > 0
   const results = useMemo(() => {
@@ -122,7 +134,7 @@ export function Explore() {
   const soon = visible.filter((c) => c.status === 'open').sort((a, b) => a.joinBy.localeCompare(b.joinBy))
   const trending = visible.filter(isTrending).sort((a, b) => trendScore(b) - trendScore(a))
   const live = visible.filter((c) => c.status === 'live').sort((a, b) => b.participants - a.participants)
-  const finished = [...(settling.data ?? []), ...(ended.data ?? [])].slice(0, 12)
+  const finished = [...(settling.data ?? []), ...(ended.data ?? [])]
 
   return (
     <div ref={list} className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
@@ -136,6 +148,35 @@ export function Explore() {
         </Button>
       </header>
 
+      <div className="mt-6">
+        <Tabs
+          label="Which challenges"
+          active={view}
+          onChange={setView}
+          tabs={[
+            { id: 'open', label: 'Open & live' },
+            { id: 'previous', label: 'Previous', count: finished.length || undefined },
+          ]}
+        />
+      </div>
+
+      {view === 'previous' ? (
+        <section className="mt-6">
+          <p className="text-slate">Finished challenges, newest first, and who won and lost.</p>
+          {!ended.data && !settling.data ? (
+            ended.error ? <RetryPanel className="mt-6" onRetry={ended.refresh} /> : <ChallengeRowsSkeleton className="mt-6" rows={4} />
+          ) : finished.length ? (
+            <ul className="mt-4 divide-y divide-line">
+              {finished.map((c) => (
+                <PastChallenge key={c.id} c={c} />
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-6 rounded-3xl bg-surface p-8 text-center text-slate">No finished challenges yet.</p>
+          )}
+        </section>
+      ) : (
+      <>
       <div className="sticky top-16 z-20 -mx-4 mt-8 bg-ground px-4 py-3 sm:mx-0 sm:px-0">
         <div className="flex gap-2">
           <label className="relative flex-1">
@@ -310,22 +351,12 @@ export function Explore() {
             </Section>
           )}
 
-          {finished.length > 0 && (
-            <section className="mt-12">
-              <h2 className="text-2xl font-bold">Previous challenges</h2>
-              <p className="text-slate">Finished challenges, and who won and lost.</p>
-              <ul className="mt-4 divide-y divide-line">
-                {finished.map((c) => (
-                  <PastChallenge key={c.id} c={c} />
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {!sponsored.length && !soon.length && !trending.length && !live.length && !finished.length && (
+          {!sponsored.length && !soon.length && !trending.length && !live.length && (
             <p className="mt-12 rounded-3xl bg-surface p-8 text-center text-slate">No open challenges yet. Create the first one.</p>
           )}
         </>
+      )}
+      </>
       )}
 
       {sheet === 'filters' && <FilterSheet all={source.data ?? []} value={filters} onApply={setFilters} onClose={() => setSheet(null)} />}
