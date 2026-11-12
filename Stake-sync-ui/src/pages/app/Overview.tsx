@@ -335,14 +335,14 @@ function Stats({ active }: { active: number }) {
     },
   ]
   return (
-    <dl className="mt-5 grid grid-cols-2 overflow-hidden rounded-3xl bg-surface lg:grid-cols-4">
+    <dl className="mt-5 grid grid-cols-[repeat(2,minmax(0,1fr))] overflow-hidden rounded-3xl bg-surface lg:grid-cols-[repeat(4,minmax(0,1fr))]">
       {items.map((s, i) => (
         <div
           key={s.label}
-          className={cx('p-5 sm:p-6', i % 2 === 1 && 'border-l border-line', i >= 2 && 'border-t border-line lg:border-t-0', i === 2 && 'lg:border-l')}
+          className={cx('min-w-0 p-4 sm:p-6', i % 2 === 1 && 'border-l border-line', i >= 2 && 'border-t border-line lg:border-t-0', i === 2 && 'lg:border-l')}
         >
           <dt className="text-sm text-slate">{s.label}</dt>
-          <dd className="mt-1 font-display text-3xl font-bold tabular">
+          <dd className="mt-1 font-display text-2xl font-bold break-words tabular sm:text-3xl">
             <span data-count={s.count} data-digits={s.digits} data-suffix={s.suffix}>
               {s.text}
             </span>
@@ -375,41 +375,36 @@ function ThisWeek({ items }: { items: MineItem[] }) {
         <h2 className="text-2xl font-bold">This week</h2>
         <span className="text-sm text-slate tabular">{plural(verified, 'day')} verified</span>
       </div>
-      <div data-week className="mt-6 overflow-x-auto">
-        <table className="w-full border-separate border-spacing-y-2">
-          <thead>
-            <tr>
-              <th className="w-24 text-left text-sm font-normal text-slate sm:w-40">
-                <span className="sr-only">Challenge</span>
-              </th>
-              {days.map((d, i) => (
-                <th key={d} className={cx('pb-1 text-center text-sm font-normal', i === 6 ? 'font-semibold text-ink' : 'text-slate')}>
-                  {d}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(({ c, p, week }) => (
-              <tr key={c.id}>
-                <th scope="row" className="pr-2 text-left text-sm font-medium sm:pr-3 sm:text-[15px]">
-                  <span className="line-clamp-1">{c.title}</span>
-                  <Strikes total={c.freeStrikes} used={p.strikesUsed} size={12} className="mt-0.5" />
-                </th>
-                {week.map((d, i) => (
-                  <td key={i} className="px-0.5 sm:px-1">
-                    <DayDot
-                      state={d.state}
-                      today={i === 6}
-                      label={d.day > 0 ? `Day ${d.day}` : 'Before the challenge'}
-                      className="day-tile mx-auto size-7 sm:size-10"
-                    />
-                  </td>
-                ))}
-              </tr>
+      {/* Phones: each challenge's name on its own line, its seven days in a row under it, so it always fits. */}
+      <div data-week className="mt-6" role="table" aria-label="Your last seven days">
+        <div role="row" className="grid grid-cols-7 gap-1 sm:grid-cols-[10rem_repeat(7,minmax(0,1fr))] sm:gap-2">
+          <span role="columnheader" className="sr-only sm:not-sr-only">
+            <span className="sr-only">Challenge</span>
+          </span>
+          {days.map((d, i) => (
+            <span role="columnheader" key={d} className={cx('pb-1 text-center text-xs sm:text-sm', i === 6 ? 'font-semibold text-ink' : 'text-slate')}>
+              {d}
+            </span>
+          ))}
+        </div>
+        {rows.map(({ c, p, week }) => (
+          <div role="row" key={c.id} className="mt-3 grid grid-cols-7 items-center gap-1 sm:mt-2 sm:grid-cols-[10rem_repeat(7,minmax(0,1fr))] sm:gap-2">
+            <span role="rowheader" className="col-span-7 mb-1 flex min-w-0 items-center gap-2 text-sm font-medium sm:col-span-1 sm:mb-0 sm:block sm:pr-3 sm:text-[15px]">
+              <span className="truncate sm:line-clamp-1 sm:block">{c.title}</span>
+              <Strikes total={c.freeStrikes} used={p.strikesUsed} size={12} className="shrink-0 sm:mt-0.5" />
+            </span>
+            {week.map((d, i) => (
+              <span role="cell" key={i} className="flex justify-center">
+                <DayDot
+                  state={d.state}
+                  today={i === 6}
+                  label={d.day > 0 ? `Day ${d.day}` : 'Before the challenge'}
+                  className="day-tile size-7 sm:size-10"
+                />
+              </span>
             ))}
-          </tbody>
-        </table>
+          </div>
+        ))}
       </div>
     </Panel>
   )
