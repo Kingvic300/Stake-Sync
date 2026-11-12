@@ -200,7 +200,7 @@ export function Explore() {
         </div>
         <div className="mt-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-4">
           {/* Which credits: a segmented control, its own decision, apart from the topic. */}
-          <div role="radiogroup" aria-label="Which credits" className="inline-flex shrink-0 self-start rounded-full bg-surface p-1 ring-1 ring-line">
+          <div role="radiogroup" aria-label="Which credits" className="grid w-full grid-cols-3 rounded-full bg-surface p-1 ring-1 ring-line sm:inline-flex sm:w-auto sm:shrink-0 sm:self-start">
             {(['any', 'welcome', 'bought'] as const).map((k) => {
               const on = filters.credits === k
               const kind = k === 'any' ? null : CREDIT_KINDS[k]
@@ -213,12 +213,14 @@ export function Explore() {
                   title={kind ? `${kind.label}: ${kind.note.toLowerCase()}` : 'Challenges in any credits, or no stake'}
                   onClick={() => setFilters({ ...filters, credits: k })}
                   className={cx(
-                    'inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold whitespace-nowrap transition-colors',
+                    'inline-flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-full px-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors sm:px-3.5 sm:text-sm',
                     on ? (kind ? kind.pill : 'bg-ink text-white') : 'text-slate hover:text-ink',
                   )}
                 >
                   {kind && <kind.Icon size={15} className={on ? undefined : kind.ink} aria-hidden />}
-                  {kind ? kind.label : 'All credits'}
+                  {/* Phones: one word each, so all three fit side by side. */}
+                  <span className="sm:hidden">{kind ? kind.label.split(' ')[0] : 'All'}</span>
+                  <span className="hidden sm:inline">{kind ? kind.label : 'All credits'}</span>
                 </button>
               )
             })}
