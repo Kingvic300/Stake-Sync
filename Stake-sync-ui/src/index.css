@@ -31,6 +31,11 @@
   html {
     -webkit-text-size-adjust: 100%;
   }
+  /* Nothing ever scrolls the page sideways. clip (not hidden) keeps sticky headers working. */
+  html,
+  body {
+    overflow-x: clip;
+  }
   body {
     @apply bg-ground text-ink font-sans antialiased;
     font-size: 16px;

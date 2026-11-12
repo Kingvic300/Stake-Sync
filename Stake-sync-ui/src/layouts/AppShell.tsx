@@ -32,7 +32,7 @@ export function AppShell() {
         Skip to content
       </a>
       <header className="sticky top-0 z-30 border-b border-line bg-ground">
-        <div className="mx-auto flex h-16 max-w-[120rem] items-center gap-3 px-4 sm:gap-6 sm:px-6 lg:px-12 2xl:px-16">
+        <div className="mx-auto flex h-16 max-w-[120rem] items-center gap-2 px-4 sm:gap-6 sm:px-6 lg:px-12 2xl:px-16">
           <Logo to="/overview" compact />
           <nav aria-label="Main" className="hidden min-w-0 items-center gap-0.5 lg:flex xl:gap-1">
             {nav.map((n) => (
@@ -50,25 +50,25 @@ export function AppShell() {
               </NavLink>
             ))}
           </nav>
-          <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
             {/* Both kinds of credits, each in its own colour and icon: blue banknote = bought, gold gift = welcome. */}
             <Link
               to="/wallet"
               aria-label={`${crNum(ledger.creditsBought)} bought credits, ${crNum(ledger.creditsWelcome)} welcome credits. Open wallet`}
               title={`${crNum(ledger.creditsBought)} bought credits (withdrawable) · ${crNum(ledger.creditsWelcome)} welcome credits (play money)`}
-              className="inline-flex h-10 shrink-0 items-center gap-2.5 rounded-full bg-surface px-3 text-sm font-semibold whitespace-nowrap ring-1 ring-line transition-shadow hover:ring-slate sm:pr-4"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-surface px-2.5 text-[13px] font-semibold whitespace-nowrap ring-1 ring-line transition-shadow hover:ring-slate sm:gap-2.5 sm:px-3 sm:pr-4 sm:text-sm"
             >
               <span className="inline-flex items-center gap-1 text-cobalt-deep">
-                <Banknote size={16} className="text-cobalt" aria-hidden />
+                <Banknote size={15} className="text-cobalt" aria-hidden />
                 <span className="tabular">{crNum(ledger.creditsBought)}</span>
               </span>
               <span className="h-4 w-px bg-line" aria-hidden />
               <span className="inline-flex items-center gap-1 text-gold-ink">
-                <Gift size={15} className="text-gold" aria-hidden />
+                <Gift size={14} className="text-gold" aria-hidden />
                 <span className="tabular">{crNum(ledger.creditsWelcome)}</span>
               </span>
             </Link>
-            <ThemeToggle />
+            <ThemeToggle className="max-[419px]:hidden" />
             <NotificationsMenu />
             <AccountMenu />
           </div>

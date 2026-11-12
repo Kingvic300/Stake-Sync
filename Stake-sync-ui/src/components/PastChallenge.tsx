@@ -31,6 +31,8 @@ export function PastChallenge({ c }: { c: Challenge }) {
             <span className="text-slate">Cancelled. Stakes were refunded.</span>
           ) : !c.participants ? (
             <span className="text-slate">Nobody joined this one.</span>
+          ) : !r ? (
+            <span className="text-slate">{plural(c.participants, 'person', 'people')} took part.</span>
           ) : (
             <>
               <span className="inline-flex items-center gap-1.5 font-semibold text-calm">
