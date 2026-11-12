@@ -99,8 +99,9 @@ export function AppShell() {
                 }
               >
                 {n.to === '/create' ? (
-                  <span className="grid size-9 place-items-center rounded-xl bg-ink text-white">
-                    <n.icon size={20} />
+                  // Raised above the bar: the one action that starts something new.
+                  <span className="grid size-12 -translate-y-4 place-items-center rounded-2xl bg-ink text-white shadow-lg ring-4 ring-surface transition-transform active:scale-95">
+                    <n.icon size={22} />
                     <span className="sr-only">{n.label}</span>
                   </span>
                 ) : (
