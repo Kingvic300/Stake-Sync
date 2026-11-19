@@ -104,7 +104,7 @@ const FILTERS: Record<Tab, { id: string; label: string }[]> = {
 }
 
 const when = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
-const credits = (n: number) => `${n > 0 ? '+' : ''}${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} cr`
+const credits = (n: number | undefined) => (typeof n === 'number' ? `${n > 0 ? '+' : ''}${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} cr` : '–')
 
 function pathFor(tab: Tab, filter: string, user: string) {
   const q = new URLSearchParams()

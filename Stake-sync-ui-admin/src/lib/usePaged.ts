@@ -12,7 +12,9 @@ export interface Page<T> {
  * Changing `path` (for example a filter in its query) starts again from the first page.
  */
 export function usePaged<T>(path: string, limit = 25) {
-  const [items, setItems] = useState<T[] | null>(null)
+  // Items remember which list they came from: after a filter or tab change, the old rows must
+  // never render (even for one frame) under the new list's layout.
+  const [state, setState] = useState<{ key: string; items: T[] } | null>(null)
   const [next, setNext] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [loadingMore, setLoadingMore] = useState(false)
@@ -20,9 +22,11 @@ export function usePaged<T>(path: string, limit = 25) {
   const ctrl = useRef<AbortController | null>(null)
 
   const url = useCallback((cursor: string | null) => `${path}${path.includes('?') ? '&' : '?'}limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, [path, limit])
+  const key = `${path}|${limit}`
+  const items = state && state.key === key ? state.items : null
 
   useEffect(() => {
-    setItems(null)
+    setState(null)
     setNext(null)
     setError('')
     if (!apiEnabled) return setError('The admin API isn’t configured.')
@@ -31,14 +35,14 @@ export function usePaged<T>(path: string, limit = 25) {
     ctrl.current = c
     api<Page<T>>(url(null), { signal: c.signal })
       .then((p) => {
-        setItems(p.items)
+        setState({ key, items: p.items })
         setNext(p.next)
       })
       .catch((e) => {
         if (!c.signal.aborted) setError(e instanceof Error ? e.message : 'Couldn’t load this list.')
       })
     return () => c.abort()
-  }, [url, tick])
+  }, [url, key, tick])
 
   const loadMore = useCallback(() => {
     if (!next || loadingMore) return
@@ -46,7 +50,7 @@ export function usePaged<T>(path: string, limit = 25) {
     const c = ctrl.current
     api<Page<T>>(url(next), { signal: c?.signal })
       .then((p) => {
-        setItems((prev) => [...(prev ?? []), ...p.items])
+        setState((prev) => (prev && prev.key === key ? { key, items: [...prev.items, ...p.items] } : prev))
         setNext(p.next)
         setError('')
       })
@@ -54,8 +58,8 @@ export function usePaged<T>(path: string, limit = 25) {
         if (!c?.signal.aborted) setError(e instanceof Error ? e.message : 'Couldn’t load more.')
       })
       .finally(() => setLoadingMore(false))
-  }, [next, loadingMore, url])
+  }, [next, loadingMore, url, key])
 
   const refresh = useCallback(() => setTick((t) => t + 1), [])
-  return { items, hasMore: Boolean(next), loadMore, loadingMore, error, refresh }
+  return { items, hasMore: Boolean(next) && items !== null, loadMore, loadingMore, error, refresh }
 }
