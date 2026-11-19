@@ -9,8 +9,9 @@ import type { Person } from '../data/types'
 import { api, ApiError } from '../lib/api'
 import { cx } from '../lib/format'
 import { timeAgo } from '../lib/time'
-import { useAdminApi } from '../lib/useAdminApi'
 import { useToast } from '../toast/context'
+import { usePaged } from '../lib/usePaged'
+import { LoadMore } from '../components/LoadMore'
 
 type Status = 'pending' | 'approved' | 'denied'
 
@@ -39,7 +40,8 @@ export function Appeals() {
   const toast = useToast()
   const canDecide = Boolean(session && RISK_ROLES.includes(session.role))
   const [status, setStatus] = useState<Status>('pending')
-  const { data: rows, loading, refresh } = useAdminApi<AppealRow[]>(`/admin/appeals?status=${status}`)
+  const page = usePaged<AppealRow>(`/admin/appeals?status=${status}`, { limit: 50, notify: true })
+  const { data: rows, loading, refresh } = page
   const [deciding, setDeciding] = useState<{ row: AppealRow; approve: boolean } | null>(null)
 
   async function decide(row: AppealRow, approve: boolean, reason: string) {
@@ -138,6 +140,7 @@ export function Appeals() {
                 </div>
               </li>
             ))}
+            <li className="list-none"><LoadMore list={page} /></li>
           </ul>
         )}
       </div>

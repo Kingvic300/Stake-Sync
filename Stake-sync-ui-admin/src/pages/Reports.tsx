@@ -9,11 +9,17 @@ import { Avatar, Button, PageHeader, Tag } from '../components/ui'
 import { timeAgo } from '../lib/time'
 import { useAdmin } from '../state/context'
 import { useToast } from '../toast/context'
+import { usePaged } from '../lib/usePaged'
+import { LoadMore } from '../components/LoadMore'
+import type { AdminReport } from '../state/context'
 
 type Act = 'Removed message' | 'Warned user' | 'Dismissed report'
 
 export function Reports() {
-  const { reports, resolveReport, loading } = useAdmin()
+  const { resolveReport, revision } = useAdmin()
+  const page = usePaged<AdminReport>('/admin/reports', { limit: 50, revision })
+  const reports = page.items ?? []
+  const loading = page.loading
   const toast = useToast()
   const [acting, setActing] = useState<{ id: string; act: Act } | null>(null)
   const [thread, setThread] = useState<string | null>(null)
@@ -23,7 +29,7 @@ export function Reports() {
   return (
     <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16">
       <PageHeader title="Reports" intro="Chat messages and members reported across all challenges, and members who keep trying to post flagged words. A reported message comes with the whole chat as it was when it was reported." />
-      {loading ? <div className="rounded-3xl bg-surface px-6 py-16 text-center">Loading reports…</div> : list.length === 0 ? (
+      {loading ? <PanelSkeleton rows={4} /> : list.length === 0 ? (
         <div className="rounded-3xl bg-surface px-6 py-16 text-center">
           <Check className="mx-auto text-calm" size={28} />
           <h2 className="mt-3 text-2xl font-bold">No open reports</h2>
@@ -71,6 +77,7 @@ export function Reports() {
           ))}
         </ul>
       )}
+      <LoadMore list={page} />
       {thread && <ThreadSheet reportId={thread} onClose={() => setThread(null)} />}
       {acting && current && (
         <ReasonSheet

@@ -9,6 +9,8 @@ import { cx, plural } from '../lib/format'
 import { timeAgo } from '../lib/time'
 import { useAdmin } from '../state/context'
 import { useToast } from '../toast/context'
+import { usePaged } from '../lib/usePaged'
+import { LoadMore } from '../components/LoadMore'
 
 /** A proof's photo, or a video that loads when the reviewer presses play (they can be large). */
 function ProofFile({ id, hasFile, part = 'main', video = false, empty = 'No image attached', onInspect }: { id: string; hasFile: boolean; part?: 'main' | 'clip'; video?: boolean; empty?: string; onInspect?: (url: string | null) => void }) {
@@ -38,13 +40,16 @@ function ProofFile({ id, hasFile, part = 'main', video = false, empty = 'No imag
 }
 
 export function Reviews() {
-  const { reviews, resolveReview } = useAdmin()
+  const { resolveReview, revision, queues } = useAdmin()
   const toast = useToast()
   const [rejecting, setRejecting] = useState<ProofReview | null>(null)
   const [filter, setFilter] = useState<'all' | 'flagged'>('all')
+  // Oldest first, a page at a time; the flagged filter runs on the server.
+  const page = usePaged<ProofReview>(`/admin/reviews${filter === 'flagged' ? '?flagged=1' : ''}`, { limit: 30, revision })
+  const reviews = (page.items ?? []).map((r) => ({ ...r, hue: r.user.hue, hasFile: r.hasFile ?? false }))
   const [inspecting, setInspecting] = useState<{ review: ProofReview; url: string | null } | null>(null)
   const closeInspector = useCallback(() => setInspecting(null), [])
-  const list = filter === 'flagged' ? reviews.filter((r) => r.flags.length) : reviews
+  const list = reviews
 
   async function approve(r: ProofReview) {
     try {
@@ -64,8 +69,8 @@ export function Reviews() {
           <div className="flex gap-1 rounded-xl bg-surface p-1" role="group" aria-label="Filter">
             {(
               [
-                ['all', `All (${reviews.length})`],
-                ['flagged', `Flagged (${reviews.filter((r) => r.flags.length).length})`],
+                ['all', queues ? `All (${queues.reviews})` : 'All'],
+                ['flagged', queues ? `Flagged (${queues.reviewsFlagged})` : 'Flagged'],
               ] as const
             ).map(([k, l]) => (
               <button
@@ -82,7 +87,14 @@ export function Reviews() {
         }
       />
 
-      {list.length === 0 ? (
+      {page.loading ? (
+        <div role="status" aria-busy="true" className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+          <span className="sr-only">Loading proof reviews</span>
+          {Array.from({ length: 3 }, (_, i) => (
+            <Bone key={i} className="h-[30rem] rounded-3xl" />
+          ))}
+        </div>
+      ) : list.length === 0 ? (
         <div className="rounded-3xl bg-surface px-6 py-16 text-center">
           <Check className="mx-auto text-calm" size={28} />
           <h2 className="mt-3 text-2xl font-bold">All caught up</h2>
@@ -148,6 +160,7 @@ export function Reviews() {
           ))}
         </ul>
       )}
+      <LoadMore list={page} />
 
       {inspecting && (
         <ProofInspector

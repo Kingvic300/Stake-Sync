@@ -10,8 +10,9 @@ import { api } from '../lib/api'
 import { cx } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import { timeAgo } from '../lib/time'
-import { useAdminApi } from '../lib/useAdminApi'
 import { useToast } from '../toast/context'
+import { usePaged } from '../lib/usePaged'
+import { LoadMore } from '../components/LoadMore'
 
 type Tab = 'open' | 'resolved'
 type Resolution = 'refunded' | 'credited' | 'dismissed'
@@ -58,7 +59,8 @@ export function RefundCases() {
   const { session } = useAdminAuth()
   const canResolve = Boolean(session && PAYOUT_ROLES.includes(session.role))
   const [tab, setTab] = useState<Tab>('open')
-  const { data: rows, loading, refresh } = useAdminApi<RefundCaseRow[]>(`/admin/refund-cases?status=${tab}`)
+  const page = usePaged<RefundCaseRow>(`/admin/refund-cases?status=${tab}`, { limit: 50, notify: true })
+  const { data: rows, loading, refresh } = page
   const [resolving, setResolving] = useState<{ row: RefundCaseRow; resolution: Resolution } | null>(null)
   const toast = useToast()
   const copy = (text: string, what: string) => void navigator.clipboard.writeText(text).then(() => toast({ title: `${what} copied` }))
@@ -167,6 +169,7 @@ export function RefundCases() {
                 </div>
               </li>
             ))}
+            <li className="list-none"><LoadMore list={page} /></li>
           </ul>
         )}
       </div>

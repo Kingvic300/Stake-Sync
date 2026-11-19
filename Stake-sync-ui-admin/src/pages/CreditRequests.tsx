@@ -9,8 +9,9 @@ import { api } from '../lib/api'
 import { cx, cr } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import { timeAgo } from '../lib/time'
-import { useAdminApi } from '../lib/useAdminApi'
 import { useToast } from '../toast/context'
+import { usePaged } from '../lib/usePaged'
+import { LoadMore } from '../components/LoadMore'
 
 type Status = 'pending' | 'approved' | 'declined'
 
@@ -42,7 +43,8 @@ export function CreditRequests() {
   const { session } = useAdminAuth()
   const canDecide = Boolean(session && CREDIT_ROLES.includes(session.role))
   const [status, setStatus] = useState<Status>('pending')
-  const { data: rows, loading, refresh } = useAdminApi<CreditRequestRow[]>(`/admin/credit-requests?status=${status}`)
+  const page = usePaged<CreditRequestRow>(`/admin/credit-requests?status=${status}`, { limit: 50, notify: true })
+  const { data: rows, loading, refresh } = page
   const [deciding, setDeciding] = useState<{ row: CreditRequestRow; approve: boolean } | null>(null)
 
   return (
@@ -135,6 +137,7 @@ export function CreditRequests() {
                 </div>
               </li>
             ))}
+            <li className="list-none"><LoadMore list={page} /></li>
           </ul>
         )}
       </div>

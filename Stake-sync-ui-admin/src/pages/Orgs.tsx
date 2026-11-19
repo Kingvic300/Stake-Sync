@@ -11,6 +11,8 @@ import { cr, cx, plural } from '../lib/format'
 import { stamp, timeAgo } from '../lib/time'
 import { useAdminApi } from '../lib/useAdminApi'
 import { useToast } from '../toast/context'
+import { usePaged } from '../lib/usePaged'
+import { LoadMore } from '../components/LoadMore'
 
 type Org = AdminOrg & { avatarUrl?: string | null; website?: string | null; about?: string }
 
@@ -58,7 +60,8 @@ function Logo({ o, size }: { o: { name: string; slug: string; hue: number; avata
 export function Orgs() {
   const toast = useToast()
   const [params, setParams] = useSearchParams()
-  const { data: orgs, loading, refresh } = useAdminApi<Org[]>('/admin/orgs')
+  const page = usePaged<Org>('/admin/orgs', { limit: 50, notify: true })
+  const { data: orgs, loading, refresh } = page
   const [acting, setActing] = useState<{ o: Pick<Org, 'name' | 'slug'>; approve: boolean } | null>(null)
   const pending = (orgs ?? []).filter((o) => o.verification === 'Pending')
   const rest = (orgs ?? []).filter((o) => o.verification !== 'Pending')
@@ -173,6 +176,7 @@ export function Orgs() {
                 </td>
               </tr>
             )}
+            {page.hasMore && <tr><td colSpan={99} className="py-3"><LoadMore list={page} className="" /></td></tr>}
           </tbody>
         </table>
       </div>

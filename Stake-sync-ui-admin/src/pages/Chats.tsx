@@ -12,6 +12,8 @@ import { inputClass } from '../lib/styles'
 import { timeAgo } from '../lib/time'
 import { useAdminApi } from '../lib/useAdminApi'
 import { useToast } from '../toast/context'
+import { usePaged } from '../lib/usePaged'
+import { LoadMore } from '../components/LoadMore'
 
 interface ChatRow {
   challengeId: string
@@ -36,7 +38,8 @@ interface ChatPage {
  * full, hide or restore messages, and manage the words members can't post.
  */
 export function Chats() {
-  const { data: rows, loading } = useAdminApi<ChatRow[]>('/admin/chats')
+  const page = usePaged<ChatRow>('/admin/chats', { limit: 50, notify: true })
+  const { data: rows, loading } = page
   const [open, setOpen] = useState<ChatRow | null>(null)
   const [words, setWords] = useState(false)
   const [q, setQ] = useState('')
@@ -74,6 +77,7 @@ export function Chats() {
               </button>
             </li>
           ))}
+          <li className="list-none"><LoadMore list={page} /></li>
         </ul>
       )}
       {open && <ChatSheet row={open} onClose={() => setOpen(null)} />}

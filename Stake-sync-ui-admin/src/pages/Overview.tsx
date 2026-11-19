@@ -12,6 +12,8 @@ import { statusStyle } from '../lib/adminStyles'
 import { timeAgo, untilLabel } from '../lib/time'
 import { useAdminApi } from '../lib/useAdminApi'
 import { useCounts } from '../lib/useCounts'
+import { usePaged } from '../lib/usePaged'
+import type { AuditEntry } from '../data/admin'
 
 interface OverviewData {
   activeChallenges: number
@@ -31,16 +33,15 @@ interface OverviewData {
 
 export function Overview() {
   const { session } = useAdminAuth()
-  const { disputes, reviews, risks, reports, approvals, audit, providers } = useAdmin()
+  const { queues: q, providers, revision } = useAdmin()
   const { data: kpis, loading: kpisLoading } = useAdminApi<OverviewData>('/admin/overview')
   const { data: counts, loading: countsLoading } = useCounts()
-  const { data: creditRequests } = useAdminApi<{ amount: number; createdAt: string }[]>('/admin/credit-requests?status=pending')
-  const oldestCredit = creditRequests?.length ? creditRequests.reduce((a, b) => (a.createdAt < b.createdAt ? a : b)) : null
-  const creditTotal = (creditRequests ?? []).reduce((sum, r) => sum + r.amount, 0)
+  const audit = usePaged<AuditEntry>('/admin/audit', { limit: 4, revision }).items ?? []
+  const oldestCredit = q?.creditOldest ? { createdAt: q.creditOldest } : null
+  const creditTotal = q?.creditRequested ?? 0
   const root = useRef<HTMLDivElement>(null)
   const first = session?.name.split(' ')[0]
-  const openDisputes = disputes.filter((d) => d.status !== 'Approved' && d.status !== 'Failure confirmed')
-  const soonest = [...openDisputes].sort((a, b) => a.due.localeCompare(b.due))[0]
+  const soonest = q?.disputeNextDue ? { due: q.disputeNextDue, priority: q.disputeNextPriority } : null
   const troubled = providers.filter((p) => p.status !== 'operational')
 
   // The bars arrive with the API data, so the animation waits for them.
@@ -51,16 +52,16 @@ export function Overview() {
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
 
   const queues = [
-    { to: '/disputes', label: 'Disputes', icon: Scale, n: openDisputes.length, note: soonest ? `Next due ${untilLabel(soonest.due)}` : 'All decided', urgent: !!soonest && soonest.priority === 'High' },
-    { to: '/reviews', label: 'Proof reviews', icon: Camera, n: reviews.length, note: `${reviews.filter((r) => r.flags.length).length} flagged by checks`, urgent: false },
-    { to: '/risk', label: 'Risk flags', icon: ShieldAlert, n: risks.filter((r) => r.status === 'Open').length, note: `${risks.filter((r) => r.score >= 80 && r.status === 'Open').length} high risk`, urgent: risks.some((r) => r.score >= 90 && r.status === 'Open') },
-    { to: '/reports', label: 'Reports', icon: Flag, n: reports.length, note: 'From challenge chats', urgent: false },
-    { to: '/approvals', label: 'Waiting for a second admin', icon: KeyRound, n: approvals.length, note: 'Four-eyes actions', urgent: approvals.length > 0 },
+    { to: '/disputes', label: 'Disputes', icon: Scale, n: q?.disputes ?? 0, note: soonest ? `Next due ${untilLabel(soonest.due)}` : 'All decided', urgent: !!soonest && soonest.priority === 'High' },
+    { to: '/reviews', label: 'Proof reviews', icon: Camera, n: q?.reviews ?? 0, note: `${q?.reviewsFlagged ?? 0} flagged by checks`, urgent: false },
+    { to: '/risk', label: 'Risk flags', icon: ShieldAlert, n: q?.risk ?? 0, note: `${q?.riskHigh ?? 0} high risk`, urgent: (q?.riskCritical ?? 0) > 0 },
+    { to: '/reports', label: 'Reports', icon: Flag, n: q?.reports ?? 0, note: 'From challenge chats', urgent: false },
+    { to: '/approvals', label: 'Waiting for a second admin', icon: KeyRound, n: q?.approvals ?? 0, note: 'Four-eyes actions', urgent: (q?.approvals ?? 0) > 0 },
     {
       to: '/credit-requests',
       label: 'Credit requests',
       icon: HandCoins,
-      n: creditRequests?.length ?? 0,
+      n: q?.creditRequests ?? 0,
       note: oldestCredit ? `${cr(creditTotal)} asked, oldest ${timeAgo(oldestCredit.createdAt)}` : 'Nothing waiting',
       // Members wait on these; a day without an answer is too long.
       urgent: Boolean(oldestCredit && Date.now() - new Date(oldestCredit.createdAt).getTime() > 86_400_000),
@@ -220,7 +221,7 @@ export function Overview() {
               </Link>
             </div>
             <ul className="mt-4 space-y-3">
-              {audit.slice(0, 4).map((a) => (
+              {audit.map((a) => (
                 <li key={a.id} className="text-[15px]">
                   <span className="font-semibold">{a.actor}</span> {a.action.toLowerCase()} <span className="font-semibold">{a.target}</span>
                   <span className="block text-sm text-slate">

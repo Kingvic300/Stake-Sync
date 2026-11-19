@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useAdminAuth } from '../auth/context'
-import type { AdminDispute, AuditEntry, ProofReview, ProviderStatus, RiskFlag } from '../data/admin'
+import type { AdminDispute, ProviderStatus } from '../data/admin'
 import type { Provider } from '../data/types'
 import { api, apiEnabled } from '../lib/api'
 import { useToast } from '../toast/context'
-import { AdminStoreContext, type AdminStore, type Approval, type Outage, type ProviderHealth } from './context'
+import { AdminStoreContext, type Outage, type ProviderHealth, type QueueCounts } from './context'
 
 type HealthResponse = {
   providers: { provider: string; status: ProviderStatus; success: number; latency: number; calls: number; retrying: number; incident: { id: string; since: string; reason: string } | null }[]
@@ -22,12 +22,7 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
   const toast = useToast()
   const [revision, setRevision] = useState(0)
   const [loading, setLoading] = useState(Boolean(apiEnabled && session?.accessToken))
-  const [disputes, setDisputes] = useState<AdminDispute[]>([])
-  const [reviews, setReviews] = useState<ProofReview[]>([])
-  const [risks, setRisks] = useState<RiskFlag[]>([])
-  const [reports, setReports] = useState<AdminStore['reports']>([])
-  const [audit, setAudit] = useState<AuditEntry[]>([])
-  const [approvals, setApprovals] = useState<Approval[]>([])
+  const [queues, setQueues] = useState<QueueCounts | null>(null)
   const [outages, setOutages] = useState<Outage[]>([])
   const [providers, setProviders] = useState<ProviderHealth[]>([])
   const refresh = useCallback(() => setRevision((n) => n + 1), [])
@@ -46,7 +41,7 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!apiEnabled || !session?.accessToken) {
-      setDisputes([]); setReviews([]); setRisks([]); setReports([]); setAudit([]); setApprovals([]); setOutages([]); setProviders([]); setLoading(false)
+      setQueues(null); setOutages([]); setProviders([]); setLoading(false)
       return
     }
     const controller = new AbortController()
@@ -59,20 +54,9 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
         if (revision === 0) toast({ tone: 'error', title, body: e instanceof Error ? e.message : 'Try again.' })
       }
     }
-    const canReview = ['Super admin', 'Moderator', 'Support'].includes(session.role)
-    const canModerateReports = ['Super admin', 'Moderator'].includes(session.role)
+    // Lists load a page at a time on their own pages; this keeps only what every page needs.
     void Promise.all([
-      load<AdminDispute[]>('/admin/disputes', setDisputes, 'Couldn’t load disputes'),
-      canReview ? load<ProofReview[]>('/admin/reviews', (rows) => setReviews(rows.map((r) => ({ ...r, hue: r.user.hue, hasFile: r.hasFile ?? false }))), 'Couldn’t load proof reviews') : Promise.resolve(setReviews([])),
-      Promise.all([
-        api<RiskFlag[]>('/admin/risk', { signal: controller.signal }),
-        api<RiskFlag[]>('/admin/risk?status=cleared', { signal: controller.signal }),
-      ]).then(([open, cleared]) => setRisks([...open, ...cleared])).catch((e) => {
-        if (revision === 0 && !(e instanceof DOMException && e.name === 'AbortError')) toast({ tone: 'error', title: 'Couldn’t load risk cases', body: e instanceof Error ? e.message : 'Try again.' })
-      }),
-      canModerateReports ? load<AdminStore['reports']>('/admin/reports', setReports, 'Couldn’t load reports') : Promise.resolve(setReports([])),
-      load<AuditEntry[]>('/admin/audit', setAudit, 'Couldn’t load audit log'),
-      load<Approval[]>('/admin/approvals', setApprovals, 'Couldn’t load approvals'),
+      load<QueueCounts>('/admin/queue-counts', setQueues, 'Couldn’t load queue sizes'),
       load<HealthResponse>('/admin/health', (data) => {
         setProviders(data.providers.map((p) => ({ ...p, provider: labels[p.provider] ?? p.provider as Provider })))
         setOutages(data.incidents.map((i) => ({ id: i.id, provider: labels[i.provider] ?? i.provider as Provider, from: i.startsAt, to: i.endsAt ?? 'Ongoing', protected: i.protectedCount, status: i.status })))
@@ -115,10 +99,10 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
   }, [refresh])
 
   const value = useMemo(() => ({
-    loading, disputes, reviews, risks, reports, audit, approvals, outages, providers,
+    loading, queues, revision, outages, providers,
     health: Object.fromEntries(providers.map((p) => [p.provider, p.status])), refresh,
     setDispute, resolveReview, setRisk, resolveReport, decideApproval, declareOutage,
-  }), [loading, disputes, reviews, risks, reports, audit, approvals, outages, providers, refresh, setDispute, resolveReview, setRisk, resolveReport, decideApproval, declareOutage])
+  }), [loading, queues, revision, outages, providers, refresh, setDispute, resolveReview, setRisk, resolveReport, decideApproval, declareOutage])
 
   return <AdminStoreContext.Provider value={value}>{children}</AdminStoreContext.Provider>
 }

@@ -61,7 +61,7 @@ function section(label: string, icon: LucideIcon, pages: NavPage[]): NavItem[] {
 const inSection = (n: NavItem, pathname: string) => (n.pages ?? [n]).some((p) => (p.to === '/' ? pathname === '/' : pathname === p.to || pathname.startsWith(`${p.to}/`)))
 
 function useNav(): { title: string; items: NavItem[] }[] {
-  const { disputes, reviews, risks, reports, approvals } = useAdmin()
+  const { queues } = useAdmin()
   const { session } = useAdminAuth()
   const seesLogs = Boolean(session && LOG_ROLES.includes(session.role))
   const seesFinance = Boolean(session && FINANCE_ROLES.includes(session.role))
@@ -69,30 +69,27 @@ function useNav(): { title: string; items: NavItem[] }[] {
   const seesReports = Boolean(session && ['Super admin', 'Moderator'].includes(session.role))
   const seesTeam = session?.role === 'Super admin'
   const seesAppeals = Boolean(session && RISK_ROLES.includes(session.role))
-  const open = (s: string) => s !== 'Approved' && s !== 'Failure confirmed'
-  const creditRequests = useAdminApi<{ id: string }[]>('/admin/credit-requests?status=pending').data
-  const appeals = useAdminApi<{ id: string }[]>(seesAppeals ? '/admin/appeals?status=pending' : null).data
-  const withdrawals = useAdminApi<{ status: string }[]>(seesFinance ? '/admin/withdrawals?status=open' : null).data
-  const refunds = useAdminApi<{ id: string }[]>(seesFinance ? '/admin/refund-cases?status=open' : null).data
+  // Badge numbers come from one counts query: lists load a page at a time, so their length isn't a count.
+  const q = queues
   return [
     { title: '', items: [{ to: '/', label: 'Overview', icon: Gauge }] },
     {
       title: 'Queues',
       items: [
-        { to: '/disputes', label: 'Disputes', icon: Scale, count: disputes.filter((d) => open(d.status)).length },
-        ...(seesReviews ? [{ to: '/reviews', label: 'Proof reviews', icon: Camera, count: reviews.length }] : []),
+        { to: '/disputes', label: 'Disputes', icon: Scale, count: q?.disputes ?? 0 },
+        ...(seesReviews ? [{ to: '/reviews', label: 'Proof reviews', icon: Camera, count: q?.reviews ?? 0 }] : []),
         ...(seesReports
           ? [
-              { to: '/reports', label: 'Reports', icon: Flag, count: reports.length },
+              { to: '/reports', label: 'Reports', icon: Flag, count: q?.reports ?? 0 },
               { to: '/chats', label: 'Chats', icon: MessagesSquare },
             ]
           : []),
-        { to: '/approvals', label: 'Approvals', icon: KeyRound, count: approvals.length },
-        { to: '/credit-requests', label: 'Credit requests', icon: HandCoins, count: creditRequests?.length ?? 0 },
+        { to: '/approvals', label: 'Approvals', icon: KeyRound, count: q?.approvals ?? 0 },
+        { to: '/credit-requests', label: 'Credit requests', icon: HandCoins, count: q?.creditRequests ?? 0 },
         ...(seesFinance
           ? [
-              { to: '/withdrawals', label: 'Withdrawals', icon: Banknote, count: withdrawals?.length ?? 0 },
-              { to: '/refunds', label: 'Refunds', icon: Undo2, count: refunds?.length ?? 0 },
+              { to: '/withdrawals', label: 'Withdrawals', icon: Banknote, count: q?.withdrawals ?? 0 },
+              { to: '/refunds', label: 'Refunds', icon: Undo2, count: q?.refunds ?? 0 },
             ]
           : []),
       ],
@@ -114,8 +111,8 @@ function useNav(): { title: string; items: NavItem[] }[] {
       items: [
         ...section('Security', ShieldAlert, [
           ...(seesLogs ? [{ to: '/security', label: 'Events' }, { to: '/blocked-ips', label: 'Blocked IPs' }] : []),
-          ...(seesAppeals ? [{ to: '/appeals', label: 'Appeals', count: appeals?.length ?? 0 }] : []),
-          { to: '/risk', label: 'Risk and Sybil', count: risks.filter((r) => r.status === 'Open').length },
+          ...(seesAppeals ? [{ to: '/appeals', label: 'Appeals', count: q?.appeals ?? 0 }] : []),
+          { to: '/risk', label: 'Risk and Sybil', count: q?.risk ?? 0 },
         ]),
         ...(seesFinance
           ? section('Money', Landmark, [
@@ -229,16 +226,18 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
   const [q, setQ] = useState('')
   const [i, setI] = useState(0)
   const root = useRef<HTMLDivElement>(null)
-  const { reports } = useAdmin()
-  const { data: users } = useAdminApi<AdminUser[]>(q.trim().length >= 2 ? `/admin/users?q=${encodeURIComponent(q.trim())}` : null)
-  const { data: challenges } = useAdminApi<AdminChallenge[]>(q.trim().length >= 2 ? '/admin/challenges' : null)
+  // Searched on the server, five of each: the palette never downloads whole lists.
+  const term = q.trim().length >= 2 ? encodeURIComponent(q.trim()) : null
+  const users = useAdminApi<{ items: AdminUser[] }>(term ? `/admin/users?q=${term}&limit=5` : null).data?.items
+  const challenges = useAdminApi<{ items: AdminChallenge[] }>(term ? `/admin/challenges?q=${term}&limit=5` : null).data?.items
 
   const items = [
     ...groups.flatMap((g) => g.items.flatMap((n) => (n.pages ? n.pages.map((p) => ({ label: p.label, hint: n.label, to: p.to })) : [{ label: n.label, hint: 'Page', to: n.to }]))),
+  ].filter((x) => `${x.label} ${x.hint}`.toLowerCase().includes(q.toLowerCase()))
+  items.push(
     ...(users ?? []).map((u) => ({ label: u.person.name, hint: `User @${u.person.handle}`, to: `/users?u=${u.person.handle}` })),
     ...(challenges ?? []).map((c) => ({ label: c.title, hint: `Challenge, ${c.host}`, to: `/challenges?c=${c.id}` })),
-    ...reports.map((r) => ({ label: `Report on @${r.author.handle}`, hint: r.reason, to: '/reports' })),
-  ].filter((x) => `${x.label} ${x.hint}`.toLowerCase().includes(q.toLowerCase()))
+  )
   const shown = items.slice(0, 8)
 
   useGSAP(

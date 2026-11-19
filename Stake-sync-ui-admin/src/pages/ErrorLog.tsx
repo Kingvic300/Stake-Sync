@@ -13,6 +13,7 @@ import { inputClass } from '../lib/styles'
 import { stamp, timeAgo } from '../lib/time'
 import { fetchErrorDetail, setErrorStatus, useErrorGroups } from '../lib/useLogs'
 import { useToast } from '../toast/context'
+import { LoadMore } from '../components/LoadMore'
 
 type StatusTab = 'open' | 'resolved' | 'all'
 
@@ -174,7 +175,8 @@ export function ErrorLog() {
   const [tab, setTab] = useState<StatusTab>('open')
   const [q, setQ] = useState('')
   const [debounced, setDebounced] = useState('')
-  const { items, error, refresh, setItems } = useErrorGroups(tab, debounced)
+  const errors = useErrorGroups(tab, debounced)
+  const { items, error, refresh, setItems } = errors
   const focus = params.get('e')
   const [open, setOpen] = useState<ErrorGroupRow | null>(null)
 
@@ -269,6 +271,7 @@ export function ErrorLog() {
                 </button>
               </li>
             ))}
+            <li className="list-none"><LoadMore list={errors} /></li>
           </ul>
         )}
       </div>

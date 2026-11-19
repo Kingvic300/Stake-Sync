@@ -12,6 +12,8 @@ import { inputClass } from '../lib/styles'
 import { timeAgo } from '../lib/time'
 import { useAdminApi } from '../lib/useAdminApi'
 import { useToast } from '../toast/context'
+import { usePaged } from '../lib/usePaged'
+import { LoadMore } from '../components/LoadMore'
 
 type Status = 'requested' | 'approved' | 'sending' | 'paid' | 'rejected' | 'cancelled' | 'reversed'
 type Tab = 'open' | 'paid' | 'rejected' | 'cancelled' | 'reversed'
@@ -80,7 +82,8 @@ export function Withdrawals() {
   const { session } = useAdminAuth()
   const canPay = Boolean(session && PAYOUT_ROLES.includes(session.role))
   const [tab, setTab] = useState<Tab>('open')
-  const { data: rows, loading, refresh } = useAdminApi<WithdrawalRow[]>(`/admin/withdrawals?status=${tab}`)
+  const page = usePaged<WithdrawalRow>(`/admin/withdrawals?status=${tab}`, { limit: 50, notify: true })
+  const { data: rows, loading, refresh } = page
   const { data: config, refresh: refreshConfig } = useAdminApi<Config>('/admin/withdrawals/settings')
   const [action, setAction] = useState<{ row: WithdrawalRow; kind: 'paid' | 'reject' } | null>(null)
   const [editing, setEditing] = useState(false)
@@ -251,6 +254,7 @@ export function Withdrawals() {
                 </li>
               )
             })}
+            <li className="list-none"><LoadMore list={page} /></li>
           </ul>
         )}
       </div>

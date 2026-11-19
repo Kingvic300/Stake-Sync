@@ -10,6 +10,8 @@ import { timeAgo } from '../lib/time'
 import { useAdmin } from '../state/context'
 import { useToast } from '../toast/context'
 import { api } from '../lib/api'
+import { usePaged } from '../lib/usePaged'
+import { LoadMore } from '../components/LoadMore'
 
 type Act = 'clear' | 'watch' | 'restrict'
 
@@ -45,11 +47,14 @@ function Cluster({ r }: { r: RiskFlag }) {
 }
 
 export function Risk() {
-  const { risks, setRisk, loading, refresh } = useAdmin()
+  const { setRisk, refresh, revision, queues } = useAdmin()
   const toast = useToast()
   const [tab, setTab] = useState<'Open' | 'Watching' | 'Restricted' | 'Cleared'>('Open')
+  // Highest score first, a page at a time per status.
+  const page = usePaged<RiskFlag>(`/admin/risk?status=${tab.toLowerCase()}`, { limit: 50, revision })
+  const loading = page.loading
   const [acting, setActing] = useState<{ r: RiskFlag; act: Act } | null>(null)
-  const list = risks.filter((r) => r.status === tab).sort((a, b) => b.score - a.score)
+  const list = page.items ?? []
 
   async function decide(r: RiskFlag, act: Act, reason: string) {
     try {
@@ -74,7 +79,7 @@ export function Risk() {
       />
       <Tabs
         label="Risk status"
-        tabs={(['Open', 'Watching', 'Restricted', 'Cleared'] as const).map((s) => ({ id: s, label: s, count: risks.filter((r) => r.status === s).length }))}
+        tabs={(['Open', 'Watching', 'Restricted', 'Cleared'] as const).map((s) => ({ id: s, label: s, count: s === 'Open' ? queues?.risk : undefined }))}
         active={tab}
         onChange={setTab}
       />
@@ -140,6 +145,7 @@ export function Risk() {
           })}
         </ul>
       )}
+      <LoadMore list={page} />
 
       {acting && (
         <ReasonSheet

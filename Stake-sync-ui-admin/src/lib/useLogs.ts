@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ErrorDetail, ErrorGroupRow, LogDetail, LogEntry, LogStats } from '../data/logs'
 import { api, apiEnabled } from './api'
+import { usePaged } from './usePaged'
 
 export interface LogFilters {
   kind?: string
@@ -100,34 +101,14 @@ export function fetchLogDetail(id: string): Promise<LogDetail> {
   return api<LogDetail>(`/admin/logs/${id}`)
 }
 
+/** Error groups, most recently seen first, a page at a time. */
 export function useErrorGroups(status: string, q: string) {
-  const key = `${status}|${q}`
-  const [state, setState] = useState<{ key: string; items: ErrorGroupRow[]; error: string } | null>(null)
-  const [tick, setTick] = useState(0)
-
-  useEffect(() => {
-    if (!apiEnabled) {
-      setState({ key, items: [], error: '' })
-      return
-    }
-    const ctl = new AbortController()
-    api<ErrorGroupRow[]>(`/admin/errors${query({ status: status === 'all' ? undefined : status, q })}`, { signal: ctl.signal })
-      .then((items) => setState({ key, items, error: '' }))
-      .catch((e) => !(e instanceof DOMException) && setState({ key, items: [], error: e instanceof Error ? e.message : 'Couldn’t load errors.' }))
-    return () => ctl.abort()
-  }, [status, q, key, tick])
-
-  const setItems = useCallback((fn: (list: ErrorGroupRow[] | null) => ErrorGroupRow[] | null) => {
-    setState((s) => (s?.key === key ? { ...s, items: fn(s.items) ?? [] } : s))
-  }, [key])
-
-  const current = state?.key === key ? state : null
-  return {
-    items: current && !current.error ? current.items : apiEnabled ? null : [],
-    error: current?.error ?? '',
-    refresh: () => setTick((n) => n + 1),
-    setItems,
-  }
+  const page = usePaged<ErrorGroupRow>(`/admin/errors${query({ status: status === 'all' ? undefined : status, q })}`, { limit: 50 })
+  const setItems = useCallback(
+    (fn: (list: ErrorGroupRow[] | null) => ErrorGroupRow[] | null) => page.setItems((list) => fn(list) ?? []),
+    [page],
+  )
+  return { ...page, items: page.error && !page.items ? null : page.items, setItems }
 }
 
 export function fetchErrorDetail(id: string): Promise<ErrorDetail> {

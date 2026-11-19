@@ -1,5 +1,6 @@
 import { Check, Clock, FileText, Keyboard, Link2, Lock, MessageSquare, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { LoadMore } from '../components/LoadMore'
 import { ReasonSheet } from '../components/ReasonSheet'
 import { PanelSkeleton } from '../components/Skeleton'
 import { Tabs } from '../components/Tabs'
@@ -8,6 +9,7 @@ import type { AdminDispute, DisputeStatus } from '../data/admin'
 import { cx, cr } from '../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../lib/gsap'
 import { isOverdue, stamp, untilLabel } from '../lib/time'
+import { usePaged } from '../lib/usePaged'
 import { useAdmin } from '../state/context'
 import { useToast } from '../toast/context'
 
@@ -25,19 +27,17 @@ const statusTone: Record<DisputeStatus, string> = {
 }
 
 export function Disputes() {
-  const { disputes, setDispute, loading } = useAdmin()
+  const { setDispute, queues, revision } = useAdmin()
   const toast = useToast()
   const [filter, setFilter] = useState<Filter>('open')
+  // Each tab loads its own pages from the server: oldest due first, decided ones newest first.
+  const page = usePaged<AdminDispute>(`/admin/disputes?status=${filter}`, { limit: 50, revision })
+  const loading = page.loading
   const [selected, setSelected] = useState<string | null>(null)
   const [action, setAction] = useState<Action | null>(null)
   const detail = useRef<HTMLDivElement>(null)
 
-  const groups: Record<Filter, AdminDispute[]> = {
-    open: disputes.filter((d) => d.status === 'New' || d.status === 'In review'),
-    waiting: disputes.filter((d) => d.status === 'Waiting on user'),
-    decided: disputes.filter((d) => d.status === 'Approved' || d.status === 'Failure confirmed'),
-  }
-  const list = [...groups[filter]].sort((a, b) => (a.priority === b.priority ? a.due.localeCompare(b.due) : a.priority === 'High' ? -1 : 1))
+  const list = filter === 'decided' ? (page.items ?? []) : [...(page.items ?? [])].sort((a, b) => (a.priority === b.priority ? a.due.localeCompare(b.due) : a.priority === 'High' ? -1 : 1))
   const current = list.find((d) => d.id === selected) ?? list[0]
   const decided = current && (current.status === 'Approved' || current.status === 'Failure confirmed')
 
@@ -102,9 +102,9 @@ export function Disputes() {
       <Tabs
         label="Dispute queues"
         tabs={[
-          { id: 'open', label: 'To decide', count: groups.open.length },
-          { id: 'waiting', label: 'Waiting on user', count: groups.waiting.length },
-          { id: 'decided', label: 'Decided', count: groups.decided.length },
+          { id: 'open', label: 'To decide', count: queues ? queues.disputes - queues.disputesWaiting : undefined },
+          { id: 'waiting', label: 'Waiting on user', count: queues?.disputesWaiting },
+          { id: 'decided', label: 'Decided' },
         ]}
         active={filter}
         onChange={(f) => {
@@ -156,6 +156,7 @@ export function Disputes() {
                 </li>
               )
             })}
+            <li><LoadMore list={page} className="pt-2" /></li>
           </ul>
 
           {current && (

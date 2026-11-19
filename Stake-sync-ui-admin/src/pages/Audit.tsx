@@ -11,6 +11,7 @@ import { inputClass } from '../lib/styles'
 import { stamp } from '../lib/time'
 import { useAdminApi } from '../lib/useAdminApi'
 import { useToast } from '../toast/context'
+import { usePaged } from '../lib/usePaged'
 
 interface Activity {
   id: string
@@ -42,7 +43,7 @@ export function Audit() {
   const toast = useToast()
   const [params, setParams] = useSearchParams()
   const view: View = params.get('view') === 'activity' ? 'activity' : 'admin'
-  const audit = useAdminApi<AuditEntry[]>('/admin/audit')
+  const audit = usePaged<AuditEntry>('/admin/audit', { limit: 100, notify: true })
   const activity = useAdminApi<Activity[]>('/admin/activity')
   const [older, setOlder] = useState<{ admin: Line[]; activity: Line[] }>({ admin: [], activity: [] })
   const [loadingOlder, setLoadingOlder] = useState(false)
@@ -70,13 +71,15 @@ export function Audit() {
   async function loadOlder() {
     const last = all[all.length - 1]
     if (!last) return
+    // Admin actions page by cursor; platform activity still pages by time.
+    if (view === 'admin') {
+      if (audit.hasMore) audit.loadMore()
+      else toast({ title: 'That’s everything', body: 'There are no older admin actions.' })
+      return
+    }
     setLoadingOlder(true)
     try {
-      if (view === 'admin') {
-        const rows = await api<AuditEntry[]>(`/admin/audit?before=${encodeURIComponent(last.at)}`)
-        setOlder((o) => ({ ...o, admin: [...o.admin, ...rows.map((a) => ({ id: a.id, at: a.at, who: a.actor, action: a.action, target: a.target, note: a.reason }))] }))
-        if (!rows.length) toast({ title: 'That’s everything', body: 'There are no older admin actions.' })
-      } else {
+      {
         const rows = await api<Activity[]>(`/admin/activity?before=${encodeURIComponent(last.at)}`)
         setOlder((o) => ({ ...o, activity: [...o.activity, ...rows.map((a) => ({ id: a.id, at: a.at, who: a.who, action: a.action, target: a.target, note: a.detail }))] }))
         if (!rows.length) toast({ title: 'That’s everything', body: 'There’s no older activity.' })
@@ -212,7 +215,7 @@ export function Audit() {
       </div>
       {all.length > 0 && (
         <div className="mt-4 text-center">
-          <Button variant="secondary" busy={loadingOlder} onClick={() => void loadOlder()}>
+          <Button variant="secondary" busy={(loadingOlder || audit.loadingMore)} onClick={() => void loadOlder()}>
             Load older
           </Button>
         </div>

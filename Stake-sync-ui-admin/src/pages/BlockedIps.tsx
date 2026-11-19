@@ -8,8 +8,9 @@ import { Button, PageHeader } from '../components/ui'
 import { api, ApiError } from '../lib/api'
 import { inputClass } from '../lib/styles'
 import { timeAgo } from '../lib/time'
-import { useAdminApi } from '../lib/useAdminApi'
 import { useToast } from '../toast/context'
+import { usePaged } from '../lib/usePaged'
+import { LoadMore } from '../components/LoadMore'
 
 interface BlockedIpRow {
   ip: string
@@ -36,7 +37,8 @@ export function BlockedIps() {
   const { session } = useAdminAuth()
   const toast = useToast()
   const canEdit = Boolean(session && RISK_ROLES.includes(session.role))
-  const { data: rows, loading, refresh } = useAdminApi<BlockedIpRow[]>('/admin/blocked-ips')
+  const page = usePaged<BlockedIpRow>('/admin/blocked-ips', { limit: 50, notify: true })
+  const { data: rows, loading, refresh } = page
   const [ip, setIp] = useState('')
   const [reason, setReason] = useState('')
   const [days, setDays] = useState<(typeof durations)[number]['value']>('30')
@@ -130,6 +132,7 @@ export function BlockedIps() {
                   </td>
                 </tr>
               ))}
+              {page.hasMore && <tr><td colSpan={99} className="py-3"><LoadMore list={page} className="" /></td></tr>}
             </tbody>
           </table>
         </div>

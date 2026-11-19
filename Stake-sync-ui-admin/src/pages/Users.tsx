@@ -12,6 +12,8 @@ import { useAdminApi } from '../lib/useAdminApi'
 import { useCounts } from '../lib/useCounts'
 import { PanelSkeleton } from '../components/Skeleton'
 import { useToast } from '../toast/context'
+import { usePaged } from '../lib/usePaged'
+import { LoadMore } from '../components/LoadMore'
 
 type Filter = 'all' | 'risk' | 'restricted' | 'basic'
 type Act = 'restrict' | 'suspend'
@@ -28,9 +30,13 @@ export function Users() {
     const t = setTimeout(() => setQuery(q.trim()), 300)
     return () => clearTimeout(t)
   }, [q])
-  const { data: users, loading, refresh } = useAdminApi<AdminUser[]>(`/admin/users${query ? `?q=${encodeURIComponent(query)}` : ''}`)
+  const page = usePaged<AdminUser>(`/admin/users${query ? `?q=${encodeURIComponent(query)}` : ''}`, { limit: 50, notify: true })
+  const { data: users, loading, refresh } = page
+  // A deep link (/users?u=handle) can name someone outside the loaded pages: look them up directly.
+  const wanted = params.get('u')
+  const direct = useAdminApi<{ items: AdminUser[] }>(wanted && users && !users.some((u) => u.person.handle === wanted) ? `/admin/users?q=${encodeURIComponent(wanted)}&limit=5` : null).data?.items
   const { data: counts, refresh: refreshCounts } = useCounts()
-  const open = users?.find((u) => u.person.handle === params.get('u'))
+  const open = users?.find((u) => u.person.handle === wanted) ?? direct?.find((u) => u.person.handle === wanted)
 
   const matches = (u: AdminUser, f: Filter) => {
     if (f === 'risk') return u.risk >= 50
@@ -129,6 +135,7 @@ export function Users() {
                 </td>
               </tr>
             ))}
+            {page.hasMore && <tr><td colSpan={99} className="py-3"><LoadMore list={page} className="" /></td></tr>}
           </tbody>
         </table>
         {!loading && list.length === 0 && <p className="px-5 py-10 text-center text-slate">No one matches. Try a different search or filter.</p>}

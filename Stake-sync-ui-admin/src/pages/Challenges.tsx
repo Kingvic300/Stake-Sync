@@ -11,6 +11,8 @@ import { api } from '../lib/api'
 import { useAdminApi } from '../lib/useAdminApi'
 import { useCounts } from '../lib/useCounts'
 import { useToast } from '../toast/context'
+import { usePaged } from '../lib/usePaged'
+import { LoadMore } from '../components/LoadMore'
 
 /** Credits staked now. Welcome credits are marked: they aren't cashable. Everything runs on credits, so anything else shows a dash. */
 const held = (c: AdminChallenge) => (c.currency === 'credits' ? `${money(c.escrow, 'credits')}${c.creditPool === 'welcome' ? ' welcome' : ''}` : '–')
@@ -26,25 +28,31 @@ export function Challenges() {
   const [filter, setFilter] = useState<Filter>('all')
   const [kind, setKind] = useState<Kind>('any')
   const [acting, setActing] = useState<Act | null>(null)
-  const { data: challenges, loading, refresh } = useAdminApi<AdminChallenge[]>('/admin/challenges')
+  // Filters run on the server, so every page of results matches them.
+  const qs = new URLSearchParams({ ...(filter !== 'all' ? { filter } : {}), ...(kind !== 'any' ? { kind } : {}) }).toString()
+  const page = usePaged<AdminChallenge>(`/admin/challenges${qs ? `?${qs}` : ''}`, { limit: 50, notify: true })
+  const { data: challenges, loading, refresh } = page
+  const wanted = params.get('c')
+  const direct = useAdminApi<{ items: AdminChallenge[] }>(wanted && challenges && !challenges.some((c) => c.id === wanted) ? `/admin/challenges?q=${encodeURIComponent(wanted)}&limit=5` : null).data?.items
   const { data: counts, refresh: refreshCounts } = useCounts()
   const toast = useToast()
   const allChallenges = challenges ?? []
-  const open = allChallenges.find((c) => c.id === params.get('c'))
+  const open = allChallenges.find((c) => c.id === wanted) ?? direct?.find((c) => c.id === wanted)
 
   const matches = (c: AdminChallenge, f: Filter) =>
     f === 'live' ? c.status === 'Live' || c.status === 'Open' : f === 'flagged' ? !!c.flagged : f === 'settling' ? c.status === 'Settling' : f === 'ended' ? c.status === 'Ended' : true
   const kindOf = (c: AdminChallenge): Kind => (c.currency !== 'credits' ? 'other' : c.creditPool === 'welcome' ? 'welcome' : 'bought')
   const isKind = (c: AdminChallenge, k: Kind) => k === 'any' || kindOf(c) === k
+  // The server already filtered; this only keeps a paused challenge out of "running" while it reloads.
   const list = allChallenges.filter((c) => matches(c, filter) && isKind(c, kind))
-  // Counted from the loaded rows (newest 300), within the status filter.
-  const kindCount = (k: Kind) => (challenges ? allChallenges.filter((c) => matches(c, filter) && isKind(c, k)).length : undefined)
+  // Per-kind numbers would need a count per kind; only the selected kind shows how many are loaded.
+  const kindCount = (k: Kind) => (challenges && k === kind ? allChallenges.length : undefined)
   const total = counts?.challenges.total
   // Chip counts come from the platform totals where they exist; the list itself stops at 300 rows.
   const chipCount: Record<Filter, number | undefined> = {
     all: total,
     live: counts ? counts.challenges.open + counts.challenges.live : undefined,
-    flagged: challenges ? allChallenges.filter((c) => c.flagged).length : undefined,
+    flagged: counts?.challenges.paused,
     settling: counts?.challenges.settling,
     ended: counts?.challenges.ended,
   }
@@ -151,6 +159,7 @@ export function Challenges() {
                 <td className="px-5 py-3 text-right tabular">{c.disputes}</td>
               </tr>
             ))}
+            {page.hasMore && <tr><td colSpan={99} className="py-3"><LoadMore list={page} className="" /></td></tr>}
           </tbody>
         </table>
         {!loading && list.length === 0 && (
