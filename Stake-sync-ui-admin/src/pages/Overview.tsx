@@ -69,6 +69,13 @@ export function Overview() {
 
   const metrics: { label: string; value?: number; loading: boolean; digits?: number; prefix?: string; suffix?: string; sub?: string; to?: string }[] = [
     { label: 'Users', value: counts?.users.total, loading: countsLoading, sub: counts ? `${counts.users.newThisWeek.toLocaleString('en-US')} joined this week` : undefined, to: '/users' },
+    {
+      label: 'Active users',
+      value: counts?.users.activeToday,
+      loading: countsLoading,
+      sub: counts ? `Last 24 hours. ${(counts.users.activeNow ?? 0).toLocaleString('en-US')} right now, ${(counts.users.activeWeek ?? 0).toLocaleString('en-US')} this week, ${(counts.users.activeMonth ?? 0).toLocaleString('en-US')} in 30 days` : undefined,
+      to: '/users',
+    },
     { label: 'Challenges', value: counts?.challenges.total, loading: countsLoading, sub: counts ? `${counts.challenges.live.toLocaleString('en-US')} live, ${counts.challenges.open.toLocaleString('en-US')} open` : undefined, to: '/challenges' },
     { label: 'Participants', value: kpis?.participants, loading: kpisLoading, sub: kpis ? `In ${kpis.activeChallenges.toLocaleString('en-US')} active challenge${kpis.activeChallenges === 1 ? '' : 's'}` : undefined },
     {
@@ -106,8 +113,10 @@ export function Overview() {
         </div>
       )}
 
-      <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-3xl bg-line md:grid-cols-4">
-        {metrics.map((m) => {
+      <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-3xl bg-line md:grid-cols-3">
+        {metrics.map((m, i) => {
+          // Nine tiles: on two columns the last one takes the whole row.
+          const span = i === metrics.length - 1 && metrics.length % 2 ? 'max-md:col-span-2' : ''
           const body = (
             <>
               <dt className="text-sm text-slate">{m.label}</dt>
@@ -124,11 +133,11 @@ export function Overview() {
             </>
           )
           return m.to ? (
-            <Link key={m.label} to={m.to} className="block bg-surface p-5 transition-colors hover:bg-ground">
+            <Link key={m.label} to={m.to} className={cx('block bg-surface p-5 transition-colors hover:bg-ground', span)}>
               {body}
             </Link>
           ) : (
-            <div key={m.label} className="bg-surface p-5">
+            <div key={m.label} className={cx('bg-surface p-5', span)}>
               {body}
             </div>
           )
