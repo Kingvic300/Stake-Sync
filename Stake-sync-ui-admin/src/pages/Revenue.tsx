@@ -1,11 +1,13 @@
 import { ArrowUpRight, CreditCard, Gift, Landmark } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
+import { Sheet } from '../components/Sheet'
 import { Bone } from '../components/Skeleton'
 import { Button, PageHeader } from '../components/ui'
-import type { Revenue as RevenueData } from '../data/revenue'
+import type { Revenue as RevenueData, RevenueActivity } from '../data/revenue'
 import { cx, money, shortDate } from '../lib/format'
 import { useAdminData } from '../lib/useAdminData'
+import { usePaged } from '../lib/usePaged'
 import { useToast } from '../toast/context'
 
 /** One unit at a time: bought credits, welcome credits or a card currency. Different money, never summed. */
@@ -164,6 +166,8 @@ export function Revenue() {
   const [unit, setUnit] = useState<Unit>('bought')
   const [view, setView] = useState<'chart' | 'table'>('chart')
   const [filter, setFilter] = useState<Unit | 'all'>('all')
+  const feed = usePaged<RevenueActivity>(`/admin/revenue/activity${filter === 'all' ? '' : `?unit=${encodeURIComponent(filter)}`}`)
+  const [open, setOpen] = useState<RevenueActivity | null>(null)
 
   useEffect(() => {
     if (error) toast({ tone: 'error', title: 'Couldn’t load revenue', body: error, action: { label: 'Try again', onClick: refresh }, inbox: false })
@@ -174,7 +178,6 @@ export function Revenue() {
   const streams = data?.streams.filter((s) => s.unit === unit) ?? []
   const unitTotal = streams.reduce((s, x) => s + x.allTime, 0)
   const empty = series.every((s) => s.values.every((v) => v === 0))
-  const recent = data?.recent.filter((r) => filter === 'all' || r.unit === filter) ?? []
 
   return (
     <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16">
@@ -351,36 +354,153 @@ export function Revenue() {
                 ))}
               </div>
             </div>
-            {recent.length === 0 ? (
+            {!feed.items ? (
+              feed.error ? (
+                <div className="mt-4 rounded-3xl bg-surface px-4 py-12 text-center">
+                  <p className="font-semibold">Latest didn’t load</p>
+                  <Button variant="secondary" className="mt-4" onClick={feed.refresh}>
+                    Try again
+                  </Button>
+                </div>
+              ) : (
+                <FeedSkeleton />
+              )
+            ) : feed.items.length === 0 ? (
               <p className="mt-4 rounded-3xl bg-surface px-4 py-12 text-center text-slate">Nothing here yet.</p>
             ) : (
-              <ul className="mt-4 divide-y divide-line overflow-hidden rounded-3xl bg-surface">
-                {recent.map((r, i) => (
-                  <li key={`${r.kind}-${r.at}-${i}`} className="grid grid-cols-[1fr_auto] items-center gap-x-6 px-5 py-4">
-                    <div className="min-w-0">
-                      {r.href ? (
-                        <Link to={r.href} className="font-semibold hover:underline">
-                          {r.title}
-                        </Link>
-                      ) : (
-                        <p className="font-semibold">{r.title}</p>
-                      )}
-                      <p className="text-sm text-slate">
-                        {r.kind}
-                        {r.at && ` · ${shortDate(r.at)}`}
-                      </p>
-                    </div>
-                    <p className="text-right">
-                      <span className="font-display text-lg font-semibold tabular">{money(r.amount, r.unit)}</span>
-                      <span className="block text-xs text-slate">{UNIT_META[r.unit] ? `${unitMeta(r.unit).short} credits` : r.unit}</span>
-                    </p>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <ul className="mt-4 divide-y divide-line overflow-hidden rounded-3xl bg-surface">
+                  {feed.items.map((r) => (
+                    <li key={r.id}>
+                      <button type="button" onClick={() => setOpen(r)} className="grid w-full grid-cols-[1fr_auto] items-center gap-x-6 px-5 py-4 text-left transition-colors hover:bg-ground/60">
+                        <span className="min-w-0">
+                          <span className="block truncate font-semibold">{r.title}</span>
+                          <span className="block text-sm text-slate">
+                            {r.kind} · {shortDate(r.at)}
+                            <span className="ml-2 font-semibold text-cobalt">View details</span>
+                          </span>
+                        </span>
+                        <span className="text-right">
+                          <span className="font-display text-lg font-semibold tabular">{money(r.amount, r.unit)}</span>
+                          <span className="block text-xs text-slate">{UNIT_META[r.unit] ? `${unitMeta(r.unit).short} credits` : r.unit}</span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {feed.hasMore && (
+                  <div className="mt-4 flex justify-center">
+                    <Button variant="secondary" busy={feed.loadingMore} onClick={feed.loadMore}>
+                      Show more
+                    </Button>
+                  </div>
+                )}
+                {feed.error && feed.items.length > 0 && <p className="mt-3 text-center text-sm text-miss">Couldn’t load more. Try again.</p>}
+              </>
             )}
           </section>
         </>
       )}
+      {open && <ActivitySheet item={open} onClose={() => setOpen(null)} />}
     </div>
+  )
+}
+
+function FeedSkeleton() {
+  return (
+    <div role="status" aria-busy="true" className="mt-4 divide-y divide-line overflow-hidden rounded-3xl bg-surface">
+      <span className="sr-only">Loading latest</span>
+      {Array.from({ length: 6 }, (_, i) => (
+        <div key={i} className="grid grid-cols-[1fr_auto] items-center gap-6 px-5 py-4">
+          <span className="space-y-2">
+            <Bone className="h-4 w-64 max-w-full" />
+            <Bone className="h-3 w-40" />
+          </span>
+          <span className="flex flex-col items-end gap-2">
+            <Bone className="h-5 w-24" />
+            <Bone className="h-3 w-20" />
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+const when = (iso: string | null | undefined) =>
+  iso ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : null
+
+function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
+  if (children === null || children === undefined || children === '') return null
+  return (
+    <div className="grid grid-cols-[9rem_1fr] gap-3 py-2.5 text-[15px]">
+      <dt className="text-slate">{label}</dt>
+      <dd className="min-w-0 break-words font-medium">{children}</dd>
+    </div>
+  )
+}
+
+/** Everything known about one "Latest" row. */
+function ActivitySheet({ item, onClose }: { item: RevenueActivity; onClose: () => void }) {
+  const d = item.details
+  const who = 'member' in d && d.member ? `${d.member.name} (@${d.member.handle})` : null
+  const credits = (n: number | null | undefined) => (n === null || n === undefined ? null : `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} credits`)
+  return (
+    <Sheet title={item.kind} onClose={onClose}>
+      <p className="font-display text-3xl font-semibold tabular">{money(item.amount, item.unit)}</p>
+      <p className="mt-1 text-sm text-slate">
+        {UNIT_META[item.unit] ? `${unitMeta(item.unit).title}` : `Paid in ${item.unit}`} · {when(item.at)}
+      </p>
+      <dl className="mt-4 divide-y divide-line">
+        <DetailRow label="Member">{who}</DetailRow>
+        {(d.source === 'join' || d.source === 'settle') && (
+          <DetailRow label="Challenge">
+            {d.challenge && (
+              <Link to={d.challenge.href} className="text-cobalt hover:underline" onClick={onClose}>
+                {d.challenge.title}
+              </Link>
+            )}
+          </DetailRow>
+        )}
+        {d.source === 'join' && (
+          <>
+            <DetailRow label="Stake">{credits(d.stake)}</DetailRow>
+            <DetailRow label="Joining fee">{credits(item.amount)}</DetailRow>
+            <DetailRow label="Status in challenge">{d.participantStatus}</DetailRow>
+            <DetailRow label="Ledger reference">{d.ref && <span className="font-mono text-[13px]">{d.ref}</span>}</DetailRow>
+          </>
+        )}
+        {d.source === 'settle' && (
+          <>
+            <DetailRow label="Settled">{when(d.settledAt)}</DetailRow>
+            <DetailRow label="Participants">{d.participants}</DetailRow>
+            <DetailRow label="Completed">{d.completed}</DetailRow>
+            <DetailRow label="Total staked">{credits(d.staked)}</DetailRow>
+            <DetailRow label="Platform kept">{credits(item.amount)}</DetailRow>
+          </>
+        )}
+        {d.source === 'withdrawal' && (
+          <>
+            <DetailRow label="Withdrew">{credits(d.credits)}</DetailRow>
+            <DetailRow label="Fee kept">{credits(d.fee)}</DetailRow>
+            <DetailRow label="Sent">{d.payout !== null && d.currency ? money(d.payout, d.currency) : null}</DetailRow>
+            <DetailRow label="Rate">{d.rate && d.currency === 'NGN' ? `₦${d.rate} per credit` : null}</DetailRow>
+            <DetailRow label="To">{d.to}</DetailRow>
+            <DetailRow label="Payout reference">{d.payoutRef && <span className="font-mono text-[13px]">{d.payoutRef}</span>}</DetailRow>
+            <DetailRow label="Requested">{when(d.requested)}</DetailRow>
+            <DetailRow label="Paid">{when(d.paidAt)}</DetailRow>
+          </>
+        )}
+        {d.source === 'purchase' && (
+          <>
+            <DetailRow label="Credits bought">{credits(d.credits)}</DetailRow>
+            <DetailRow label="Charged">{d.charged !== null && d.currency ? money(d.charged, d.currency) : null}</DetailRow>
+            <DetailRow label="Received">{d.paid !== null && d.currency ? money(d.paid, d.currency) : null}</DetailRow>
+            <DetailRow label="Paystack reference">{d.reference && <span className="font-mono text-[13px]">{d.reference}</span>}</DetailRow>
+            <DetailRow label="Started">{when(d.started)}</DetailRow>
+            <DetailRow label="Paid">{when(d.paidAt)}</DetailRow>
+          </>
+        )}
+      </dl>
+    </Sheet>
   )
 }

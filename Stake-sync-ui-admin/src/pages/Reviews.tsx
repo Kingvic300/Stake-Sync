@@ -1,33 +1,31 @@
-import { AlertTriangle, Camera, Check, Image as ImageIcon, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { AlertTriangle, Camera, Check, Image as ImageIcon, ScanSearch, X } from 'lucide-react'
+import { useCallback, useState } from 'react'
+import { ProofInspector, useProofUrl } from '../components/ProofInspector'
 import { ReasonSheet } from '../components/ReasonSheet'
+import { Bone } from '../components/Skeleton'
 import { Avatar, Button, PageHeader } from '../components/ui'
 import type { ProofReview } from '../data/admin'
 import { cx, plural } from '../lib/format'
 import { timeAgo } from '../lib/time'
-import { apiBlob } from '../lib/api'
 import { useAdmin } from '../state/context'
 import { useToast } from '../toast/context'
 
 /** A proof's photo, or a video that loads when the reviewer presses play (they can be large). */
-function ProofFile({ id, hasFile, part = 'main', video = false, empty = 'No image attached' }: { id: string; hasFile: boolean; part?: 'main' | 'clip'; video?: boolean; empty?: string }) {
-  const [url, setUrl] = useState<string | null>(null)
+function ProofFile({ id, hasFile, part = 'main', video = false, empty = 'No image attached', onInspect }: { id: string; hasFile: boolean; part?: 'main' | 'clip'; video?: boolean; empty?: string; onInspect?: (url: string | null) => void }) {
   const [play, setPlay] = useState(!video)
-  useEffect(() => {
-    if (!hasFile || !play) return
-    let objectUrl: string | null = null
-    const controller = new AbortController()
-    void apiBlob(`/admin/reviews/${id}/file${part === 'clip' ? '?part=clip' : ''}`, { signal: controller.signal }).then((blob) => {
-      objectUrl = URL.createObjectURL(blob)
-      setUrl(objectUrl)
-    }).catch(() => undefined)
-    return () => {
-      controller.abort()
-      if (objectUrl) URL.revokeObjectURL(objectUrl)
-    }
-  }, [id, hasFile, part, play])
+  const { url, failed } = useProofUrl(id, hasFile && play, part)
   if (url && video) return <video src={url} controls autoPlay playsInline className="aspect-[4/3] w-full rounded-xl bg-ink object-contain" />
-  if (url) return <img src={url} alt="Submitted proof" className="aspect-[4/3] w-full rounded-xl object-cover" />
+  if (url) {
+    return (
+      <button type="button" onClick={() => onInspect?.(url)} aria-label="Inspect photo" className="group relative block w-full cursor-zoom-in overflow-hidden rounded-xl">
+        <img src={url} alt="Submitted proof" className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
+        <span className="absolute right-2 bottom-2 inline-flex items-center gap-1.5 rounded-full bg-ink/75 px-2.5 py-1 text-xs font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+          <ScanSearch size={13} /> Inspect
+        </span>
+      </button>
+    )
+  }
+  if (failed) return <div className="grid aspect-[4/3] w-full place-items-center rounded-xl bg-ground text-sm text-slate">The proof couldn’t be loaded</div>
   if (video && hasFile && !play) {
     return (
       <button type="button" onClick={() => setPlay(true)} className="grid aspect-[4/3] w-full place-items-center rounded-xl bg-ink text-sm font-semibold text-white">
@@ -35,7 +33,8 @@ function ProofFile({ id, hasFile, part = 'main', video = false, empty = 'No imag
       </button>
     )
   }
-  return <div className="grid aspect-[4/3] w-full place-items-center rounded-xl bg-ground text-sm text-slate">{hasFile ? 'Loading proof…' : empty}</div>
+  if (hasFile) return <Bone className="aspect-[4/3] w-full rounded-xl" />
+  return <div className="grid aspect-[4/3] w-full place-items-center rounded-xl bg-ground text-sm text-slate">{empty}</div>
 }
 
 export function Reviews() {
@@ -43,6 +42,8 @@ export function Reviews() {
   const toast = useToast()
   const [rejecting, setRejecting] = useState<ProofReview | null>(null)
   const [filter, setFilter] = useState<'all' | 'flagged'>('all')
+  const [inspecting, setInspecting] = useState<{ review: ProofReview; url: string | null } | null>(null)
+  const closeInspector = useCallback(() => setInspecting(null), [])
   const list = filter === 'flagged' ? reviews.filter((r) => r.flags.length) : reviews
 
   async function approve(r: ProofReview) {
@@ -104,7 +105,7 @@ export function Reviews() {
               </div>
 
               <div className="mt-4">{r.kind === 'photo' ? (
-                <ProofFile id={r.id} hasFile={r.hasFile} video={r.media === 'video'} empty={r.media === 'video' ? 'Video deleted after review' : 'No image attached'} />
+                <ProofFile id={r.id} hasFile={r.hasFile} video={r.media === 'video'} empty={r.media === 'video' ? 'Video deleted after review' : 'No image attached'} onInspect={(url) => setInspecting({ review: r, url })} />
               ) : r.hasClip ? (
                 <ProofFile id={r.id} hasFile part="clip" video />
               ) : (
@@ -112,7 +113,12 @@ export function Reviews() {
               )}</div>
 
               {r.note && <p className="mt-3 text-[15px]">“{r.note}”</p>}
-              <p className="mt-1 text-sm text-slate">Submitted {timeAgo(r.submitted)}</p>
+              <div className="mt-1 flex items-center justify-between gap-3">
+                <p className="text-sm text-slate">Submitted {timeAgo(r.submitted)}</p>
+                <button type="button" onClick={() => setInspecting({ review: r, url: null })} className="inline-flex items-center gap-1.5 text-sm font-semibold text-cobalt hover:text-cobalt-deep">
+                  <ScanSearch size={15} /> Details
+                </button>
+              </div>
               {r.escalated && (
                 <p className="mt-2 rounded-xl bg-miss/10 px-3 py-2 text-sm font-semibold text-miss">
                   The host didn’t review this flagged proof. It’s rejected {r.rejectAt ? new Date(r.rejectAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'soon'} unless you approve it.
@@ -143,6 +149,21 @@ export function Reviews() {
         </ul>
       )}
 
+      {inspecting && (
+        <ProofInspector
+          review={inspecting.review}
+          photoUrl={inspecting.url}
+          blocked={Boolean(rejecting)}
+          onClose={closeInspector}
+          onApprove={() => {
+            const r = inspecting.review
+            setInspecting(null)
+            void approve(r)
+          }}
+          onReject={() => setRejecting(inspecting.review)}
+        />
+      )}
+
       {rejecting && (
         <ReasonSheet
           title="Reject this proof"
@@ -155,6 +176,7 @@ export function Reviews() {
             </>
           }
           onConfirm={(reason) => {
+            if (inspecting?.review.id === rejecting.id) setInspecting(null)
             void resolveReview(rejecting.id, false, reason).then(() => toast({ title: 'Proof rejected', body: `${rejecting.user.name} has been told why and can dispute it.` })).catch((e) => toast({ tone: 'error', title: 'Couldn’t reject proof', body: e instanceof Error ? e.message : 'Try again.' }))
           }}
           onClose={() => setRejecting(null)}

@@ -6,6 +6,7 @@ import {
   Building2,
   Camera,
   ClipboardList,
+  History as HistoryIcon,
   Flag,
   Gauge,
   KeyRound,
@@ -134,6 +135,7 @@ function useNav(): { title: string; items: NavItem[] }[] {
     {
       title: 'Governance',
       items: [
+        { to: '/history', label: 'History', icon: HistoryIcon },
         { to: '/audit', label: 'Audit log', icon: ClipboardList },
         ...(seesTeam ? [{ to: '/team', label: 'Team and roles', icon: BadgeCheck }, { to: '/settings', label: 'Settings', icon: Settings }] : []),
       ],
