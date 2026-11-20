@@ -9,6 +9,10 @@ export interface Session {
   bio?: string
   /** Profile colour theme (see lib/themes) */
   theme?: string
+  /** X, LinkedIn and Instagram handles (bare, no @). Missing means not given. */
+  socials?: Socials
+  /** When the "add your socials" prompt was last closed or saved (ISO) */
+  socialPromptAt?: string
   /** Avatar URL from the API, or a data URL while a new photo uploads */
   avatar?: string
   onboarded: boolean
@@ -29,6 +33,12 @@ export interface Session {
   refreshToken?: string
 }
 
+export interface Socials {
+  x?: string
+  linkedin?: string
+  instagram?: string
+}
+
 /** The signed-in person as the API returns them (GET /me). */
 export interface ApiUser {
   id: string
@@ -39,6 +49,8 @@ export interface ApiUser {
   avatarUrl: string | null
   bio: string | null
   profileTheme?: string
+  socials?: { x: string | null; linkedin: string | null; instagram: string | null }
+  socialPromptAt?: string | null
   onboarded: boolean
   fundingPreference: 'wallet' | 'local' | null
   connected: { provider: string; account: string; status: string }[]

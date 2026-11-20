@@ -47,6 +47,8 @@ function fromUser(u: ApiUser, base: Partial<Session> = {}): Session {
     emailVerified: u.emailVerified,
     bio: u.bio ?? undefined,
     theme: u.profileTheme ?? 'ink',
+    socials: { x: u.socials?.x ?? undefined, linkedin: u.socials?.linkedin ?? undefined, instagram: u.socials?.instagram ?? undefined },
+    socialPromptAt: u.socialPromptAt ?? undefined,
     avatar: u.avatarUrl ?? undefined,
     onboarded: u.onboarded,
     walletPath: u.fundingPreference === 'wallet' ? 'connect' : u.fundingPreference === 'local' ? 'local' : base.walletPath,

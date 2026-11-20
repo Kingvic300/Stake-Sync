@@ -5,6 +5,7 @@ import { useAuth } from '../../auth/context'
 import { CalendarReminderSheet } from '../../components/CalendarReminder'
 import { EditProfileSheet } from '../../components/EditProfile'
 import { ReportUserSheet } from '../../components/ReportUser'
+import { SocialLinks, SocialLinksSection } from '../../components/SocialHandles'
 import { DayGrid } from '../../components/DayGrid'
 import { Tabs } from '../../components/Tabs'
 import { Sheet } from '../../components/Sheet'
@@ -36,6 +37,7 @@ interface ApiProfile {
   bio?: string | null
   /** Profile colour theme */
   theme?: string
+  socials?: { x: string | null; linkedin: string | null; instagram: string | null }
   score?: number
   joined?: string
   entered?: number
@@ -138,6 +140,8 @@ function ProfileBody({ handle, own, remote }: { handle: string; own: boolean; re
               ) : (
                 <p className="mt-3 max-w-lg text-[16px]">{v.bio}</p>
               )}
+              {/* Your own edits show at once; everyone else sees what's saved. */}
+              <SocialLinks socials={own ? session?.socials : remote.socials} className="mt-4" />
               <div className="mt-4 flex flex-wrap gap-2">
                 {v.orgs.map((o) => (
                   <Tag key={o}>{o}</Tag>
@@ -419,6 +423,7 @@ function Settings() {
           <CalendarReminderSheet challenges={(mine?.active ?? []).map((x) => x.c)} onClose={() => setCalendar(false)} />
         )}
       </section>
+      <SocialLinksSection />
       <AccountSection />
     </div>
   )

@@ -4,6 +4,7 @@ import { FlaggedNotice } from '../components/AccountStanding'
 import { Logo } from '../components/Logo'
 import { ReconnectPrompt } from '../components/ReconnectPrompt'
 import { ScrollToTop } from '../components/ScrollToTop'
+import { SocialPrompt } from '../components/SocialHandles'
 import { cx, crNum } from '../lib/format'
 import { useLedger } from '../state/ledger-context'
 import { AccountMenu } from './AccountMenu'
@@ -81,6 +82,7 @@ export function AppShell() {
       </main>
       <Assistant raised />
       <ReconnectPrompt />
+      <SocialPrompt />
 
       <nav
         aria-label="Main"
