@@ -115,6 +115,8 @@ export interface Challenge {
   privacy: Privacy
   /** False when the host switched the group chat off */
   chatEnabled?: boolean
+  /** Set when stakes sit in the on-chain escrow; its rules (spots included) can't change. */
+  escrow?: { address: string | null; challengeAccount: string | null } | null
   verificationLevel: VerificationLevel
   distribution: string
   freeze: { allowed: boolean; days: number }

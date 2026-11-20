@@ -609,7 +609,7 @@ export function Create() {
     return (
       <div className="mx-auto max-w-xl px-4 py-24 text-center">
         <h1 className="text-3xl font-bold">These rules are locked</h1>
-        <p className="mt-3 text-slate">Once someone joins or the challenge starts, nobody can change its rules, the host included. You can still edit the description and banner.</p>
+        <p className="mt-3 text-slate">Once someone joins or the challenge starts, nobody can change its rules, the host included. From the challenge page you can still edit the description, the chat and the banner, and open more spots while joining is open.</p>
         <Button to={`/c/${src.data.id}`} className="mt-8">
           Back to the challenge
         </Button>

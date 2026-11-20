@@ -12,6 +12,7 @@ import { CheckinSheet, FriendsSheet, HealthAppSheet, PhotoProofSheet, PostProofS
 import { CreditPill } from '../../components/CreditKind'
 import { ShareSheet } from '../../components/ShareSheet'
 import { Sheet } from '../../components/Sheet'
+import { EditChallengeSheet } from '../../components/EditChallengeSheet'
 import { Tabs } from '../../components/Tabs'
 import { HostReview } from '../../components/HostReview'
 import { LeaveChallengeSheet } from '../../components/LeaveChallenge'
@@ -198,6 +199,7 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
   // Invite links land here with ?join=1, which opens the join flow straight away.
   const [joining, setJoining] = useState(() => params.get('join') === '1' && !c.joined)
   const [sharing, setSharing] = useState(false)
+  const [editing, setEditing] = useState(false)
 
   // The API only returns challenges this person may see, so nothing is gated here.
   const joined = Boolean(c.joined)
@@ -238,10 +240,17 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
           Explore
         </Link>
         <div className="flex flex-wrap gap-2">
-          {c.canManage && c.status === 'open' && c.participants === 0 && (
+          {c.canManage && c.status === 'open' && c.participants === 0 ? (
             <Button size="sm" variant="ghost" to={`/create?edit=${encodeURIComponent(c.id)}`}>
               <Settings2 size={16} /> Edit<span className="hidden sm:inline"> settings</span>
             </Button>
+          ) : (
+            c.canManage &&
+            c.status !== 'ended' && (
+              <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
+                <Settings2 size={16} /> Edit<span className="hidden sm:inline"> challenge</span>
+              </Button>
+            )
           )}
           {c.canManage && c.providers.includes('Reading') && (
             <Button size="sm" variant="ghost" to={`/read/${c.id}`}>
@@ -384,6 +393,7 @@ function ChallengeBody({ c, accessCode, onChanged }: { c: ViewedChallenge; acces
           onClose={() => setSharing(false)}
         />
       )}
+      {editing && <EditChallengeSheet c={c} onClose={() => setEditing(false)} onSaved={onChanged} />}
     </div>
   )
 }
