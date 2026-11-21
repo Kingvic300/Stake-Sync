@@ -14,7 +14,7 @@ export interface MineItem {
 export interface PastItem {
   id: string
   title: string
-  result: 'Completed' | 'Not completed' | 'Out of strikes'
+  result: 'Completed' | 'Not completed' | 'Out of strikes' | 'Cancelled'
   when: string
   /** Gain (reward) or loss (forfeit) in dollars */
   earned: number
@@ -36,9 +36,9 @@ export function useMine() {
           id: c.id,
           title: c.title,
           // Struck out of a no-stake challenge that is still running.
-          result: completed ? 'Completed' : p.status === 'failed' && c.status !== 'ended' ? 'Out of strikes' : 'Not completed',
+          result: completed ? 'Completed' : p.status === 'refunded' ? 'Cancelled' : p.status === 'failed' && c.status !== 'ended' ? 'Out of strikes' : 'Not completed',
           when: month(c.endsAt ?? c.startsAt),
-          earned: Math.round((completed ? (p.claimable ?? p.stake) - p.stake : -(p.stake - (p.stakeRemaining ?? 0))) * 100) / 100,
+          earned: p.status === 'refunded' ? 0 : Math.round((completed ? (p.claimable ?? p.stake) - p.stake : -(p.stake - (p.stakeRemaining ?? 0))) * 100) / 100,
         })
       } else {
         active.push({ c, p })

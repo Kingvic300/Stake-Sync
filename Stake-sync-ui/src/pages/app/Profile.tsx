@@ -242,7 +242,7 @@ function ProfileBody({ handle, own, remote }: { handle: string; own: boolean; re
           onChange={setTab}
         />
         <div className="pt-6">
-          {tab === 'achievements' && <Achievements list={v.achievements} />}
+          {tab === 'achievements' && <Achievements list={v.achievements} own={own} name={person.name.split(' ')[0]} />}
           {tab === 'active' && own && <Active />}
           {tab === 'history' && <History items={remote.history ?? []} />}
           {tab === 'settings' && own && <Settings />}
@@ -253,8 +253,9 @@ function ProfileBody({ handle, own, remote }: { handle: string; own: boolean; re
   )
 }
 
-function Achievements({ list }: { list: Achievement[] }) {
+function Achievements({ list, own, name }: { list: Achievement[]; own: boolean; name: string }) {
   const [copied, setCopied] = useState<string | null>(null)
+  if (!list.length) return <NoAchievements own={own} name={name} />
   return (
     <ul className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {list.map((a) => (
@@ -283,6 +284,39 @@ function Achievements({ list }: { list: Achievement[] }) {
         </li>
       ))}
     </ul>
+  )
+}
+
+/** Empty achievements: shows the shape of what's coming instead of a blank tab. */
+function NoAchievements({ own, name }: { own: boolean; name: string }) {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-8 rounded-3xl bg-surface p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:gap-12">
+      <div className="max-w-md">
+        <h3 className="text-2xl font-semibold">{own ? 'Your first achievement is one finish away' : `${name} hasn’t earned an achievement yet`}</h3>
+        <p className="mt-2 text-[16px] text-slate">
+          {own
+            ? 'Finish a challenge and it lands here, verified by the app that tracked it, with a link you can share.'
+            : 'Achievements appear here once a challenge is finished and verified.'}
+        </p>
+        {own && (
+          <Button to="/explore" className="mt-6">
+            Find a challenge
+          </Button>
+        )}
+      </div>
+      <ul aria-hidden className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <li key={i} className={cx('flex flex-col rounded-2xl border-2 border-dashed border-line p-4', i > 0 && 'hidden sm:flex')}>
+            <span className="grid size-10 place-items-center rounded-xl bg-ground text-slate">
+              <Check size={18} strokeWidth={3} />
+            </span>
+            <span className="mt-4 h-3 w-4/5 rounded-full bg-ground" />
+            <span className="mt-2 h-2.5 w-1/2 rounded-full bg-ground" />
+            <span className="mt-5 h-2.5 w-2/3 rounded-full bg-ground" />
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
@@ -315,12 +349,12 @@ function Active() {
 }
 
 function History({ items }: { items: PastItem[] }) {
-  if (!items.length) return <p className="rounded-3xl bg-surface px-6 py-10 text-center text-slate">Finished challenges show up here.</p>
+  if (!items.length) return <p className="rounded-3xl bg-surface px-6 py-10 text-center text-slate">Challenges that have ended show up here.</p>
   return (
     <ul className="divide-y divide-line rounded-3xl bg-surface">
       {items.map((h) => (
         <li key={h.id} className="flex items-center gap-4 px-5 py-4 sm:px-6">
-          <span className={cx('size-2.5 rounded-full', h.result === 'Completed' ? 'bg-cobalt' : 'bg-miss')} />
+          <span className={cx('size-2.5 rounded-full', h.result === 'Completed' ? 'bg-cobalt' : h.result === 'Cancelled' ? 'bg-line' : 'bg-miss')} />
           <span className="flex-1 font-semibold">{h.title}</span>
           <span className="hidden text-sm text-slate sm:block">{h.when}</span>
           <span className={cx('w-28 text-right text-sm font-semibold', h.result === 'Completed' ? 'text-cobalt-deep' : 'text-slate')}>{h.result}</span>

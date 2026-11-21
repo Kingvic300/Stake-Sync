@@ -78,7 +78,7 @@ export function MyChallenges() {
         tabs={[
           { id: 'active', label: 'Joined', count: mine ? active.length : undefined },
           { id: 'hosting', label: 'Hosting', count: hosted.data ? hosted.data.length : undefined },
-          { id: 'completed', label: 'Finished', count: mine ? finished.length : undefined },
+          { id: 'completed', label: 'Ended', count: mine ? finished.length : undefined },
         ]}
         active={tab}
         onChange={setTab}
@@ -589,7 +589,7 @@ function HostedCard({ h }: { h: Hosted }) {
 }
 
 function Finished({ items }: { items: PastItem[] }) {
-  if (!items.length) return <p className="mt-6 rounded-3xl bg-surface px-6 py-12 text-center text-slate">Finished challenges and what you earned show up here.</p>
+  if (!items.length) return <p className="mt-6 rounded-3xl bg-surface px-6 py-12 text-center text-slate">Challenges that have ended show up here, with what you won or lost.</p>
   return (
     <ul className="mt-6 divide-y divide-line overflow-hidden rounded-3xl bg-surface">
       {items.map((h) => {
@@ -606,8 +606,8 @@ function Finished({ items }: { items: PastItem[] }) {
                 {h.result}, {h.when}
               </div>
             </div>
-            <div className={cx('font-display text-lg font-semibold tabular', h.earned >= 0 ? 'text-calm' : 'text-miss')}>
-              {h.earned >= 0 ? '+' : '−'}
+            <div className={cx('font-display text-lg font-semibold tabular', h.earned > 0 ? 'text-calm' : h.earned < 0 ? 'text-miss' : 'text-slate')}>
+              {h.earned > 0 ? '+' : h.earned < 0 ? '−' : ''}
               {cr(Math.abs(h.earned))}
             </div>
             </Link>
