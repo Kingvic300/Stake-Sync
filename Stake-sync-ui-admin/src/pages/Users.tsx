@@ -5,6 +5,7 @@ import { ReasonSheet } from '../components/ReasonSheet'
 import { Sheet } from '../components/Sheet'
 import { Avatar, Button, PageHeader, ProviderMark, Tag } from '../components/ui'
 import type { AdminUser } from '../data/admin'
+import type { Provider } from '../data/types'
 import { cx, cr } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import { api } from '../lib/api'
@@ -215,7 +216,7 @@ function UserSheet({ u, onClose, onAct }: { u: AdminUser; onClose: () => void; o
         {(u.connections ?? []).map((c) => (
           <li key={c.provider} className="flex items-center justify-between gap-3 rounded-2xl bg-ground px-4 py-2.5 text-[15px]">
             <span className="inline-flex items-center gap-2 font-semibold">
-              <ProviderMark provider={c.provider} size={14} /> {c.provider}
+              <ProviderMark provider={c.provider as Provider} size={14} /> {c.provider}
             </span>
             <span className="font-mono text-sm">{c.username}</span>
           </li>
