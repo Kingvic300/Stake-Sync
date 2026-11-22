@@ -39,6 +39,7 @@ const router = createBrowserRouter([
       { path: 'join', element: <EnterCode /> },
       { path: 'how-it-works', element: lazyPage(() => import('./pages/public/HowItWorks'), 'HowItWorks', <MarketingSkeleton />) },
       { path: 'add-money', element: lazyPage(() => import('./pages/public/AddMoneyGuide'), 'AddMoneyGuide', <MarketingSkeleton />) },
+      { path: 'partners', element: lazyPage(() => import('./pages/public/Partners'), 'Partners', <MarketingSkeleton />) },
       { path: 'verification', element: lazyPage(() => import('./pages/public/Verification'), 'Verification', <MarketingSkeleton />) },
       { path: 'organizations', element: lazyPage(() => import('./pages/public/Organizations'), 'Organizations', <MarketingSkeleton />) },
       { path: 'i/:code', element: lazyPage(() => import('./pages/public/Invite'), 'ChallengeInvite', <MarketingSkeleton />) },
