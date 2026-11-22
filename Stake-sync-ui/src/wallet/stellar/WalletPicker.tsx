@@ -1,4 +1,5 @@
-import { AlertCircle, ArrowUpRight, ChevronDown, ChevronRight, Loader2, ShieldCheck } from 'lucide-react'
+import { ArrowUpRight, ChevronDown, ChevronRight, Loader2, ShieldCheck } from 'lucide-react'
+import { useToast } from '../../toast/context'
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { Sheet } from '../../components/Sheet'
 import { Bone } from '../../components/Skeleton'
@@ -53,9 +54,9 @@ export function StellarPickerHost() {
 }
 
 function Picker({ onClose }: { onClose: () => void }) {
+  const toast = useToast()
   const [wallets, setWallets] = useState<SupportedWallet[] | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
-  const [error, setError] = useState<{ id: string; text: string } | null>(null)
   const [more, setMore] = useState(false)
   // Each connect attempt's number; a late answer from an attempt that was given up on is ignored.
   const attempt = useRef(0)
@@ -79,7 +80,6 @@ function Picker({ onClose }: { onClose: () => void }) {
     }
     const mine = ++attempt.current
     setBusy(w.id)
-    setError(null)
     let stopWatching = () => {}
     try {
       if (wc) await walletConnectReady()
@@ -98,7 +98,7 @@ function Picker({ onClose }: { onClose: () => void }) {
       finish({ address, id: w.id, name: w.name, icon: w.icon || null })
     } catch (e) {
       if (attempt.current !== mine) return
-      setError({ id: w.id, text: describeWalletError(e, w.name) })
+      toast({ tone: 'error', title: 'Couldn’t connect', body: describeWalletError(e, w.name), inbox: false })
       setBusy(null)
     } finally {
       stopWatching()
@@ -126,12 +126,6 @@ function Picker({ onClose }: { onClose: () => void }) {
     <Sheet title="Connect a Stellar wallet" onClose={onClose} width={440}>
       <p className="text-[15px] text-slate">Pick the wallet that holds your USDC. You approve every payment in the wallet itself.</p>
 
-      {error && (
-        <div role="alert" className="mt-4 flex gap-3 rounded-2xl bg-gold-soft p-4 text-[15px] text-gold-ink">
-          <AlertCircle size={18} className="mt-0.5 shrink-0" />
-          <p>{error.text}</p>
-        </div>
-      )}
 
       {!wallets ? (
         <div className="mt-5 space-y-2">

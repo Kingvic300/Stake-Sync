@@ -61,7 +61,6 @@ function SponsorSheet({ c, onClose, onDone }: { c: Challenge; onClose: () => voi
   const [amount, setAmount] = useState(0)
   const [as, setAs] = useState('me')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const [buying, setBuying] = useState(false)
   const fee = as === 'me' ? 0 : Math.floor(amount * FEES.orgSponsorPct) / 100
   const total = amount + fee
@@ -69,7 +68,6 @@ function SponsorSheet({ c, onClose, onDone }: { c: Challenge; onClose: () => voi
 
   async function send() {
     setBusy(true)
-    setError(null)
     try {
       await api(`/payments/sponsor/${encodeURIComponent(c.id)}`, { method: 'POST', body: { amount, ...(as === 'me' ? {} : { org: as }) } })
       ledger.spendCredits(total, 'bought')
@@ -77,7 +75,7 @@ function SponsorSheet({ c, onClose, onDone }: { c: Challenge; onClose: () => voi
       toast({ title: 'Thank you for sponsoring', body: `${plural(amount, 'credit')} added to the pool for ${c.title}.` })
       onDone()
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'That didn’t go through. Nothing was taken. Please try again.')
+      toast({ tone: 'error', title: 'That didn’t go through', body: e instanceof ApiError ? e.message : 'Nothing was taken. Please try again.', inbox: false })
     } finally {
       setBusy(false)
     }
@@ -143,7 +141,6 @@ function SponsorSheet({ c, onClose, onDone }: { c: Challenge; onClose: () => voi
           or lower the amount. Welcome credits can’t sponsor.
         </p>
       )}
-      {error && <p className="mt-3 text-sm text-miss">{error}</p>}
       {buying && <BuyCreditsSheet onClose={() => setBuying(false)} />}
     </Sheet>
   )
