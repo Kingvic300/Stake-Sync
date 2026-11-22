@@ -33,7 +33,7 @@ export function AppRequests() {
   const most = rows?.[0]?.people ?? 1
 
   return (
-    <div>
+    <div className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16">
       <PageHeader title="App requests" intro="Apps members looked for when creating a challenge and asked us to add. Each person counts once per app." />
       {error ? (
         <div className="rounded-3xl bg-surface p-6">
@@ -62,22 +62,22 @@ export function AppRequests() {
       ) : rows.length === 0 ? (
         <p className="rounded-3xl bg-surface p-6 text-[15px] text-slate">No requests yet. They appear here when someone searches for an app in Create and taps “Request”.</p>
       ) : (
-        <ol className="space-y-2">
+        <ol className="space-y-3">
           {rows.map((r, i) => (
-            <li key={r.key} className="rounded-2xl bg-surface p-4">
-              <div className="flex items-baseline justify-between gap-4">
-                <span className="min-w-0 truncate text-lg font-semibold">
-                  <span className="mr-2 text-slate tabular">{i + 1}.</span>
-                  {r.name}
-                </span>
-                <span className="shrink-0 text-sm text-slate">
+            <li key={r.key} className="rounded-3xl bg-surface p-5 ring-1 ring-line">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-tile font-semibold text-slate tabular">{i + 1}</span>
+                  <span className="min-w-0 truncate text-lg font-semibold">{r.name}</span>
+                </div>
+                <span className="shrink-0 rounded-full bg-tile px-3 py-1 text-sm text-slate">
                   <span className="font-semibold text-ink tabular">{r.people}</span> {r.people === 1 ? 'person' : 'people'} · {timeAgo(r.latest)}
                 </span>
               </div>
-              <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-tile">
-                <span className="block h-full rounded-full bg-cobalt" style={{ width: `${Math.max(4, (r.people / most) * 100)}%` }} />
+              <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-tile">
+                <span className="block h-full rounded-full bg-cobalt transition-[width] duration-500" style={{ width: `${Math.max(4, (r.people / most) * 100)}%` }} />
               </div>
-              {r.notes.length > 0 && <p className="mt-2.5 text-sm text-slate">“{r.notes.join('” · “')}”</p>}
+              {r.notes.length > 0 && <p className="mt-4 text-[15px] text-slate">“{r.notes.join('” · “')}”</p>}
             </li>
           ))}
         </ol>
