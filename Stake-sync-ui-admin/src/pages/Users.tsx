@@ -211,13 +211,22 @@ function UserSheet({ u, onClose, onAct }: { u: AdminUser; onClose: () => void; o
         <RiskPill n={u.risk} />
       </div>
       <h3 className="mt-6 font-sans text-sm font-semibold text-slate">Connected for verification</h3>
-      <ul className="mt-2 flex flex-wrap gap-2">
-        {u.accounts.map((a) => (
+      <ul className="mt-2 flex flex-col gap-2">
+        {(u.connections ?? []).map((c) => (
+          <li key={c.provider} className="flex items-center justify-between gap-3 rounded-2xl bg-ground px-4 py-2.5 text-[15px]">
+            <span className="inline-flex items-center gap-2 font-semibold">
+              <ProviderMark provider={c.provider} size={14} /> {c.provider}
+            </span>
+            <span className="font-mono text-sm">{c.username}</span>
+          </li>
+        ))}
+        {u.accounts.filter((a) => !(u.connections ?? []).some((c) => c.provider === a)).map((a) => (
           <li key={a} className="inline-flex items-center gap-2 rounded-full bg-ground px-3 py-1.5 text-sm font-semibold">
             <ProviderMark provider={a} size={14} /> {a}
           </li>
         ))}
       </ul>
+      <UserDetailExtras handle={u.person.handle} />
       <h3 className="mt-6 font-sans text-sm font-semibold text-slate">Actions</h3>
       <div className="mt-2 grid gap-2">
         <Button variant="secondary" onClick={() => onAct('restrict')}>
@@ -229,5 +238,103 @@ function UserSheet({ u, onClose, onAct }: { u: AdminUser; onClose: () => void; o
       </div>
       <p className="mt-4 text-sm text-slate">No admin action can move this person’s staked credits.</p>
     </Sheet>
+  )
+}
+
+type UserDetailExtra = {
+  signals: { at: string; kind: string; detail: string; weight: number }[]
+  flags: { id: string; status: string; score: number; at: string }[]
+  wallets: { address: string; kind: string; fundedBy: string | null }[]
+  challenges: {
+    id: string
+    title: string
+    status: string
+    stake: number
+    joinFee: number
+    penalty: number
+    claimable: number
+    claimed: boolean
+    leaveFee: number
+    leftAt: string | null
+    rank: number | null
+    progress: number
+    freezeUsed: boolean
+    completed: number
+    missed: number
+    excused: number
+    settled: boolean
+  }[]
+}
+
+/** Wallets and challenges for one user, from the admin detail endpoint. */
+function UserDetailExtras({ handle }: { handle: string }) {
+  const { data } = useAdminApi<UserDetailExtra>(`/admin/users/${encodeURIComponent(handle)}`)
+  if (!data) return null
+  return (
+    <>
+      {data.flags.length > 0 && (
+        <>
+          <h3 className="mt-6 font-sans text-sm font-semibold text-slate">Risk flags</h3>
+          <ul className="mt-2 flex flex-col gap-2">
+            {data.flags.map((f) => (
+              <li key={f.id} className="flex items-center justify-between gap-3 rounded-2xl bg-ground px-4 py-2.5 text-sm">
+                <span className="font-semibold">{f.status}, score {f.score}</span>
+                <span className="text-slate">{new Date(f.at).toLocaleString('en-US')}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {data.signals.length > 0 && (
+        <>
+          <h3 className="mt-6 font-sans text-sm font-semibold text-slate">Risk signals</h3>
+          <ul className="mt-2 flex flex-col gap-2">
+            {data.signals.map((sg, i) => (
+              <li key={`${sg.at}-${i}`} className="rounded-2xl bg-ground px-4 py-2.5 text-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="font-semibold">{sg.kind}, weight {sg.weight}</span>
+                  <span className="text-slate">{new Date(sg.at).toLocaleString('en-US')}</span>
+                </div>
+                <div className="text-slate">{sg.detail}</div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {data.wallets.length > 0 && (
+        <>
+          <h3 className="mt-6 font-sans text-sm font-semibold text-slate">Wallets</h3>
+          <ul className="mt-2 flex flex-col gap-2">
+            {data.wallets.map((w) => (
+              <li key={w.address} className="rounded-2xl bg-ground px-4 py-2.5 text-sm">
+                <div className="font-mono break-all">{w.address}</div>
+                <div className="text-slate">{w.kind}{w.fundedBy ? `, funded by ${w.fundedBy}` : ''}</div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {data.challenges.length > 0 && (
+        <>
+          <h3 className="mt-6 font-sans text-sm font-semibold text-slate">Challenges</h3>
+          <ul className="mt-2 flex flex-col gap-2">
+            {data.challenges.map((c) => (
+              <li key={c.id} className="rounded-2xl bg-ground px-4 py-2.5 text-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="font-semibold">{c.title}</span>
+                  <span className="text-slate">{c.status}{c.rank ? `, #${c.rank}` : ''}</span>
+                </div>
+                <div className="mt-1 text-slate">
+                  Stake {cr(c.stake)}, join fee {cr(c.joinFee)}, penalty {cr(c.penalty)}, claimable {cr(c.claimable)}{c.claimed ? ' (claimed)' : ''}, leave fee {cr(c.leaveFee)}
+                </div>
+                <div className="mt-1 text-slate">
+                  {c.completed} done, {c.missed} missed, {c.excused} excused, progress {c.progress}{c.freezeUsed ? ', freeze used' : ''}{c.settled ? ', settled' : ''}{c.leftAt ? `, left ${new Date(c.leftAt).toLocaleDateString('en-US')}` : ''}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
   )
 }

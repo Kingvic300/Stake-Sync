@@ -80,6 +80,43 @@ export interface AdminUser {
   status: 'Active' | 'Restricted' | 'Suspended'
   statusReason?: string | null
   accounts: Provider[]
+  /** Each connected account with its username on that provider. */
+  connections?: { provider: string; username: string }[]
+}
+
+export interface AdminParticipant {
+  handle: string
+  name: string
+  email: string | null
+  joined: string | null
+  accountStatus: 'Active' | 'Restricted' | 'Suspended' | null
+  statusReason: string | null
+  risk: number | null
+  level: 'Basic' | 'Verified user' | 'Enhanced' | null
+  status: string
+  rank: number | null
+  previousRank: number | null
+  verified: number
+  missed: number
+  excused: number
+  progress: number
+  completed: boolean | null
+  settled: boolean
+  stake: number
+  joinFee: number
+  penalty: number
+  claimable: number
+  claimed: boolean
+  leaveFee: number
+  leftAt: string | null
+  freezeUsed: boolean
+  freezeFrom: number | null
+  wallet: string | null
+  walletKind: string | null
+  acceptedAt: string
+  activatedAt: string | null
+  connections: { provider: string; username: string }[]
+  days: { period: number; state: string; provider: string; detail: string; units: number; attempts: number; decidedAt: string | null; nextAttemptAt: string | null; evidence: Record<string, unknown> }[]
 }
 
 export interface AdminChallenge {

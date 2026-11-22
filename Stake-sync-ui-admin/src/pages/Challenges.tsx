@@ -1,11 +1,11 @@
 import { AlertTriangle, Lock } from 'lucide-react'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { ReasonSheet } from '../components/ReasonSheet'
 import { PanelSkeleton } from '../components/Skeleton'
 import { Sheet } from '../components/Sheet'
 import { Button, PageHeader, ProviderMark, Tag } from '../components/ui'
-import type { AdminChallenge } from '../data/admin'
+import type { AdminChallenge, AdminParticipant } from '../data/admin'
 import { cr, cx, money, plural } from '../lib/format'
 import { api } from '../lib/api'
 import { useAdminApi } from '../lib/useAdminApi'
@@ -224,6 +224,7 @@ function ChallengeSheet({ c, paused, canCancel, onClose, onAct }: { c: AdminChal
       <p className="mt-4 flex items-start gap-2 text-sm text-slate">
         <Lock size={15} className="mt-0.5 shrink-0" /> Rules are locked once people join, and stakes pay out only by those rules. Admin tools can’t edit the rules or move credits.
       </p>
+      <ChallengeParticipants slug={c.id} />
       <div className="mt-6 grid gap-2 sm:grid-cols-2">
         <Button variant="secondary" onClick={() => onAct('pause')}>
           {paused ? 'Resume new joins' : 'Pause new joins'}
@@ -233,5 +234,81 @@ function ChallengeSheet({ c, paused, canCancel, onClose, onAct }: { c: AdminChal
         </Button>
       </div>
     </Sheet>
+  )
+}
+
+/** Everyone in the challenge with every field the admin can see: money, result, days, accounts. */
+function ChallengeParticipants({ slug }: { slug: string }) {
+  const { data } = useAdminApi<AdminParticipant[]>(`/admin/challenges/${encodeURIComponent(slug)}/participants`)
+  if (!data) return null
+  return (
+    <>
+      <h3 className="mt-6 font-sans text-sm font-semibold text-slate">Participants ({data.length})</h3>
+      <ul className="mt-2 flex flex-col gap-3">
+        {data.map((p) => (
+          <li key={`${p.handle}-${p.rank}`} className="rounded-2xl bg-ground p-4 text-sm">
+            <div className="flex items-start justify-between gap-3">
+              <Link to={`/users?u=${encodeURIComponent(p.handle)}`} className="font-semibold hover:underline">
+                {p.name || p.handle} <span className="font-normal text-slate">@{p.handle}</span>
+              </Link>
+              <span className="shrink-0 text-slate">#{p.rank ?? '–'}{p.previousRank ? ` (was #${p.previousRank})` : ''}</span>
+            </div>
+            <div className="mt-1 text-slate">
+              {p.email ?? 'no email'}, joined {p.joined ?? '–'}, {p.accountStatus ?? '–'}{p.statusReason ? ` (${p.statusReason})` : ''}
+            </div>
+            <dl className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-line sm:grid-cols-4">
+              {[
+                ['Status', p.status],
+                ['Stake', cr(p.stake)],
+                ['Join fee', cr(p.joinFee)],
+                ['Penalty', cr(p.penalty)],
+                ['Claimable', cr(p.claimable) + (p.claimed ? ' (claimed)' : '')],
+                ['Leave fee', cr(p.leaveFee)],
+                ['Done / missed', `${p.verified} / ${p.missed}`],
+                ['Excused', String(p.excused)],
+                ['Progress', String(p.progress)],
+                ['Freeze', p.freezeUsed ? `used${p.freezeFrom !== null ? ` from day ${p.freezeFrom + 1}` : ''}` : 'not used'],
+                ['Risk', p.risk === null ? '–' : String(p.risk)],
+                ['Level', p.level ?? '–'],
+              ].map(([k, v]) => (
+                <div key={k} className="bg-surface p-2.5">
+                  <dt className="text-xs text-slate">{k}</dt>
+                  <dd className="font-semibold">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="mt-3 space-y-1 text-slate">
+              <div>Accepted {new Date(p.acceptedAt).toLocaleString('en-US')}{p.activatedAt ? `, active from ${new Date(p.activatedAt).toLocaleString('en-US')}` : ''}</div>
+              {p.leftAt && <div>Left {new Date(p.leftAt).toLocaleString('en-US')}</div>}
+              {p.wallet && <div className="break-all font-mono">Wallet {p.wallet}{p.walletKind ? ` (${p.walletKind})` : ''}</div>}
+              {p.connections.length > 0 && (
+                <div className="text-ink">{p.connections.map((c) => `${c.provider}: ${c.username}`).join(' · ')}</div>
+              )}
+            </div>
+            {p.days.length > 0 && (
+              <ul className="mt-3 flex flex-col gap-1.5">
+                {p.days.map((d) => (
+                  <li key={d.period} className="flex items-start gap-3 rounded-lg bg-surface px-3 py-2">
+                    <span className="w-14 shrink-0 font-semibold">Day {d.period + 1}</span>
+                    <span className="w-20 shrink-0 font-semibold capitalize">{d.state}</span>
+                    <span className="min-w-0 flex-1 text-slate">
+                      {d.detail || '–'}
+                      {d.attempts ? `, ${d.attempts} check${d.attempts === 1 ? '' : 's'}` : ''}
+                      {d.decidedAt ? `, decided ${new Date(d.decidedAt).toLocaleString('en-US')}` : ''}
+                      {Object.keys(d.evidence ?? {}).length > 0 && (
+                        <details className="mt-1">
+                          <summary className="cursor-pointer text-ink">Evidence</summary>
+                          <pre className="mt-1 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-ground p-2 font-mono text-xs">{JSON.stringify(d.evidence, null, 2)}</pre>
+                        </details>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
