@@ -15,6 +15,7 @@ const pages = [
   ['/how-it-works', 'How it works'],
   ['/verification', 'Verification'],
   ['/organizations', 'For organizations'],
+  ['/partners', 'Partners'],
 ]
 
 export function PublicLayout() {
