@@ -191,16 +191,20 @@ const terms: LegalSection[] = [
     title: 'Buying credits and withdrawing',
     body: (
       <>
-        <p>You can buy credits in two ways. Prices are shown before you pay.</p>
+        <p>
+          Veil is the only way to buy credits. Prices are shown before you pay.
+        </p>
         <ul>
           <li>
-            <strong>In naira,</strong> by card (processed by Paystack) or by bank transfer. Card details go to Paystack,
-            not to us.
+            <strong>Veil,</strong> a passkey wallet for the Stellar network, provided by its own company. You pay in USDC
+            from your Veil wallet, and you approve each payment with your passkey in Veil. One USDC buys one credit. Veil’s
+            own terms and privacy policy apply to your wallet and to Veil’s part of each payment. We don’t hold your keys,
+            and Veil doesn’t hold our money.
           </li>
           <li>
-            <strong>In USDC on the Stellar network,</strong> sent to the address shown in the app with your own memo. One
-            USDC buys one credit. USDC sent on another network, without the memo, or any other coin may not be credited,
-            and we may not be able to recover it.
+            We check each payment on the Stellar network before we add credits. A payment is credited once. If a payment
+            reaches us without a matching purchase, or in another coin, we may not be able to credit it, and we may not be
+            able to recover it.
           </li>
         </ul>
         <p>
@@ -212,8 +216,7 @@ const terms: LegalSection[] = [
           cancelled or returned by your bank, the full amount, fee included, goes back to your balance.
         </p>
         <p>
-          Credits bought by card can be withdrawn 14 days after the payment, and credits bought by bank transfer after 7 days;
-          you can stake them straight away. USDC payments have no wait. If a payment is charged back, reversed or refunded,
+          Credits bought with Veil can be withdrawn straight away. You can stake them straight away too. If a payment is charged back, reversed or refunded,
           we remove the credits it bought (your balance can go below zero), cancel open withdrawals and pause the account
           while we review it. You can appeal from the app. Naira buying and naira withdrawals may pause while we update the
           exchange rate.
@@ -419,9 +422,9 @@ const privacy: LegalSection[] = [
         </p>
         <p>
           <strong>Payment information:</strong> your credit purchases and withdrawals, the bank account or Stellar address
-          you withdraw to, and the deposit memo we give you. Card payments are handled by Paystack; we never see your full
-          card number. If you send USDC, we see the sending Stellar address. We never ask for a wallet’s recovery phrase or
-          private keys.
+          you withdraw to. When you pay with Veil, we receive the Stellar address of your Veil wallet, the amount and the
+          transaction hash, which we check on the Stellar network. Veil handles your passkey and wallet under its own
+          privacy policy; we never see your passkey, and we never ask for a wallet’s recovery phrase or private keys.
         </p>
         <p>
           <strong>Usage and device information:</strong> pages and features you use, approximate location from your IP
@@ -489,7 +492,7 @@ const privacy: LegalSection[] = [
             export results.
           </li>
           <li>
-            <strong>Service providers</strong> that host our systems, process payments (Paystack), send email and help us detect fraud, under contracts
+            <strong>Service providers</strong> that host our systems, process payments (Veil), send email and help us detect fraud, under contracts
             that limit how they use your data.
           </li>
           <li>
@@ -609,7 +612,7 @@ export function Privacy() {
       summary="What we collect, why we need it, who we share it with and the choices you have."
       highlights={[
         { title: 'Only what verification needs', body: 'We read just the activity that proves your challenges. We never post to your accounts.' },
-        { title: 'We never see card numbers', body: 'Paystack handles card payments. We never ask for a wallet’s private keys.' },
+        { title: 'Your passkey stays with you', body: 'Veil handles your wallet and passkey. We never ask for a wallet’s private keys.' },
         { title: 'We don’t sell your data', body: 'Not to advertisers, not to anyone.' },
         { title: 'You control what’s public', body: 'Make your profile private, hide amounts or appear anonymously on leaderboards.' },
       ]}

@@ -101,6 +101,7 @@ export function VeilPay({ info }: { info: Required<Pick<VeilInfo, 'address' | 'm
         </div>
       )}
       {note && <p className="mt-3 text-sm text-[oklch(52%_0.19_23)]">{note}</p>}
+      <p className="mt-4 text-xs text-slate">Payments are handled by Veil under its own terms and privacy policy. Stake-Sync’s <a className="font-semibold text-cobalt hover:underline" href="/terms">Terms</a> and <a className="font-semibold text-cobalt hover:underline" href="/privacy">Privacy Policy</a> apply to your credits.</p>
     </div>
   )
 }
