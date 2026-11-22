@@ -6,6 +6,23 @@ import { InboxContext } from './context'
 
 let seq = 0
 const newestFirst = (list: Notice[]) => [...list].sort((a, b) => b.at.localeCompare(a.at))
+// Finishes already celebrated (or seen before the feature shipped) on this device.
+const SEEN_KEY = 'ss-finishes-seen'
+const readSeen = (): Set<string> | null => {
+  try {
+    const raw = localStorage.getItem(SEEN_KEY)
+    return raw ? new Set<string>(JSON.parse(raw)) : null
+  } catch {
+    return null
+  }
+}
+const writeSeen = (ids: Set<string>) => {
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify([...ids].slice(-200)))
+  } catch {
+    // Storage full or blocked: the pop-up may repeat once, which is harmless.
+  }
+}
 
 /**
  * The bell's inbox, loaded from GET /notifications and re-read every minute.
@@ -16,6 +33,7 @@ export function InboxProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<Notice[]>([])
   // Unread across everything the server holds. The list loads only the newest page, so counting that page undercounts.
   const [serverUnread, setServerUnread] = useState(0)
+  const [finish, setFinish] = useState<Notice | null>(null)
   const itemsRef = useRef(items)
   itemsRef.current = items
 
@@ -27,6 +45,19 @@ export function InboxProvider({ children }: { children: ReactNode }) {
         .then((r) => {
           if (!alive) return
           setServerUnread(r.unread)
+          // Celebrate a finish once. The first time on a device, existing notices are marked seen, not shown.
+          const finishes = r.items.filter((n) => n.kind === 'completed' && n.rank)
+          const seen = readSeen()
+          if (!seen) {
+            writeSeen(new Set(finishes.map((n) => n.id)))
+          } else {
+            const fresh = finishes.filter((n) => !seen.has(n.id))
+            if (fresh.length) {
+              const next = newestFirst(fresh)[0]
+              setFinish(next)
+              writeSeen(new Set([...seen, ...fresh.map((n) => n.id)]))
+            }
+          }
           // Keep local entries (toasts recorded this session) that the server doesn't know about.
           setItems((all) => newestFirst([...r.items, ...all.filter((n) => n.id.startsWith('local-'))]).slice(0, 50))
         })
@@ -60,7 +91,11 @@ export function InboxProvider({ children }: { children: ReactNode }) {
     [live],
   )
 
+  const dismissFinish = useCallback(() => setFinish(null), [])
   const localUnread = items.filter((n) => n.unread && n.id.startsWith('local-')).length
-  const value = useMemo(() => ({ items, unread: serverUnread + localUnread, add, markAll, markOne }), [items, serverUnread, localUnread, add, markAll, markOne])
+  const value = useMemo(
+    () => ({ items, unread: serverUnread + localUnread, add, markAll, markOne, finish, dismissFinish }),
+    [items, serverUnread, localUnread, add, markAll, markOne, finish, dismissFinish],
+  )
   return <InboxContext.Provider value={value}>{children}</InboxContext.Provider>
 }

@@ -225,6 +225,8 @@ export interface Notice {
   body: string
   href: string
   unread?: boolean
+  /** Final place on a finished challenge (completed notices) */
+  rank?: number | null
 }
 
 export interface Dispute {
@@ -285,6 +287,11 @@ export interface PersonRank {
   top: Challenge['category']
   org?: string
   change: number
+  /** Place on the whole board */
+  rank?: number
+  /** Signed-in person ranked below the listed 100: shown on their own */
+  outside?: boolean
+  you?: boolean
 }
 
 export interface OrgRank {

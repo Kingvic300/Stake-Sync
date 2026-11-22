@@ -7,6 +7,9 @@ export interface Inbox {
   add: (n: Omit<Notice, 'id' | 'at' | 'unread'>) => void
   markAll: () => void
   markOne: (id: string) => void
+  /** A finished challenge to celebrate (once per notice, on this device) */
+  finish: Notice | null
+  dismissFinish: () => void
 }
 
 export const InboxContext = createContext<Inbox | null>(null)

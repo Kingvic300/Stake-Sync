@@ -196,8 +196,12 @@ function useMe() {
   return useAuth().session?.username
 }
 
+const PAGE_SIZE = 10
+
 function People({ rows }: { rows: PersonRank[] }) {
   const me = useMe()
+  // Rows load ten at a time inside the box, so the page itself doesn't grow.
+  const [pages, setPages] = useState(1)
   if (!rows.length) {
     return (
       <div className="mt-6 rounded-3xl bg-surface px-6 py-14 text-center">
@@ -207,16 +211,17 @@ function People({ rows }: { rows: PersonRank[] }) {
     )
   }
   const podium = rows.slice(0, 3)
-  const youIndex = rows.findIndex((r) => r.person.handle === me)
-  const shown = rows.slice(0, 10)
+  const listed = rows.filter((r) => !r.outside).slice(3)
+  const shown = listed.slice(0, pages * PAGE_SIZE)
+  const outside = rows.find((r) => r.outside)
 
   return (
     <>
       <Podium rows={podium} me={me} />
 
-      <div className="mt-6 overflow-x-auto rounded-3xl bg-surface">
+      <div className="mt-6 max-h-[32rem] overflow-y-auto overscroll-contain rounded-3xl bg-surface">
         <table className="w-full text-[15px]">
-          <thead>
+          <thead className="sticky top-0 z-[1] bg-surface">
             <tr className="border-b border-line text-left text-sm text-slate">
               <th className="w-16 px-4 py-3 font-normal sm:w-20 sm:px-5">Rank</th>
               <th className="py-3 font-normal">Person</th>
@@ -230,18 +235,28 @@ function People({ rows }: { rows: PersonRank[] }) {
           </thead>
           <tbody data-rows className="divide-y divide-line">
             {shown.map((r, i) => (
-              <PersonRow key={r.person.handle} r={r} rank={i + 1} />
+              <PersonRow key={r.person.handle} r={r} rank={r.rank ?? i + 4} />
             ))}
           </tbody>
         </table>
-        {youIndex >= 10 && (
-          <table className="w-full border-t-2 border-line text-[15px]">
-            <tbody>
-              <PersonRow r={rows[youIndex]} rank={youIndex + 1} />
-            </tbody>
-          </table>
+        {shown.length < listed.length && (
+          <div className="grid place-items-center p-4">
+            <button type="button" onClick={() => setPages((n) => n + 1)} className="rounded-full bg-ground px-4 py-2 text-sm font-semibold text-cobalt hover:bg-cobalt-soft">
+              Show {Math.min(PAGE_SIZE, listed.length - shown.length)} more
+            </button>
+          </div>
         )}
       </div>
+
+      {outside && (
+        <div className="mt-3 overflow-hidden rounded-3xl bg-surface">
+          <table className="w-full text-[15px]">
+            <tbody>
+              <PersonRow r={outside} rank={outside.rank ?? 0} />
+            </tbody>
+          </table>
+        </div>
+      )}
     </>
   )
 }

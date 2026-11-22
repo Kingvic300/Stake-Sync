@@ -26,6 +26,7 @@ import { Landing } from './pages/Landing'
 import { EnterCode, NotFound, RouteError } from './pages/system/Status'
 import { LedgerProvider } from './state/LedgerProvider'
 import { InboxProvider } from './notifications/InboxProvider'
+import { FinishCelebration } from './components/FinishCelebration'
 import { ToastProvider } from './toast/ToastProvider'
 
 initTheme()
@@ -142,6 +143,7 @@ void redeemHandoff().finally(() =>
           <InboxProvider>
             <ToastProvider>
               <RouterProvider router={router} />
+              <FinishCelebration />
             </ToastProvider>
           </InboxProvider>
         </LedgerProvider>
