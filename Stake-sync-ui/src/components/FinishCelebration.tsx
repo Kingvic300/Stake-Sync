@@ -13,12 +13,15 @@ function ordinal(n: number) {
   return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`
 }
 
-type Piece = { x: number; y: number; vx: number; vy: number; w: number; h: number; rot: number; vr: number; color: string; sway: number }
+type Piece = { x: number; y: number; vx: number; vy: number; w: number; h: number; rot: number; vr: number; color: string; sway: number; landed: boolean }
 
-/** Full-screen confetti. Top three get a bigger, longer burst. */
+/** How long the confetti runs before it's cleared. */
+const CONFETTI_MS = 60_000
+
+/** Full-screen confetti. Pieces fall, land and pile up along the bottom; after a minute it ends. Top three get a bigger, longer burst. */
 function Confetti({ count, burst, accent }: { count: number; burst: boolean; accent: string }) {
-  const palette = [accent, ...CONFETTI]
   const ref = useRef<HTMLCanvasElement>(null)
+  const palette = [accent, ...CONFETTI]
   useEffect(() => {
     const canvas = ref.current
     if (!canvas) return
@@ -47,6 +50,7 @@ function Confetti({ count, burst, accent }: { count: number; burst: boolean; acc
         vr: (Math.random() - 0.5) * 0.3,
         color: palette[i % palette.length],
         sway: Math.random() * Math.PI * 2,
+        landed: false,
       }
     })
     let frame = 0
@@ -55,14 +59,20 @@ function Confetti({ count, burst, accent }: { count: number; burst: boolean; acc
       frame += 1
       ctx.clearRect(0, 0, W, H)
       for (const p of pieces) {
-        p.vy += 0.12 // gravity
-        p.vx *= 0.99
-        p.x += p.vx + Math.sin(p.sway + frame * 0.05) * 0.6
-        p.y += p.vy
-        p.rot += p.vr
-        if (p.y > H + 20) {
-          p.y = -20
-          p.vy = 2 + Math.random() * 3
+        if (!p.landed) {
+          p.vy += 0.12 // gravity
+          p.vx *= 0.99
+          p.x += p.vx + Math.sin(p.sway + frame * 0.05) * 0.6
+          p.y += p.vy
+          p.rot += p.vr
+          // Lands on the floor or on the pile, then stays put (rotation settles flat).
+          if (p.y >= H - 4) {
+            p.landed = true
+            p.y = H - 4 - Math.random() * 36
+            p.vx = 0
+            p.vy = 0
+            p.rot = Math.round(p.rot / (Math.PI / 2)) * (Math.PI / 2) + (Math.random() - 0.5) * 0.4
+          }
         }
         ctx.save()
         ctx.translate(p.x, p.y)
@@ -74,8 +84,14 @@ function Confetti({ count, burst, accent }: { count: number; burst: boolean; acc
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
+    // The show ends after a minute: stop and clear the canvas.
+    const end = window.setTimeout(() => {
+      cancelAnimationFrame(raf)
+      ctx.clearRect(0, 0, W, H)
+    }, CONFETTI_MS)
     return () => {
       cancelAnimationFrame(raf)
+      window.clearTimeout(end)
       window.removeEventListener('resize', fit)
     }
   }, [count, burst, accent])
