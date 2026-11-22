@@ -1,7 +1,9 @@
 import { PartyPopper, Share2, Trophy } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { AuthContext } from '../auth/context'
 import { useInbox } from '../notifications/context'
 import { cx } from '../lib/format'
+import { themeOf } from '../lib/themes'
 
 const CONFETTI = ['#E8336D', '#FFC93C', '#FF8A1F', '#7B3FE4', '#1FB6A8', '#2F80ED', '#7ED321', '#FFD23F']
 
@@ -14,7 +16,8 @@ function ordinal(n: number) {
 type Piece = { x: number; y: number; vx: number; vy: number; w: number; h: number; rot: number; vr: number; color: string; sway: number }
 
 /** Full-screen confetti. Top three get a bigger, longer burst. */
-function Confetti({ count, burst }: { count: number; burst: boolean }) {
+function Confetti({ count, burst, accent }: { count: number; burst: boolean; accent: string }) {
+  const palette = [accent, ...CONFETTI]
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const canvas = ref.current
@@ -42,7 +45,7 @@ function Confetti({ count, burst }: { count: number; burst: boolean }) {
         h: 4 + Math.random() * 6,
         rot: Math.random() * Math.PI,
         vr: (Math.random() - 0.5) * 0.3,
-        color: CONFETTI[i % CONFETTI.length],
+        color: palette[i % palette.length],
         sway: Math.random() * Math.PI * 2,
       }
     })
@@ -75,51 +78,67 @@ function Confetti({ count, burst }: { count: number; burst: boolean }) {
       cancelAnimationFrame(raf)
       window.removeEventListener('resize', fit)
     }
-  }, [count, burst])
+  }, [count, burst, accent])
   return <canvas ref={ref} aria-hidden className="pointer-events-none fixed inset-0 h-full w-full" />
 }
 
-/** The finish pop-up: rank, challenge, confetti. Top three get the trophy and extra gold. */
+/** The finish pop-up: rank, challenge, confetti. Coloured by the signed-in person's profile theme. */
 export function FinishCelebration() {
   const { finish, dismissFinish } = useInbox()
+  const auth = useContext(AuthContext)
+  const theme = themeOf(auth?.session?.theme)
+  const [copied, setCopied] = useState(false)
   if (!finish || !finish.rank) return null
   const rank = finish.rank
   const top = rank <= 3
   const challenge = finish.title.replace(/^You completed /, '')
   const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
+  // The finish link: the challenge page with this placing, so its preview shows the rank and name.
+  const link = `${window.location.origin}${finish.href}`
+  const text = `I finished ${ordinal(rank)} in ${challenge} on Stake-Sync`
+
   const share = async () => {
-    const text = `I finished ${ordinal(rank)} in ${challenge} on Stake-Sync`
     if (navigator.share) {
-      void navigator.share({ text, url: finish.href }).catch(() => undefined)
-    } else {
-      void navigator.clipboard?.writeText(`${text} ${window.location.origin}${finish.href}`)
+      await navigator.share({ text, url: link }).catch(() => undefined)
+      return
     }
+    await navigator.clipboard?.writeText(`${text} ${link}`).catch(() => undefined)
+    setCopied(true)
   }
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Challenge finished" className="fixed inset-0 z-[100] grid place-items-center bg-ink/70 p-4 backdrop-blur-sm">
-      {!reduce && <Confetti count={top ? 260 : 140} burst={top} />}
-      <div className="relative w-full max-w-sm overflow-hidden rounded-3xl bg-surface p-7 text-center shadow-(--shadow-sheet)">
-        {top && <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-24 mx-auto h-64 w-64 rounded-full bg-[radial-gradient(circle,oklch(90%_0.15_85)_0%,transparent_70%)]" />}
-        <div className={cx('relative mx-auto grid size-28 place-items-center rounded-full', top ? 'bg-[oklch(92%_0.12_85)]' : 'bg-cobalt-soft')}>
-          {top ? <Trophy size={64} className="text-gold" aria-hidden /> : <PartyPopper size={56} className="text-cobalt" aria-hidden />}
+      {!reduce && <Confetti count={top ? 260 : 140} burst={top} accent={theme.accent} />}
+      <div className="relative w-full max-w-sm rounded-3xl p-7 text-center text-white shadow-(--shadow-sheet)" style={{ background: theme.bg }}>
+        {top && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 -top-24 mx-auto h-64 w-64 rounded-full"
+            style={{ background: `radial-gradient(circle, ${theme.accent} 0%, transparent 70%)`, opacity: 0.55 }}
+          />
+        )}
+        <div className="relative mx-auto grid size-28 place-items-center rounded-full bg-white/15 ring-2 ring-white/25">
+          {top ? <Trophy size={64} aria-hidden style={{ color: theme.accent }} /> : <PartyPopper size={56} aria-hidden style={{ color: theme.accent }} />}
         </div>
-        <p className={cx('mt-5 font-display text-4xl font-bold', top ? 'text-gold-ink' : 'text-ink')}>
+        <p className="relative mt-5 font-display text-4xl font-bold" style={{ color: theme.accent }}>
           {rank === 1 ? 'YOU WON' : top ? `YOU PLACED ${ordinal(rank).toUpperCase()}` : 'YOU FINISHED'}
         </p>
-        <p className="mt-2 text-lg font-semibold">{top ? `${ordinal(rank)} place` : `Finished ${ordinal(rank)}`}</p>
-        <p className="mt-1 text-slate">in {challenge}</p>
+        <p className="relative mt-2 text-lg font-semibold">{top ? `${ordinal(rank)} place` : `Finished ${ordinal(rank)}`}</p>
+        <p className="relative mt-1 text-white/75">in {challenge}</p>
 
-        <div className="mt-7 grid grid-cols-2 gap-3">
-          <a href={finish.href} onClick={dismissFinish} className="rounded-full border border-line px-4 py-3 text-center font-semibold hover:bg-ground">
+        <div className="relative mt-7 grid grid-cols-2 gap-3">
+          <a href={finish.href} onClick={dismissFinish} className="rounded-full border border-white/35 px-4 py-3 text-center font-semibold hover:bg-white/10">
             Details
           </a>
-          <button type="button" onClick={() => void share()} className="flex items-center justify-center gap-2 rounded-full bg-gold px-4 py-3 font-semibold text-ink hover:brightness-95">
+          <button type="button" onClick={() => void share()} className="flex items-center justify-center gap-2 rounded-full bg-white px-4 py-3 font-semibold text-ink hover:brightness-95">
             <Share2 size={16} aria-hidden /> Show off
           </button>
         </div>
-        <button type="button" onClick={dismissFinish} className="mt-4 text-sm text-slate hover:text-ink">
+        <p className="relative mt-4 truncate rounded-full bg-white/10 px-4 py-2 text-xs text-white/80" title={link}>
+          {copied ? 'Link copied. Paste it anywhere.' : link}
+        </p>
+        <button type="button" onClick={dismissFinish} className="relative mt-3 text-sm text-white/70 hover:text-white">
           Close
         </button>
       </div>
