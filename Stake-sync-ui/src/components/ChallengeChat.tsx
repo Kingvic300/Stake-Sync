@@ -177,6 +177,19 @@ export function ChallengeChat({
   const [showMembers, setShowMembers] = useState(false)
   const [viewing, setViewing] = useState<Message | null>(null)
   const [actionsFor, setActionsFor] = useState<Message | null>(null)
+  // The message whose actions show. They stay for a moment after the pointer leaves, so they can be reached and clicked.
+  const [hoveredId, setHoveredId] = useState<string | null>(null)
+  const hideTimer = useRef<number | null>(null)
+  const hoverOn = (id: string) => {
+    if (hideTimer.current !== null) window.clearTimeout(hideTimer.current)
+    hideTimer.current = null
+    setHoveredId(id)
+  }
+  const hoverOff = () => {
+    if (hideTimer.current !== null) window.clearTimeout(hideTimer.current)
+    hideTimer.current = window.setTimeout(() => setHoveredId(null), 1900)
+  }
+  useEffect(() => () => { if (hideTimer.current !== null) window.clearTimeout(hideTimer.current) }, [])
   // The @mention being typed: where its "@" sits in the draft, and the letters after it.
   const [mention, setMention] = useState<{ start: number; query: string } | null>(null)
   const [active, setActive] = useState(0)
@@ -539,7 +552,7 @@ export function ChallengeChat({
                             </time>
                           </div>
                         )}
-                        <div className="group relative max-w-full">
+                        <div className="group relative max-w-full" onMouseEnter={() => hoverOn(m.id)} onMouseLeave={hoverOff}>
                           <div
                             title={new Date(m.at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}
                             // On touch screens a tap (or a long press) opens the message's actions.
@@ -580,7 +593,7 @@ export function ChallengeChat({
                               className={cx(
                                 'absolute -top-4 z-[1] flex items-center gap-0.5 rounded-full bg-surface p-0.5 shadow-sm ring-1 ring-line sm:top-1/2 sm:-translate-y-1/2',
                                 mine ? 'left-1 sm:left-auto sm:right-full sm:mr-1.5' : 'right-1 sm:right-auto sm:left-full sm:ml-1.5',
-                                open ? 'visible' : 'invisible group-focus-within:visible group-hover:visible',
+                                open || hoveredId === m.id ? 'visible' : 'invisible group-focus-within:visible',
                                 '[@media(hover:none)]:hidden',
                               )}
                             >
