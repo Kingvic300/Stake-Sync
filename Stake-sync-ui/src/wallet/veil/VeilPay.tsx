@@ -5,6 +5,7 @@ import { inputClass } from '../../lib/styles'
 import { useLedger } from '../../state/ledger-context'
 import { useToast } from '../../toast/context'
 import { Button } from '../../components/ui'
+import { VeilMark } from '../../components/VeilMark'
 import { veilClient, veilErrorText } from './veilClient'
 
 export interface VeilInfo {
@@ -79,6 +80,10 @@ export function VeilPay({ info }: { info: Required<Pick<VeilInfo, 'address' | 'm
 
   return (
     <div>
+      <div className="mb-4 flex items-center gap-3">
+        <VeilMark size={36} />
+        <span className="font-semibold">Veil</span>
+      </div>
       <p className="text-[15px]">Pay in USDC from your Veil wallet. You confirm each payment with your passkey in Veil. 1 USDC buys 1 credit.</p>
       {!linked ? (
         <Button className="mt-5 w-full" busy={busy === 'connect'} onClick={connect}>
