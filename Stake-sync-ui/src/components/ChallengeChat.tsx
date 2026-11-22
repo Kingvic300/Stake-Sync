@@ -21,8 +21,8 @@ type Member = Person & { host?: boolean }
 type Photo = { file: File; url: string; w: number; h: number }
 
 const EMOJIS = ['🔥', '👏', '💪', '🎉', '❤️', '😂']
-// Telegram lets you edit for 48 hours; the same here.
-const EDIT_WINDOW_MS = 48 * 3600_000
+// Edits are allowed for 30 minutes after posting (the server enforces the same window).
+const EDIT_WINDOW_MS = 30 * 60_000
 const MAX_LENGTH = 2000
 const REASONS = ['Spam or scam', 'Harassment', 'Encouraging cheating', 'Off topic', 'Inappropriate', 'Other'] as const
 /** Photos only: no videos or documents. The server checks the same. */
@@ -603,7 +603,7 @@ export function ChallengeChat({
                                 </div>
                               )}
                               {menu === m.id && (
-                                <div role="menu" className={cx('absolute top-full z-10 mt-1 w-56 rounded-xl bg-surface p-1 shadow-(--shadow-sheet)', mine ? 'left-0' : 'right-0')}>
+                                <MenuPanel className={cx('absolute top-full z-10 mt-1 w-56 rounded-xl bg-surface p-1 shadow-(--shadow-sheet)', mine ? 'left-0' : 'right-0')}>
                                   <div className="flex gap-0.5 px-1 pb-1 pt-0.5">
                                     {EMOJIS.map((e) => (
                                       <button key={e} type="button" onClick={() => { setMenu(null); react(m.id, e) }} className="grid size-8 place-items-center rounded-lg text-lg hover:bg-ground" aria-label={`React with ${e}`}>
@@ -648,7 +648,7 @@ export function ChallengeChat({
                                       Report
                                     </MenuItem>
                                   )}
-                                </div>
+                                </MenuPanel>
                               )}
                             </div>
                           )}
@@ -1220,5 +1220,18 @@ function ReportSheet({ m, onClose }: { m: Message; onClose: () => void }) {
         ))}
       </fieldset>
     </Sheet>
+  )
+}
+
+/** A message's action menu. Scrolls the chat just enough to bring it into view when it opens. */
+function MenuPanel({ className, children }: { className: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [])
+  return (
+    <div ref={ref} role="menu" className={className}>
+      {children}
+    </div>
   )
 }
