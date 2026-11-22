@@ -1,10 +1,13 @@
 import { AlertTriangle, ArrowRight, Camera, Flag, HandCoins, KeyRound, Scale, ShieldAlert } from 'lucide-react'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useAdminAuth } from '../auth/context'
 import { CountUp } from '../components/CountUp'
 import { Bone } from '../components/Skeleton'
-import { ProviderMark } from '../components/ui'
+import { ProviderMark, Button } from '../components/ui'
+import { ReasonSheet } from '../components/ReasonSheet'
+import { api } from '../lib/api'
+import { useToast } from '../toast/context'
 import { compact, cx, cr } from '../lib/format'
 import { gsap, useMotion } from '../lib/gsap'
 import { useAdmin } from '../state/context'
@@ -32,6 +35,8 @@ interface OverviewData {
 }
 
 export function Overview() {
+  const [pinging, setPinging] = useState(false)
+  const toast = useToast()
   const { session } = useAdminAuth()
   const { queues: q, providers, revision } = useAdmin()
   const { data: kpis, loading: kpisLoading } = useAdminApi<OverviewData>('/admin/overview')
@@ -100,6 +105,26 @@ export function Overview() {
         {greeting}
         {first ? `, ${first}` : ''}
       </h1>
+
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <Button onClick={() => setPinging(true)}>Run progress ping now</Button>
+        <p className="text-sm text-slate">Re-reads live progress from providers and nudges people who are behind. Also runs every 5 hours.</p>
+      </div>
+      {pinging && (
+        <ReasonSheet
+          title="Run the progress ping now"
+          confirm="Run ping"
+          effect="Re-reads live progress for every active participant in count challenges, then nudges people who are behind in the app. Runs in the background."
+          presets={['Testing the ping', 'Checking provider data']}
+          onConfirm={(reason) => {
+            setPinging(false)
+            void api('/admin/progress-ping', { method: 'POST', body: { reason } })
+              .then(() => toast({ title: 'Progress ping started', body: 'It runs in the background.' }))
+              .catch((e) => toast({ tone: 'error', title: 'Couldn’t start the ping', body: e instanceof Error ? e.message : 'Try again.' }))
+          }}
+          onClose={() => setPinging(false)}
+        />
+      )}
 
       {troubled.length > 0 && (
         <div role="status" className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl bg-gold-soft px-5 py-4 ring-1 ring-gold/40">
