@@ -1,21 +1,16 @@
-import { AlertTriangle, ArrowUpRight, Landmark, ShieldCheck, Wallet as WalletIcon } from 'lucide-react'
+import { ArrowUpRight, KeyRound, ShieldCheck } from 'lucide-react'
 import { useRef, type ReactNode } from 'react'
 import { CtaBand, Faq, PageIntro, SectionHead } from '../../components/marketing'
 import { Button } from '../../components/ui'
+import { VeilMark } from '../../components/VeilMark'
 import { cx } from '../../lib/format'
 import { useReveal } from '../../lib/useReveal'
 
-const inNaira = [
-  ['Open Wallet and tap Buy credits', 'Pick Card or Bank transfer and enter how many credits you want. One credit is one US dollar.'],
-  ['Pay in naira', 'The checkout shows the naira price before you pay. Cards go through Paystack; bank transfers go to the account shown.'],
-  ['Credits land in your balance', 'Usually within a minute of the payment clearing. They’re bought credits: stake them, or withdraw them later.'],
-]
-
-const inUsdc = [
-  ['Get your memo', 'In Wallet, tap Buy credits, then Stellar, then Get my memo. Copy the Stellar address and your memo number.'],
-  ['Send USDC on the Stellar network', 'From an exchange (Binance, Bybit, KuCoin, OKX, Coinbase) or a Stellar wallet such as LOBSTR or Freighter. Paste the address, and put your memo in the Memo (or Memo ID, or Tag) field.'],
-  ['Check and send', 'Compare the first and last four characters of the address. Your first time, send a small amount to test.'],
-  ['Watch it arrive', 'Stellar settles in seconds. 1 USDC becomes 1 bought credit. Stake-Sync charges nothing; the exchange may take a small withdrawal fee.'],
+const payWithVeil = [
+  ['Open Buy credits', 'In Wallet, tap Buy credits. The Veil tab is the way to add money.'],
+  ['Connect Veil once', 'Tap Connect Veil. Veil opens: create your wallet or unlock it with your passkey. On a computer without a fingerprint reader, use a security key such as a YubiKey.'],
+  ['Choose an amount and pay', 'Enter how many USDC, from 1 up to 1,000 at a time. One USDC is one credit. Tap Pay with Veil, then approve the payment with your passkey.'],
+  ['We confirm it on Stellar', 'Stake-Sync checks the payment on the Stellar network before adding credits. This usually takes a few seconds. Credits are added once, so a payment is never counted twice.'],
 ]
 
 const cashOut = [
@@ -33,7 +28,7 @@ export function AddMoneyGuide() {
     <div ref={root}>
       <PageIntro
         title="Buy credits in a few minutes"
-        intro="Everything on Stake-Sync runs on credits. One credit is one US dollar. Pay in naira by card or bank transfer, or send USDC on the Stellar network."
+        intro="Everything on Stake-Sync runs on credits. One credit is one US dollar. Pay with Veil, from your passkey wallet, in USDC."
       >
         <Button to="/wallet" size="lg">
           Open my wallet
@@ -42,21 +37,19 @@ export function AddMoneyGuide() {
 
       <section className="border-y border-line bg-surface">
         <div className="mx-auto max-w-[120rem] px-4 py-16 sm:px-6 lg:px-12 2xl:px-16">
-          <div className="flex items-start gap-4 rounded-3xl bg-gold-soft p-6 text-gold-ink sm:p-8">
-            <AlertTriangle size={22} className="mt-0.5 shrink-0" />
+          <div className="flex items-start gap-4 rounded-3xl bg-[#0F0F0F] p-6 text-white sm:p-8">
+            <VeilMark size={44} className="mt-0.5 shrink-0" />
             <div>
-              <h2 className="font-sans text-lg font-semibold">Sending USDC? Two rules keep it safe</h2>
-              <ul className="mt-2 space-y-1 text-[16px]">
-                <li>Send only USDC, on the Stellar network. XLM, other coins or other networks aren’t credited and may be lost.</li>
-                <li>Always include your memo. It’s how we know the money is yours.</li>
-              </ul>
+              <h2 className="font-sans text-lg font-semibold">Payments are handled by Veil</h2>
+              <p className="mt-2 text-[16px] text-white/70">
+                Veil is a passkey wallet on Stellar. Your passkey approves every payment, there’s no seed phrase, and Stake-Sync never holds your keys. Veil’s own terms apply to your wallet.
+              </p>
             </div>
           </div>
         </div>
       </section>
 
-      <Steps icon={<Landmark size={20} />} title="Pay in naira" intro="The simplest way: your card or a bank transfer." steps={inNaira} />
-      <Steps icon={<WalletIcon size={20} />} title="Pay in USDC" intro="Already hold USDC? Send it on Stellar from an exchange or wallet." steps={inUsdc} shaded />
+      <Steps icon={<KeyRound size={20} />} title="Pay with Veil" intro="Pay in USDC from your Veil wallet. It takes a few taps and your passkey." steps={payWithVeil} shaded />
 
       <Steps icon={<ArrowUpRight size={20} />} title="Taking money out" intro="Bought credits and what you win with them can go to your bank or out as USDC." steps={cashOut} />
 
@@ -66,20 +59,21 @@ export function AddMoneyGuide() {
           <Faq
             items={[
               { q: 'What’s the difference between bought and welcome credits?', a: 'Bought credits are paid for, and so is anything you win with them: you can withdraw them. Welcome credits are a free gift for trying challenges. They’re play money, can’t be withdrawn, and the two never mix in one challenge.' },
-              { q: 'Do I need XLM for fees?', a: 'Only your exchange or wallet’s own network fee when you send USDC, which is a fraction of a cent on Stellar. Stake-Sync charges nothing to buy credits with USDC.' },
+              { q: 'What is Veil?', a: 'A passkey wallet on the Stellar network. You create it with your device’s passkey, or a security key, and you don’t need a seed phrase or a browser extension. Stake-Sync and Veil are separate companies, and Veil’s own terms apply to your wallet.' },
+              { q: 'Do I need to pay any fees to Stake-Sync?', a: 'Stake-Sync charges nothing to buy credits with Veil. Stellar’s network fee is a fraction of a cent, and Veil may show its own charges before you approve.' },
               {
-                q: 'My USDC hasn’t arrived',
+                q: 'My payment didn’t show up',
                 a: (
                   <>
-                    Check the withdrawal in your exchange: it should say completed, on the Stellar network, with our address and your memo. Then open Buy credits, Stellar, and tap I’ve sent it. Still nothing after 15 minutes? Email{' '}
+                    Wait a minute, then tap Pay with Veil again if the confirmation is still pending: the payment is counted once. If it still hasn’t arrived, email{' '}
                     <a href="mailto:stakesync2@gmail.com" className="font-semibold text-cobalt underline">
                       stakesync2@gmail.com
                     </a>{' '}
-                    with the transaction ID.
+                    with the payment’s transaction hash.
                   </>
                 ),
               },
-              { q: 'I forgot the memo, or used the wrong network', a: 'Email us with the transaction ID. Without a memo we can usually match it by hand and refund it. Money sent on another network can only be recovered by the exchange you sent it from, if at all.' },
+              { q: 'Which passkey or security key do I use?', a: 'The same one you used to create your Veil wallet. A passkey only works with the device or security key it was created on, so if you have more than one, use the one that made the wallet.' },
               {
                 q: 'Is my money safe in Stake-Sync?',
                 a: (

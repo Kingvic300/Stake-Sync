@@ -3,6 +3,7 @@ import { useRef, type RefObject } from 'react'
 import { DayGrid, Strikes } from '../../components/DayGrid'
 import { CtaBand, Faq, PageIntro, SectionHead } from '../../components/marketing'
 import { Button, ProofChip } from '../../components/ui'
+import { VeilMark } from '../../components/VeilMark'
 import type { Challenge } from '../../data/types'
 import { useApiData } from '../../lib/useApiData'
 import { stakeLabel } from '../../lib/styles'
@@ -66,7 +67,7 @@ export function HowItWorks() {
               },
               {
                 q: 'Do I need to understand crypto?',
-                a: 'No. You buy credits with naira by card or bank transfer. If you already hold USDC, you can buy credits with that instead. One credit is one US dollar.',
+                a: 'No. You pay in USDC from your Veil wallet, a passkey wallet that needs no seed phrase or extension. Veil handles the crypto part, and one credit is one US dollar.',
               },
               {
                 q: 'What are credits?',
@@ -415,33 +416,23 @@ function AddMoneySection() {
   return (
     <section className="border-y border-line bg-surface">
       <div className="mx-auto max-w-[120rem] px-4 py-20 sm:px-6 lg:px-12 2xl:px-16">
-        <SectionHead
-          title="Buy credits the way that suits you"
-          intro="One credit is one US dollar. Pay in naira or USDC; both land as the same credits."
-        />
-        <div data-reveal-group className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-2">
-          <div className="rounded-3xl bg-ground p-6 sm:p-8">
-            <h3 className="text-2xl font-bold">Pay in naira</h3>
-            <p className="mt-2 text-slate">Use your card or a bank transfer. Credits are added as soon as the payment clears.</p>
-            <div className="mt-6 flex items-center justify-between rounded-2xl bg-surface p-4">
-              <span className="font-semibold">Card or bank transfer</span>
-              <span className="text-slate">arrives as</span>
-              <span className="font-display text-xl font-semibold tabular">credits</span>
+        <SectionHead title="Buy credits with Veil" intro="One credit is one US dollar. Veil is the only way to add money, and it takes USDC." />
+        <div className="mt-10 grid gap-6 rounded-3xl bg-[#0F0F0F] p-6 text-white sm:p-8 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+          <div>
+            <div className="flex items-center gap-3">
+              <VeilMark size={40} />
+              <h3 className="text-2xl font-bold">Veil</h3>
             </div>
+            <p className="mt-3 max-w-xl text-white/70">Connect your Veil wallet once, then pay in USDC. Your passkey approves each payment, and we confirm it on Stellar before your credits arrive.</p>
           </div>
-          <div className="rounded-3xl bg-ground p-6 sm:p-8">
-            <h3 className="text-2xl font-bold">Pay in USDC</h3>
-            <p className="mt-2 text-slate">Already hold USDC? Send it to your deposit address and it becomes credits, one for one.</p>
-            <div className="mt-6 flex items-center justify-between rounded-2xl bg-surface p-4">
-              <span className="font-display text-xl font-semibold tabular">20 USDC</span>
-              <span className="text-slate">arrives as</span>
-              <span className="font-display text-xl font-semibold tabular">20 credits</span>
-            </div>
+          <div className="flex items-center gap-4 rounded-2xl bg-white/5 p-4">
+            <span className="font-display text-xl font-semibold tabular">20 USDC</span>
+            <span className="text-white/60">arrives as</span>
+            <span className="font-display text-xl font-semibold tabular text-[#FDDA24]">20 credits</span>
           </div>
         </div>
         <p className="mt-6 text-[15px] text-slate">
-          Either way, bought credits and your winnings can be withdrawn to your bank or as USDC. Joining a challenge
-          locks your stake to it; a sponsor pool is paid from bought credits when you publish.
+          Bought credits and your winnings can be withdrawn to your bank or as USDC. Joining a challenge locks your stake to it; a sponsor pool is paid from bought credits when you publish.
         </p>
       </div>
     </section>
