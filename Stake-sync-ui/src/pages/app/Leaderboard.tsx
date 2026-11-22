@@ -137,19 +137,19 @@ export function Leaderboard() {
   )
 }
 
-// Medal steps, in rank order. Dark text on every step in both themes.
+// Medal steps, in rank order. Dark text on every step in both themes. Steps are short: the cards carry the detail.
 const STEPS = [
-  { place: '1st', step: 'h-32 sm:h-44', fill: 'bg-[oklch(78%_0.15_82)]', ring: 'ring-[oklch(78%_0.16_80)]', avatar: 84 },
-  { place: '2nd', step: 'h-24 sm:h-32', fill: 'bg-[oklch(84%_0.013_265)]', ring: 'ring-[oklch(82%_0.012_265)]', avatar: 64 },
-  { place: '3rd', step: 'h-16 sm:h-24', fill: 'bg-[oklch(71%_0.1_55)]', ring: 'ring-[oklch(72%_0.1_55)]', avatar: 64 },
+  { place: '1st', step: 'h-24 sm:h-28', fill: 'bg-[oklch(78%_0.15_82)]', ring: 'ring-[oklch(78%_0.16_80)]', avatar: 72 },
+  { place: '2nd', step: 'h-16 sm:h-20', fill: 'bg-[oklch(84%_0.013_265)]', ring: 'ring-[oklch(82%_0.012_265)]', avatar: 56 },
+  { place: '3rd', step: 'h-12 sm:h-16', fill: 'bg-[oklch(71%_0.1_55)]', ring: 'ring-[oklch(72%_0.1_55)]', avatar: 56 },
 ]
 const STEP_TEXT = 'text-[oklch(21.3%_0.028_274.5)]'
 
 /** Top three on a podium: 2nd, 1st, 3rd, with open spots until three people have shown up. */
 function Podium({ rows, me }: { rows: PersonRank[]; me?: string }) {
   return (
-    <section aria-label="Top three" className="mt-6 overflow-hidden rounded-3xl bg-surface">
-      <ol data-podium className="grid grid-cols-3 items-end gap-2 px-3 pt-10 sm:gap-6 sm:px-10">
+    <section aria-label="Top three" className="mt-6 rounded-3xl bg-surface px-4 pt-8 sm:px-8">
+      <ol data-podium className="grid grid-cols-3 items-end gap-3 sm:gap-6">
         {[1, 0, 2].map((i) => {
           const r = rows[i]
           const s = STEPS[i]
@@ -158,30 +158,31 @@ function Podium({ rows, me }: { rows: PersonRank[]; me?: string }) {
               {r ? (
                 <Link to={`/u/${r.person.handle}`} className="group flex w-full min-w-0 flex-col items-center">
                   <span className="relative">
-                    {i === 0 && <Crown size={28} aria-hidden className="absolute -top-8 left-1/2 -translate-x-1/2 text-gold" />}
-                    <span className={cx('block rounded-full ring-4 ring-offset-2 ring-offset-surface', s.ring)}>
+                    {i === 0 && <Crown size={22} aria-hidden className="absolute -top-7 left-1/2 -translate-x-1/2 text-gold" />}
+                    <span className={cx('block rounded-full ring-2 ring-offset-2 ring-offset-surface', s.ring)}>
                       <Avatar person={r.person} size={s.avatar} />
                     </span>
-                    <span className={cx('absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full px-2 py-0.5 text-xs font-bold shadow-sm', s.fill, STEP_TEXT)}>{s.place}</span>
+                    <span className={cx('absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full px-2 py-px text-[11px] font-bold shadow-sm', s.fill, STEP_TEXT)}>{s.place}</span>
                   </span>
-                  <span className="mt-4 max-w-full truncate font-semibold group-hover:text-cobalt sm:text-lg">{r.person.handle === me ? 'You' : r.person.name}</span>
-                  <span className="max-w-full truncate text-sm text-slate">{r.top ?? 'Getting started'}</span>
-                  <span className="mt-3 font-display text-3xl font-bold tabular sm:text-4xl" data-score={r.verified30 ?? 0}>
+                  <span className="mt-4 max-w-full truncate text-sm font-semibold group-hover:text-cobalt sm:text-base">{r.person.handle === me ? 'You' : r.person.name}</span>
+                  <span className="max-w-full truncate text-xs text-slate">{r.top ?? 'Getting started'}</span>
+                  <span className="mt-2 font-display text-2xl font-bold tabular sm:text-3xl" data-score={r.verified30 ?? 0}>
                     {r.verified30 ?? 0}
                   </span>
-                  <span className="text-xs text-slate sm:text-sm">days verified, 30d</span>
-                  <span className="mt-1 hidden text-sm text-slate sm:block">
-                    {r.consistency ?? 0}% consistent · {r.streak}-day streak
+                  <span className="text-[11px] text-slate sm:text-xs">days verified, 30d</span>
+                  <span className="mt-2 flex flex-wrap justify-center gap-1 text-[11px] text-slate">
+                    <span className="rounded-full bg-ground px-2 py-0.5">{r.consistency ?? 0}% consistent</span>
+                    <span className="rounded-full bg-ground px-2 py-0.5">{r.streak}-day streak</span>
                   </span>
                 </Link>
               ) : (
                 <div className="flex flex-col items-center opacity-70">
-                  <span className="grid size-16 place-items-center rounded-full border-2 border-dashed border-line font-display text-xl font-bold text-slate">?</span>
-                  <span className="mt-4 font-semibold">Open spot</span>
-                  <span className="text-sm text-slate">Verify a day to claim it</span>
+                  <span className="grid size-14 place-items-center rounded-full border-2 border-dashed border-line font-display text-lg font-bold text-slate">?</span>
+                  <span className="mt-4 text-sm font-semibold">Open spot</span>
+                  <span className="text-xs text-slate">Verify a day to claim it</span>
                 </div>
               )}
-              <div className={cx('mt-5 grid w-full place-items-start justify-center rounded-t-2xl pt-3 font-display text-3xl font-bold sm:text-4xl', s.step, s.fill, STEP_TEXT)}>{i + 1}</div>
+              <div className={cx('mt-4 grid w-full place-items-center rounded-t-2xl pt-2 font-display text-2xl font-bold', s.step, s.fill, STEP_TEXT)}>{i + 1}</div>
             </li>
           )
         })}
