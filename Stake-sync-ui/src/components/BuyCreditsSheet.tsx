@@ -5,6 +5,7 @@ import { cr, cx } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import { useApiData } from '../lib/useApiData'
 import type { TopupChain } from '../wallet/topup/chains'
+import { VeilPay, type VeilInfo } from '../wallet/veil/VeilPay'
 import { useLedger } from '../state/ledger-context'
 import { useToast } from '../toast/context'
 import { ComingSoonTag } from './ComingSoonTag'
@@ -29,7 +30,7 @@ interface CardInfo {
   max?: number
 }
 
-type Way = 'bank' | 'usdc' | 'stellar' | 'xlm' | 'chains' | 'card'
+type Way = 'bank' | 'usdc' | 'stellar' | 'xlm' | 'chains' | 'card' | 'veil'
 
 // Loads the Stellar SDK and wallet kit only when someone picks XLM.
 const PayWithXlm = lazy(() => keepWaiting(import('../wallet/stellar/PayWithXlm')))
@@ -45,11 +46,13 @@ const naira = (n: number) => `₦${n.toLocaleString('en', { maximumFractionDigit
 export function BuyCreditsSheet({ onClose, start }: { onClose: () => void; start?: 'naira' | 'usdc' }) {
   const deposit = useApiData<DepositInfo>('/credits/deposit')
   const card = useApiData<CardInfo>('/credits/purchase')
+  const veil = useApiData<VeilInfo>('/credits/deposit/veil')
   const ways: [Way, string][] = [
     ...(deposit.data?.bank.enabled ? ([['bank', 'Bank transfer']] as [Way, string][]) : []),
     ...(deposit.data?.usdc.enabled ? ([['usdc', deposit.data.stellar?.enabled ? 'Solana' : 'USDC']] as [Way, string][]) : []),
     ...(deposit.data?.stellar?.enabled ? ([['stellar', 'Stellar'], ['xlm', 'XLM']] as [Way, string][]) : []),
     ...(deposit.data?.wallets?.chains.length ? ([['chains', 'Other chains']] as [Way, string][]) : []),
+    ...(veil.data?.enabled ? ([['veil', 'Veil']] as [Way, string][]) : []),
     ...(card.data?.card ? ([['card', 'Card']] as [Way, string][]) : []),
   ]
   const [picked, setPicked] = useState<Way | null>(null)
@@ -61,7 +64,7 @@ export function BuyCreditsSheet({ onClose, start }: { onClose: () => void; start
   const anyUsdc = Boolean(deposit.data?.usdc.enabled || deposit.data?.stellar?.enabled)
   const tabs: [Way, string, boolean][] = [...ways.map(([k, l]) => [k, l, false] as [Way, string, boolean]), ...(anyUsdc ? [] : ([['usdc', 'USDC', true]] as [Way, string, boolean][]))]
   // Wait for both, so a slow card answer doesn't add a tab after the sheet is drawn.
-  const loading = (!deposit.data && !deposit.error) || (!card.data && !card.error)
+  const loading = (!deposit.data && !deposit.error) || (!card.data && !card.error) || (!veil.data && !veil.error)
   // Couldn't load (the toast says so): offer a retry, never "Coming soon" for what may be live.
   const failed = !way && Boolean(deposit.error || card.error)
   const retry = () => {
@@ -113,6 +116,7 @@ export function BuyCreditsSheet({ onClose, start }: { onClose: () => void; start
             {way === 'xlm' && deposit.data?.stellar && <Xlm info={deposit.data.stellar} onChange={deposit.refresh} />}
             {way === 'chains' && deposit.data?.wallets && <OtherChains info={deposit.data.wallets} onChange={deposit.refresh} />}
             {way === 'card' && card.data && <Card info={card.data} />}
+            {way === 'veil' && veil.data?.enabled && veil.data.address && veil.data.minUsdc && veil.data.maxUsdc && <VeilPay info={{ address: veil.data.address, minUsdc: veil.data.minUsdc, maxUsdc: veil.data.maxUsdc }} />}
           </div>
           <p className="mt-6 text-sm text-slate">Bought credits work in bought-credit challenges. You can withdraw them, and what you win with them, to your bank account.{anyUsdc ? '' : ' USDC is coming soon.'}</p>
         </>
