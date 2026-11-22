@@ -394,13 +394,13 @@ function MoneyPath() {
           </Link>
         </div>
         <ol data-reveal="money" className="relative mt-12 grid grid-cols-[minmax(0,1fr)] gap-10 md:grid-cols-4 md:gap-6">
-          <span data-money-line aria-hidden className="absolute top-7 right-[12%] left-[12%] hidden h-0.5 bg-line md:block" />
+          <span data-money-line aria-hidden className="absolute top-[18px] right-[8%] left-[8%] hidden h-0.5 bg-line md:block" />
           {moneySteps.map((s, i) => (
-            <li key={s.title} data-money-step className="relative grid grid-cols-[3.5rem_minmax(0,1fr)] gap-4 md:block">
+            <li key={s.title} data-money-step className="relative grid gap-3 md:block">
               <span
                 data-money-token
                 className={cx(
-                  'relative grid size-14 place-items-center rounded-2xl font-display text-[15px] font-bold tabular ring-4 ring-surface',
+                  'relative inline-flex h-9 items-center justify-center self-start rounded-full px-4 font-display text-sm font-bold whitespace-nowrap tabular ring-4 ring-surface',
                   s.tone === 'ink' && 'bg-ink text-white',
                   s.tone === 'line' && 'bg-tile text-ink',
                   s.tone === 'cobalt' && 'bg-cobalt text-white',
