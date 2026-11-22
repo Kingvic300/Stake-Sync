@@ -1,14 +1,15 @@
 import { KeyRound, ShieldCheck, Wallet } from 'lucide-react'
 import { useRef } from 'react'
 import { CtaBand, SectionHead } from '../../components/marketing'
+import { Button } from '../../components/ui'
 import { useReveal } from '../../lib/useReveal'
 
 const SUPPORT_EMAIL = 'stakesync2@gmail.com'
 
-const veilPoints = [
-  { icon: KeyRound, title: 'A passkey is the wallet', text: 'No seed phrase and no password. Your device’s passkey secures a wallet on Stellar, and it approves every payment.' },
-  { icon: Wallet, title: 'Pay from your own wallet', text: 'Buy credits in USDC straight from your Veil wallet. Stake-Sync gets the payment on Stellar and confirms it before adding credits.' },
-  { icon: ShieldCheck, title: 'Nothing held for us', text: 'Veil never holds Stake-Sync’s money, and Stake-Sync never holds a key to your wallet.' },
+const veilSteps = [
+  { icon: KeyRound, title: 'Connect Veil', text: 'Your passkey creates or unlocks your wallet. Link it once to your account.' },
+  { icon: Wallet, title: 'Pay in USDC', text: 'Choose an amount and approve the payment with your passkey in Veil.' },
+  { icon: ShieldCheck, title: 'Stellar confirms it', text: 'We check the payment on Stellar, then add your credits once it’s confirmed.' },
 ]
 
 export function Partners() {
@@ -24,28 +25,41 @@ export function Partners() {
       </section>
 
       <section className="mx-auto max-w-[120rem] px-4 pb-20 sm:px-6 lg:px-12 2xl:px-16">
-        <article className="rounded-[32px] bg-surface p-6 ring-1 ring-line sm:p-10">
-          <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-            <div>
-              <h2 className="text-2xl font-bold sm:text-3xl">Veil</h2>
-              <p className="mt-1 text-slate">Wallet and payments · Stellar · Pilot</p>
+        <article className="grid gap-10 rounded-[32px] bg-surface p-6 ring-1 ring-line sm:p-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-14">
+          <div>
+            <span className="inline-flex items-center gap-2 rounded-full bg-cobalt-soft px-3 py-1 text-sm font-semibold text-cobalt">
+              <span className="size-2 rounded-full bg-cobalt" aria-hidden /> Pilot · Stellar
+            </span>
+            <h2 className="mt-5 text-4xl font-bold leading-tight sm:text-5xl">Veil</h2>
+            <p className="mt-4 max-w-xl text-lg text-slate">
+              A passkey wallet for Stellar. Add money to Stake-Sync from your Veil wallet, with no extension and no seed phrase to write down.
+            </p>
+            <ul className="mt-6 space-y-3 text-[15px] text-slate">
+              <li className="flex gap-3"><ShieldCheck size={18} className="mt-0.5 shrink-0 text-cobalt" aria-hidden /> Veil never holds Stake-Sync’s money, and we never hold your key.</li>
+              <li className="flex gap-3"><KeyRound size={18} className="mt-0.5 shrink-0 text-cobalt" aria-hidden /> Your passkey approves every payment.</li>
+            </ul>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Button to="/signup">Create your account</Button>
+              <Button to="/wallet" variant="secondary">Add money with Veil</Button>
             </div>
-            <span className="inline-flex w-fit items-center rounded-full bg-cobalt-soft px-3 py-1 text-sm font-semibold text-cobalt">Adds money to Stake-Sync</span>
           </div>
-          <p className="mt-5 max-w-3xl text-lg text-slate">
-            Veil is a passkey wallet for Stellar. With Veil, you can add money to Stake-Sync without installing a browser extension or writing down a seed phrase.
-          </p>
-          <div className="mt-8 grid gap-5 md:grid-cols-3">
-            {veilPoints.map(({ icon: Icon, title, text }) => (
-              <div key={title} className="rounded-2xl bg-ground p-5">
-                <Icon size={22} className="text-cobalt" aria-hidden />
-                <h3 className="mt-3 font-semibold">{title}</h3>
-                <p className="mt-1 text-[15px] text-slate">{text}</p>
-              </div>
+
+          <ol className="relative space-y-4">
+            {veilSteps.map(({ icon: Icon, title, text }, i) => (
+              <li key={title} className="flex gap-4 rounded-2xl bg-ground p-5">
+                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-cobalt text-white">
+                  <Icon size={20} aria-hidden />
+                </span>
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-cobalt">Step {i + 1}</p>
+                  <h3 className="mt-0.5 font-semibold">{title}</h3>
+                  <p className="mt-1 text-[15px] text-slate">{text}</p>
+                </div>
+              </li>
             ))}
-          </div>
-          <p className="mt-6 text-sm text-slate">Veil is in pilot, so the experience may change. Each payment is confirmed by you with your passkey.</p>
+          </ol>
         </article>
+        <p className="mt-6 text-sm text-slate">Veil is in pilot, so the experience may change.</p>
       </section>
 
       <section className="mx-auto max-w-[120rem] px-4 pb-20 sm:px-6 lg:px-12 2xl:px-16">
