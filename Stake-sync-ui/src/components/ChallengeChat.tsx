@@ -21,7 +21,8 @@ type Member = Person & { host?: boolean }
 type Photo = { file: File; url: string; w: number; h: number }
 
 const EMOJIS = ['🔥', '👏', '💪', '🎉', '❤️', '😂']
-const EDIT_WINDOW_MS = 15 * 60_000
+// Telegram lets you edit for 48 hours; the same here.
+const EDIT_WINDOW_MS = 48 * 3600_000
 const MAX_LENGTH = 2000
 const REASONS = ['Spam or scam', 'Harassment', 'Encouraging cheating', 'Off topic', 'Inappropriate', 'Other'] as const
 /** Photos only: no videos or documents. The server checks the same. */
@@ -333,13 +334,14 @@ export function ChallengeChat({
     }
   }
 
-  async function remove(m: Message) {
+  /** "me" hides it only in this person's chat; "everyone" removes it for the whole chat (author or moderator). */
+  async function remove(m: Message, scope: 'me' | 'everyone' = 'everyone') {
     setMenu(null)
     const snapshot = messages
     setMessages((ms) => ms.filter((x) => x.id !== m.id))
     try {
-      await api(`/messages/${m.id}`, { method: 'DELETE' })
-      toast({ title: 'Message deleted', inbox: false })
+      await api(`/messages/${m.id}?scope=${scope}`, { method: 'DELETE' })
+      toast({ title: scope === 'me' ? 'Deleted for you' : 'Deleted for everyone', inbox: false })
     } catch (err) {
       setMessages(() => snapshot)
       toast({ tone: 'error', title: 'Message not deleted', body: errorText(err), inbox: false })
@@ -543,9 +545,13 @@ export function ChallengeChat({
                             // On touch screens a tap (or a long press) opens the message's actions.
                             onClick={() => !pending && isTouch() && setActionsFor(m)}
                             onContextMenu={(e) => {
-                              if (pending || !isTouch()) return
+                              if (pending) return
                               e.preventDefault()
-                              setActionsFor(m)
+                              if (isTouch()) setActionsFor(m)
+                              else {
+                                setPicker(null)
+                                setMenu(m.id)
+                              }
                             }}
                             className={cx(
                               'max-w-full rounded-2xl',
@@ -597,7 +603,22 @@ export function ChallengeChat({
                                 </div>
                               )}
                               {menu === m.id && (
-                                <div role="menu" className={cx('absolute top-full z-10 mt-1 w-44 rounded-xl bg-surface p-1 shadow-(--shadow-sheet)', mine ? 'left-0' : 'right-0')}>
+                                <div role="menu" className={cx('absolute top-full z-10 mt-1 w-56 rounded-xl bg-surface p-1 shadow-(--shadow-sheet)', mine ? 'left-0' : 'right-0')}>
+                                  <div className="flex gap-0.5 px-1 pb-1 pt-0.5">
+                                    {EMOJIS.map((e) => (
+                                      <button key={e} type="button" onClick={() => { setMenu(null); react(m.id, e) }} className="grid size-8 place-items-center rounded-lg text-lg hover:bg-ground" aria-label={`React with ${e}`}>
+                                        {e}
+                                      </button>
+                                    ))}
+                                  </div>
+                                  <MenuItem icon={<CornerDownRight size={15} />} onClick={() => { setMenu(null); startReply(m) }}>
+                                    Reply
+                                  </MenuItem>
+                                  {m.body && (
+                                    <MenuItem icon={<Copy size={15} />} onClick={() => { setMenu(null); void copyText(m) }}>
+                                      Copy text
+                                    </MenuItem>
+                                  )}
                                   {canEdit && m.body && (
                                     <MenuItem icon={<Pencil size={15} />} onClick={() => startEdit(m)}>
                                       Edit
@@ -608,9 +629,12 @@ export function ChallengeChat({
                                       {m.pinned ? 'Unpin' : 'Pin'}
                                     </MenuItem>
                                   )}
+                                  <MenuItem icon={<Trash2 size={15} />} danger onClick={() => void remove(m, 'me')}>
+                                    Delete for me
+                                  </MenuItem>
                                   {(mine || canModerate) && (
-                                    <MenuItem icon={<Trash2 size={15} />} danger onClick={() => void remove(m)}>
-                                      Delete
+                                    <MenuItem icon={<Trash2 size={15} />} danger onClick={() => void remove(m, 'everyone')}>
+                                      Delete for everyone
                                     </MenuItem>
                                   )}
                                   {!mine && (
@@ -839,7 +863,8 @@ export function ChallengeChat({
           onCopy={() => void copyText(actionsFor)}
           onEdit={() => startEdit(actionsFor)}
           onPin={() => void pin(actionsFor)}
-          onDelete={() => void remove(actionsFor)}
+          onDelete={() => void remove(actionsFor, 'everyone')}
+          onDeleteForMe={() => void remove(actionsFor, 'me')}
           onReport={() => setReporting(actionsFor)}
         />
       )}
@@ -860,6 +885,7 @@ function ActionsSheet(props: {
   onEdit: () => void
   onPin: () => void
   onDelete: () => void
+  onDeleteForMe: () => void
   onReport: () => void
 }) {
   const { m, mine, canEdit, canModerate, onClose } = props
@@ -905,9 +931,12 @@ function ActionsSheet(props: {
             {m.pinned ? 'Unpin' : 'Pin'}
           </SheetAction>
         )}
+        <SheetAction icon={<Trash2 size={19} />} danger onClick={run(props.onDeleteForMe)}>
+          Delete for me
+        </SheetAction>
         {(mine || canModerate) && (
           <SheetAction icon={<Trash2 size={19} />} danger onClick={run(props.onDelete)}>
-            Delete
+            Delete for everyone
           </SheetAction>
         )}
         {!mine && (
