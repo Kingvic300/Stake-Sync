@@ -44,8 +44,8 @@ export function SiteFooter() {
           <div className="max-w-sm">
             <Logo invert className="[&_span]:text-white" />
             <p className="mt-5 text-[15px] text-white/70">
-              Put money behind your goals, prove you followed through with the tools you already use, and earn for
-              finishing.
+              Stake on your habits, put money behind your goals, prove you followed through with the tools you already
+              use, and earn for finishing.
             </p>
             {!session && (
               <div className="mt-6 flex flex-wrap gap-2">

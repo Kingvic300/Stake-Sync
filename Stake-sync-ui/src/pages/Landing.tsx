@@ -197,8 +197,8 @@ function Hero() {
             <span data-hero-line className="block">Get paid for it</span>
           </h1>
           <p className="mt-6 max-w-[34rem] text-lg text-slate sm:text-xl">
-            Bet on yourself. Duolingo streaks, chess grinds, 10k steps, daily posts, shipping code: pick a challenge, put money
-            on it, and the apps you already use prove you showed up. Finish, and your stake comes back with your share of
+            A habit accountability app for people who keep their word. Stake on Duolingo streaks, chess grinds, 10k steps,
+            daily posts or shipping code: pick a challenge, put money on it, and the apps you already use prove you showed up. Finish, and your stake comes back with your share of
             the rewards.
           </p>
           <div className="mt-8 grid gap-3 sm:flex">
