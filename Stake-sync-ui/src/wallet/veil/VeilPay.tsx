@@ -52,7 +52,10 @@ export function VeilPay({ info }: { info: Required<Pick<VeilInfo, 'address' | 'm
     const t = setTimeout(() => {
       api<Intent>('/credits/deposit/veil/intent', { method: 'POST', body: { amount: Number(amount) } })
         .then((r) => setIntent(r))
-        .catch((e) => setNote(e instanceof ApiError ? e.message : 'Couldn’t prepare this payment. Try again.'))
+        .catch((e) => {
+          setNote('')
+          toast({ tone: 'error', title: 'Couldn’t prepare this payment', body: e instanceof ApiError ? e.message : 'Please try again in a moment.', inbox: false })
+        })
         .finally(() => setReserving(false))
     }, 400)
     return () => {
