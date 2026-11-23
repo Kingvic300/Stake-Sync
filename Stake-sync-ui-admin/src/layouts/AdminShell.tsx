@@ -1,5 +1,6 @@
 import {
   Banknote,
+  Bell,
   MessagesSquare,
   Undo2,
   BadgeCheck,
@@ -376,6 +377,9 @@ export function AdminShell() {
             <kbd className="hidden rounded-md bg-surface px-1.5 py-0.5 text-[11px] font-semibold ring-1 ring-line sm:inline">Ctrl K</kbd>
           </button>
           <div className="ml-auto flex items-center gap-3">
+          <button type="button" aria-label="Notifications" className="grid size-10 place-items-center rounded-full text-slate hover:bg-tile hover:text-ink">
+            <Bell size={20} />
+          </button>
           <div className="relative">
             <button type="button" aria-haspopup="menu" aria-expanded={menu} aria-label="Admin menu" onClick={() => setMenu((v) => !v)} className="flex items-center gap-2 rounded-full p-1 pr-3 hover:bg-tile">
               <Avatar person={me} size={32} />
