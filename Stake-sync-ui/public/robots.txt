@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /settings
+Disallow: /messages
+Disallow: /api/
+
+Sitemap: https://www.usestakesync.xyz/sitemap.xml
