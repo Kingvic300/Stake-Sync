@@ -69,6 +69,8 @@ function useNav(): { title: string; items: NavItem[] }[] {
   const seesReviews = Boolean(session && ['Super admin', 'Moderator', 'Support'].includes(session.role))
   const seesReports = Boolean(session && ['Super admin', 'Moderator'].includes(session.role))
   const seesTeam = session?.role === 'Super admin'
+  // Mirrors the backend's manage_payouts permission.
+  const seesPayouts = session?.role === 'Super admin'
   const seesAppeals = Boolean(session && RISK_ROLES.includes(session.role))
   // Badge numbers come from one counts query: lists load a page at a time, so their length isn't a count.
   const q = queues
@@ -120,6 +122,7 @@ function useNav(): { title: string; items: NavItem[] }[] {
               { to: '/escrow', label: 'Credits and settlements' },
               { to: '/revenue', label: 'Revenue' },
               { to: '/treasury', label: 'Treasury' },
+              ...(seesPayouts ? [{ to: '/payouts', label: 'Payouts' }] : []),
             ])
           : []),
         ...(seesLogs
