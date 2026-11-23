@@ -141,6 +141,68 @@ function useNav(): { title: string; items: NavItem[] }[] {
   ]
 }
 
+/**
+ * The bell: every page this role can open, grouped as in the sidebar, with what's waiting on each.
+ * The badge is the total waiting across them.
+ */
+function Inbox({ groups }: { groups: { title: string; items: NavItem[] }[] }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const pages = groups.map((g) => ({ title: g.title, pages: g.items.flatMap((n) => n.pages ?? [n]) }))
+  const waiting = pages.reduce((sum, g) => sum + g.pages.reduce((n, p) => n + (p.count ?? 0), 0), 0)
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        aria-label={waiting ? `Notifications, ${waiting} waiting` : 'Notifications'}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="relative grid size-10 place-items-center rounded-full text-slate hover:bg-tile hover:text-ink"
+      >
+        <Bell size={20} />
+        {waiting > 0 && (
+          <span className="absolute -top-0.5 -right-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-ink px-1 text-[11px] font-bold text-surface">
+            {waiting > 99 ? '99+' : waiting}
+          </span>
+        )}
+      </button>
+      {open && (
+        <div role="menu" className="absolute top-12 right-0 z-40 max-h-[70vh] w-80 overflow-y-auto rounded-2xl bg-surface p-1.5 shadow-(--shadow-sheet)">
+          {pages.map((g) => (
+            <div key={g.title || 'Overview'}>
+              <div className="px-3 pt-2 pb-1 text-xs font-semibold tracking-wide text-slate uppercase">{g.title || 'Overview'}</div>
+              {g.pages.map((p) => (
+                <NavLink key={p.to} to={p.to} role="menuitem" onClick={() => setOpen(false)} className="flex items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm hover:bg-tile">
+                  <span className="truncate">{p.label}</span>
+                  {p.count ? <span className="shrink-0 rounded-full bg-ink px-2 py-0.5 text-[11px] font-bold text-surface">{p.count}</span> : null}
+                </NavLink>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** The tab bar for a section's pages (Security, Money, Logs, Integrations), above the page. */
 function SectionTabs() {
   const { pathname } = useLocation()
@@ -319,6 +381,7 @@ export function AdminShell() {
   const [drawer, setDrawer] = useState(false)
   const [palette, setPalette] = useState(false)
   const [menu, setMenu] = useState(false)
+  const nav = useNav()
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -377,9 +440,7 @@ export function AdminShell() {
             <kbd className="hidden rounded-md bg-surface px-1.5 py-0.5 text-[11px] font-semibold ring-1 ring-line sm:inline">Ctrl K</kbd>
           </button>
           <div className="ml-auto flex items-center gap-3">
-          <button type="button" aria-label="Notifications" className="grid size-10 place-items-center rounded-full text-slate hover:bg-tile hover:text-ink">
-            <Bell size={20} />
-          </button>
+          <Inbox groups={nav} />
           <div className="relative">
             <button type="button" aria-haspopup="menu" aria-expanded={menu} aria-label="Admin menu" onClick={() => setMenu((v) => !v)} className="flex items-center gap-2 rounded-full p-1 pr-3 hover:bg-tile">
               <Avatar person={me} size={32} />
