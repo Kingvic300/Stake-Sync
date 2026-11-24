@@ -9,7 +9,7 @@ import { Bone } from '../components/Skeleton'
 import { Tabs } from '../components/Tabs'
 import { Avatar, Button, PageHeader } from '../components/ui'
 import type { ProofReview } from '../data/admin'
-import { cx, money, plural } from '../lib/format'
+import { cx, money, plural, usd } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import { timeAgo } from '../lib/time'
 import { usePaged } from '../lib/usePaged'
@@ -104,7 +104,7 @@ const FILTERS: Record<Tab, { id: string; label: string }[]> = {
 }
 
 const when = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
-const credits = (n: number | undefined) => (typeof n === 'number' ? `${n > 0 ? '+' : ''}${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} cr` : '–')
+const credits = (n: number | undefined) => (typeof n === 'number' ? `${n > 0 ? '+' : n < 0 ? '−' : ''}${usd(Math.abs(n), { cents: true })}` : '–')
 
 function pathFor(tab: Tab, filter: string, user: string) {
   const q = new URLSearchParams()

@@ -5,7 +5,7 @@ import { Sheet } from '../components/Sheet'
 import { Bone } from '../components/Skeleton'
 import { Button, PageHeader } from '../components/ui'
 import type { Revenue as RevenueData, RevenueActivity } from '../data/revenue'
-import { cx, money, shortDate } from '../lib/format'
+import { cx, money, shortDate, usd } from '../lib/format'
 import { useAdminData } from '../lib/useAdminData'
 import { usePaged } from '../lib/usePaged'
 import { useToast } from '../toast/context'
@@ -228,7 +228,7 @@ export function Revenue() {
                       </span>
                       {meta.title}
                     </span>
-                    <span className={cx('text-xs font-semibold', on ? 'text-white/70' : 'text-slate')}>{UNIT_META[t.unit] ? 'credits' : t.unit}</span>
+                    <span className={cx('text-xs font-semibold', on ? 'text-white/70' : 'text-slate')}>{UNIT_META[t.unit] ? '$' : t.unit}</span>
                   </div>
                   <p className="mt-5 font-display text-4xl font-bold tabular">{money(t.allTime, t.unit)}</p>
                   <p className={cx('mt-1 text-sm', on ? 'text-white/70' : 'text-slate')}>
@@ -382,7 +382,7 @@ export function Revenue() {
                         </span>
                         <span className="text-right">
                           <span className="font-display text-lg font-semibold tabular">{money(r.amount, r.unit)}</span>
-                          <span className="block text-xs text-slate">{UNIT_META[r.unit] ? `${unitMeta(r.unit).short} credits` : r.unit}</span>
+                          <span className="block text-xs text-slate">{UNIT_META[r.unit] ? `${unitMeta(r.unit).short} · $` : r.unit}</span>
                         </span>
                       </button>
                     </li>
@@ -443,7 +443,7 @@ function DetailRow({ label, children }: { label: string; children: React.ReactNo
 function ActivitySheet({ item, onClose }: { item: RevenueActivity; onClose: () => void }) {
   const d = item.details
   const who = 'member' in d && d.member ? `${d.member.name} (@${d.member.handle})` : null
-  const credits = (n: number | null | undefined) => (n === null || n === undefined ? null : `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} credits`)
+  const credits = (n: number | null | undefined) => (n === null || n === undefined ? null : usd(n, { cents: true }))
   return (
     <Sheet title={item.kind} onClose={onClose}>
       <p className="font-display text-3xl font-semibold tabular">{money(item.amount, item.unit)}</p>
@@ -483,7 +483,7 @@ function ActivitySheet({ item, onClose }: { item: RevenueActivity; onClose: () =
             <DetailRow label="Withdrew">{credits(d.credits)}</DetailRow>
             <DetailRow label="Fee kept">{credits(d.fee)}</DetailRow>
             <DetailRow label="Sent">{d.payout !== null && d.currency ? money(d.payout, d.currency) : null}</DetailRow>
-            <DetailRow label="Rate">{d.rate && d.currency === 'NGN' ? `₦${d.rate} per credit` : null}</DetailRow>
+            <DetailRow label="Rate">{d.rate && d.currency === 'NGN' ? `₦${d.rate} per $1` : null}</DetailRow>
             <DetailRow label="To">{d.to}</DetailRow>
             <DetailRow label="Payout reference">{d.payoutRef && <span className="font-mono text-[13px]">{d.payoutRef}</span>}</DetailRow>
             <DetailRow label="Requested">{when(d.requested)}</DetailRow>

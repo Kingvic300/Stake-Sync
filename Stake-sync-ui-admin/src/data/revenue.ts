@@ -2,7 +2,7 @@
 export interface RevenueStream {
   key: string
   label: string
-  /** 'bought' or 'welcome' (credits, 1 credit = $1), or an ISO currency (card sales through Paystack). */
+  /** 'bought' or 'welcome' (credits, 1 credit = $0.10), or an ISO currency (card sales through Paystack). */
   unit: string
   note: string
   allTime: number

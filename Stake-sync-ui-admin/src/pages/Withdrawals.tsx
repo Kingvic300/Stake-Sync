@@ -429,7 +429,7 @@ function ConfigSheet({ config, onClose, onDone }: { config: Config; onClose: () 
         </p>
         <label className="block">
           <span className="text-sm font-semibold">Naira paid per credit</span>
-          <span className="mt-0.5 block text-sm text-slate">Keep it below what a credit costs to buy, so the gap covers converting USDC to naira. USDC is always 1 credit = 1 USDC.</span>
+          <span className="mt-0.5 block text-sm text-slate">Keep it below what a credit costs to buy, so the gap covers converting USDC to naira. USDC is always 10 credits = 1 USDC.</span>
           <input type="number" inputMode="decimal" min={1} step="0.01" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="e.g. 1500" className={cx(inputClass, 'mt-2 tabular')} />
         </label>
         <label className="block">

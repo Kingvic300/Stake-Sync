@@ -14,7 +14,7 @@ export interface StellarWallet {
   coin?: 'XLM' | 'SOL'
 }
 
-/** GET /admin/treasury. The money behind bought credits. Credits are 1 credit = $1. */
+/** GET /admin/treasury. The money behind bought credits. Credits are 1 credit = $0.10. */
 export interface Treasury {
   network: string
   /** Receives Stellar USDC for credits and pays USDC withdrawals. `native` is XLM for reserves and fees. */

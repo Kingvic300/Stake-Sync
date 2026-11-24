@@ -236,7 +236,7 @@ function ResolveSheet({ row, resolution, onClose, onDone }: { row: RefundCaseRow
         {credited && (
           <label className="block">
             <span className="text-sm font-semibold">Credits to add</span>
-            <span className="mt-0.5 block text-sm text-slate">{row.asset === 'USDC' ? '1 USDC = 1 credit.' : `Convert ${row.amount} ${row.asset} at today’s rate.`}</span>
+            <span className="mt-0.5 block text-sm text-slate">{row.asset === 'USDC' ? '1 USDC = 10 credits.' : `Convert ${row.amount} ${row.asset} at today’s rate.`}</span>
             <input type="number" inputMode="decimal" min={0.01} step="0.01" value={credits} onChange={(e) => setCredits(e.target.value)} className={cx(inputClass, 'mt-2 tabular')} />
           </label>
         )}
