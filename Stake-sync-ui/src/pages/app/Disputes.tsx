@@ -578,7 +578,7 @@ function OpenSheet({ initial, onClose, onSubmit }: { initial?: { challenge: stri
                 <ImageDrop value={images} onChange={setImages} />
               </div>
               <p className="mt-5 flex items-start gap-2 text-sm text-slate">
-                <Lock size={15} className="mt-0.5 shrink-0" /> Your {crNum(p.stake)}-credit stake in this challenge stays locked until the dispute is decided.
+                <Lock size={15} className="mt-0.5 shrink-0" /> Your {crNum(p.stake, item?.c.creditPool ?? 'welcome')}-credit stake in this challenge stays locked until the dispute is decided.
               </p>
             </>
           )}

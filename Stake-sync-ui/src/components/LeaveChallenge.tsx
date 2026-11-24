@@ -28,7 +28,7 @@ export function LeaveChallengeSheet({ c, stake, onClose, onLeft }: { c: Challeng
       toast(
         duel
           ? { title: `You forfeited ${c.title}`, body: 'The 1-on-1 has ended.' }
-          : { title: `You left ${c.title}`, body: loses ? `Your ${crNum(stake)}-credit stake was forfeited.` : 'Your checks have stopped.' },
+          : { title: `You left ${c.title}`, body: loses ? `Your ${crNum(stake, c.creditPool ?? 'welcome')}-credit stake was forfeited.` : 'Your checks have stopped.' },
       )
       onLeft()
       onClose()
@@ -46,7 +46,7 @@ export function LeaveChallengeSheet({ c, stake, onClose, onLeft }: { c: Challeng
       footer={
         <div className="grid gap-2">
           <Button className="w-full" variant="danger" busy={busy} onClick={() => void leave()}>
-            {duel ? (loses ? `Forfeit and end the 1-on-1` : 'End the 1-on-1') : loses ? `Leave and forfeit ${cr(stake)}` : 'Leave challenge'}
+            {duel ? (loses ? `Forfeit and end the 1-on-1` : 'End the 1-on-1') : loses ? `Leave and forfeit ${cr(stake, c.creditPool ?? 'welcome')}` : 'Leave challenge'}
           </Button>
           <Button className="w-full" variant="secondary" onClick={onClose}>
             Stay in
@@ -59,15 +59,15 @@ export function LeaveChallengeSheet({ c, stake, onClose, onLeft }: { c: Challeng
           <li>
             <span className="font-semibold">The 1-on-1 ends right now.</span>{' '}
             {loses
-              ? `The other person wins your ${crNum(stake)}-credit stake, less Stake-Sync’s 20% fee. If nobody has accepted yet, your stake comes back instead.`
+              ? `The other person wins your ${crNum(stake, c.creditPool ?? 'welcome')}-credit stake, less Stake-Sync’s 20% fee. If nobody has accepted yet, your stake comes back instead.`
               : 'Nobody wins anything.'}
           </li>
         )}
         {!duel && loses && (
           <li>
-            Your <span className="font-semibold">{crNum(stake)}-credit stake</span> is forfeited, no matter how your days have gone so far.{' '}
+            Your <span className="font-semibold">{crNum(stake, c.creditPool ?? 'welcome')}-credit stake</span> is forfeited, no matter how your days have gone so far.{' '}
             {leaveFee > 0
-              ? `Stake-Sync keeps ${cr(leaveFee)} of it (the ${leavePct}% early-leave fee) and the rest goes to the challenge’s forfeit pool. It costs you nothing beyond the stake. The joining fee isn’t returned.`
+              ? `Stake-Sync keeps ${cr(leaveFee, c.creditPool ?? 'welcome')} of it (the ${leavePct}% early-leave fee) and the rest goes to the challenge’s forfeit pool. It costs you nothing beyond the stake. The joining fee isn’t returned.`
               : 'It goes to the challenge’s forfeit pool, and the joining fee isn’t returned.'}
           </li>
         )}

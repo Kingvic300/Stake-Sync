@@ -331,7 +331,7 @@ function Stats({ active }: { active: number }) {
       digits: 2,
       suffix: ' credits',
       text: cr(ledger.lifetimeRewards - ledger.rewardsWelcome),
-      sub: ledger.rewardsWelcome > 0 ? `Lifetime, withdrawable. Plus ${crNum(ledger.rewardsWelcome)} welcome credits` : 'Lifetime, withdrawable',
+      sub: ledger.rewardsWelcome > 0 ? `Lifetime, withdrawable. Plus ${crNum(ledger.rewardsWelcome, 'welcome')} welcome credits` : 'Lifetime, withdrawable',
     },
   ]
   return (

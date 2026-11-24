@@ -709,13 +709,13 @@ function CreateForm({ editing }: { editing?: { id: string; draft: Draft } }) {
       inCredits(d) && !d.creditPool
         ? 'Choose welcome credits or bought credits.'
         : d.stakeMode === 'fixed' && !(d.stake >= MIN_STAKE)
-        ? `The stake has to be at least ${cr(MIN_STAKE)}.`
+        ? `The stake has to be at least ${cr(MIN_STAKE, d.creditPool)}.`
         : d.stakeMode === 'range' && d.range[0] < MIN_STAKE
-        ? `The lowest stake has to be at least ${cr(MIN_STAKE)}.`
+        ? `The lowest stake has to be at least ${cr(MIN_STAKE, d.creditPool)}.`
         : d.stakeMode === 'range' && d.range[0] >= d.range[1]
         ? 'The highest stake has to be more than the lowest.'
         : d.provider === 'Friends' && d.stakeMode !== 'none' && !inCredits(d) && (d.stakeMode === 'range' ? d.range[1] : d.stake) > FRIEND_MAX_STAKE
-          ? `Members confirm each other’s days here, so stakes go up to ${cr(FRIEND_MAX_STAKE)}.`
+          ? `Members confirm each other’s days here, so stakes go up to ${cr(FRIEND_MAX_STAKE, d.creditPool)}.`
           : null,
     Strikes: null,
     Rewards:
@@ -1626,7 +1626,7 @@ function StakeStep({ d, set }: { d: Draft; set: SetFn }) {
       {d.stakeMode === 'fixed' && (
         <fieldset>
           <legend className="text-sm font-semibold">Stake amount, in credits</legend>
-          <p className="mt-0.5 text-sm text-slate">Minimum {cr(MIN_STAKE)} per person.</p>
+          <p className="mt-0.5 text-sm text-slate">Minimum {cr(MIN_STAKE, d.creditPool)} per person.</p>
           <div className="mt-2.5 flex flex-wrap gap-2">
             {STAKE_PRESETS.map((n) => (
               <button
@@ -1642,7 +1642,7 @@ function StakeStep({ d, set }: { d: Draft; set: SetFn }) {
                   !other && d.stake === n ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:ring-slate',
                 )}
               >
-                {crNum(n)}
+                {crNum(n, d.creditPool)}
               </button>
             ))}
             <button
@@ -1661,9 +1661,9 @@ function StakeStep({ d, set }: { d: Draft; set: SetFn }) {
                                 <input
                   inputMode="numeric"
                   autoFocus
-                  placeholder={String(usdToCredits(MIN_STAKE))}
-                  value={d.stake ? usdToCredits(d.stake) : ''}
-                  onChange={(e) => set('stake', creditsToUsd(Number(e.target.value.replace(/\D/g, '').slice(0, 6)) || 0))}
+                  placeholder={String(usdToCredits(MIN_STAKE, d.creditPool))}
+                  value={d.stake ? usdToCredits(d.stake, d.creditPool) : ''}
+                  onChange={(e) => set('stake', creditsToUsd(Number(e.target.value.replace(/\D/g, '').slice(0, 6)) || 0, d.creditPool))}
                   aria-invalid={d.stake < MIN_STAKE}
                   className={cx(inputClass, 'pr-20 font-display text-lg font-semibold tabular')}
                 />
@@ -1676,10 +1676,10 @@ function StakeStep({ d, set }: { d: Draft; set: SetFn }) {
       {d.stakeMode === 'range' && (
         <div className="grid max-w-md grid-cols-2 gap-4">
           <Field label="Minimum">
-            <input inputMode="numeric" value={usdToCredits(d.range[0])} onChange={(e) => set('range', [creditsToUsd(Number(e.target.value.replace(/\D/g, '')) || 0), d.range[1]])} className={inputClass} />
+            <input inputMode="numeric" value={usdToCredits(d.range[0], d.creditPool)} onChange={(e) => set('range', [creditsToUsd(Number(e.target.value.replace(/\D/g, '')) || 0, d.creditPool), d.range[1]])} className={inputClass} />
           </Field>
           <Field label="Maximum">
-            <input inputMode="numeric" value={usdToCredits(d.range[1])} onChange={(e) => set('range', [d.range[0], creditsToUsd(Number(e.target.value.replace(/\D/g, '')) || 0)])} className={inputClass} />
+            <input inputMode="numeric" value={usdToCredits(d.range[1], d.creditPool)} onChange={(e) => set('range', [d.range[0], creditsToUsd(Number(e.target.value.replace(/\D/g, '')) || 0, d.creditPool)])} className={inputClass} />
           </Field>
           {d.range[0] >= d.range[1] && <p className="col-span-2 text-sm text-miss">The maximum has to be more than the minimum.</p>}
         </div>
@@ -2054,7 +2054,7 @@ function RulesStep({ d, set }: { d: Draft; set: SetFn }) {
         )}
         {d.provider === 'Friends' && (
           <div className="mt-5 max-w-sm space-y-2">
-            <Field label="Confirmations needed each day" hint={`Other members (or you, as host) confirm each day. Stakes go up to ${cr(FRIEND_MAX_STAKE)}, since people vouch for each other.`}>
+            <Field label="Confirmations needed each day" hint={`Other members (or you, as host) confirm each day. Stakes go up to ${cr(FRIEND_MAX_STAKE, d.creditPool)}, since people vouch for each other.`}>
               <Select
                 label="Confirmations needed"
                 value={String(d.friendsConfirms)}
@@ -2436,7 +2436,7 @@ function rulesList(d: Draft): [string, string][] {
   return [
     ['Requirement', requirementText(d)],
     ['Starts', d.start ? new Date(`${d.start}T00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) : 'Not picked yet'],
-    ['Stake', d.stakeMode === 'none' ? 'No stake' : `${d.stakeMode === 'fixed' ? crNum(d.stake) : `${crNum(d.range[0])}–${crNum(d.range[1])}`} ${inCredits(d) ? (d.creditPool === 'bought' ? 'bought credits' : d.creditPool === 'welcome' ? 'welcome credits' : 'credits (kind not chosen)') : 'credits'}`],
+    ['Stake', d.stakeMode === 'none' ? 'No stake' : `${d.stakeMode === 'fixed' ? crNum(d.stake, d.creditPool) : `${crNum(d.range[0], d.creditPool)}–${crNum(d.range[1], d.creditPool)}`} ${inCredits(d) ? (d.creditPool === 'bought' ? 'bought credits' : d.creditPool === 'welcome' ? 'welcome credits' : 'credits (kind not chosen)') : 'credits'}`],
     ['Strikes', d.stakeMode === 'none' ? `${p.name}: ${free} free, then the next miss is out` : `${p.name}: ${free} free, then ${p.penalties.join('%, ')}%`],
     ['Freeze', d.freeze ? `Up to ${plural(freezeLength(d), 'day')}, once` : 'Not allowed'],
     ['Sponsor pool', d.pool ? (inCredits(d) ? `${poolText(d)}, equal shares` : `${cr(d.pool)}, ${d.split === 'equal' ? 'equal shares' : 'by progress'}`) : 'None'],
@@ -2534,7 +2534,7 @@ function Preview({ d, hosts }: { d: Draft; hosts: MyOrg[] }) {
           <div>
             <dt className="text-slate">Stake</dt>
             <dd className="font-display text-base font-semibold tabular">
-              {d.stakeMode === 'none' ? 'None' : d.stakeMode === 'fixed' ? crNum(d.stake) : `${crNum(d.range[0])}+`}
+              {d.stakeMode === 'none' ? 'None' : d.stakeMode === 'fixed' ? crNum(d.stake, d.creditPool) : `${crNum(d.range[0], d.creditPool)}+`}
               {d.stakeMode !== 'none' && <span className="ml-1 text-sm font-normal text-slate">credits</span>}
             </dd>
           </div>

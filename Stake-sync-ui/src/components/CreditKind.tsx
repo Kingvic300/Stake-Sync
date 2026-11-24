@@ -9,7 +9,7 @@ export function CreditPill({ kind, amount, dark, note = true, className }: { kin
       <k.Icon size={13} aria-hidden />
       {amount !== undefined ? (
         <>
-          <span className="tabular">{crNum(amount)}</span> {k.label.toLowerCase()}
+          <span className="tabular">{crNum(amount, kind)}</span> {k.label.toLowerCase()}
         </>
       ) : (
         k.label

@@ -265,7 +265,7 @@ function ChallengeProgress({ p, c, hosting, onChanged }: { p: Participation; c: 
             </div>
             <Stat
               label="Your stake"
-              value={cr(p.stake)}
+              value={cr(p.stake, c.creditPool ?? 'welcome')}
               sub={`${c.currency === 'credits' ? (c.creditPool === 'bought' ? 'In bought credits. ' : 'In welcome credits, play money. ') : 'In USDC. '}${strikesLeft > 0 || c.freeStrikes === 0 ? 'No penalties yet' : 'Penalties apply'}`}
             />
             <Stat label="Position" value={p.position ? `#${p.position}` : '—'} sub={p.position ? `of ${c.participants.toLocaleString('en-US')}` : 'Ranked once days are verified'} />
@@ -467,7 +467,7 @@ function FreezeSheet({ c, p, onClose, onConfirm }: { c: Challenge; p: Participat
           <ul className="mt-5 space-y-2.5 text-[15px]">
             {[
               `Pauses days ${from} to ${to}, starting tomorrow`,
-              freezeFee > 0 ? `Costs ${cr(freezeFee)} (${c.fees?.freezePercent}% of your stake), taken from your credits now` : 'Your strikes and stake are unaffected',
+              freezeFee > 0 ? `Costs ${cr(freezeFee, c.creditPool ?? 'welcome')} (${c.fees?.freezePercent}% of your stake), taken from your credits now` : 'Your strikes and stake are unaffected',
               'Can’t be used on a day that has already been missed',
             ].map((t) => (
               <li key={t} className="flex items-start gap-2.5">

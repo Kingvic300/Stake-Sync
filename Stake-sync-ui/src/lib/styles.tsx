@@ -68,8 +68,9 @@ export function stakeLabel(c: Challenge, opts: { amountOnly?: boolean } = {}) {
   if (c.stakeMode === 'none') return 'No stake'
   const kind = creditKind(c)
   const unit = kind && !opts.amountOnly ? `${kind.kind} credits` : 'credits'
-  if (c.stakeMode === 'range' && c.stakeRange) return `${crNum(c.stakeRange[0])}–${crNum(c.stakeRange[1])} ${unit}`
-  return kind && !opts.amountOnly ? `${crNum(c.stake)} ${unit}` : cr(c.stake)
+  const pool = c.creditPool ?? 'welcome'
+  if (c.stakeMode === 'range' && c.stakeRange) return `${crNum(c.stakeRange[0], pool)}–${crNum(c.stakeRange[1], pool)} ${unit}`
+  return kind && !opts.amountOnly ? `${crNum(c.stake, pool)} ${unit}` : cr(c.stake, pool)
 }
 
 /** Input chrome without a font size, for inputs that set their own. */

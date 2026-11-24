@@ -55,8 +55,8 @@ export function AppShell() {
             {/* Both kinds of credits, each in its own colour and icon: blue banknote = bought, gold gift = welcome. */}
             <Link
               to="/wallet"
-              aria-label={`${crNum(ledger.creditsBought)} bought credits, ${crNum(ledger.creditsWelcome)} welcome credits. Open wallet`}
-              title={`${crNum(ledger.creditsBought)} bought credits (withdrawable) · ${crNum(ledger.creditsWelcome)} welcome credits (play money)`}
+              aria-label={`${crNum(ledger.creditsBought)} bought credits, ${crNum(ledger.creditsWelcome, 'welcome')} welcome credits. Open wallet`}
+              title={`${crNum(ledger.creditsBought)} bought credits (withdrawable) · ${crNum(ledger.creditsWelcome, 'welcome')} welcome credits (play money)`}
               className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-surface px-2.5 text-[13px] font-semibold whitespace-nowrap ring-1 ring-line transition-shadow hover:ring-slate sm:gap-2.5 sm:px-3 sm:pr-4 sm:text-sm"
             >
               <span className="inline-flex items-center gap-1 text-cobalt-deep">
@@ -66,7 +66,7 @@ export function AppShell() {
               <span className="h-4 w-px bg-line" aria-hidden />
               <span className="inline-flex items-center gap-1 text-gold-ink">
                 <Gift size={14} className="text-gold" aria-hidden />
-                <span className="tabular">{crNum(ledger.creditsWelcome)}</span>
+                <span className="tabular">{crNum(ledger.creditsWelcome, 'welcome')}</span>
               </span>
             </Link>
             <ThemeToggle className="max-[419px]:hidden" />

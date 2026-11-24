@@ -300,11 +300,11 @@ function Credits({ onAsk, status }: { onAsk: () => void; status: ReactNode }) {
               <span className={cx('rounded-full px-2 py-0.5 text-xs font-semibold', welcome.tile, welcome.ink)}>Play money</span>
             </div>
             {ledger.ready ? (
-              <div className={cx('mt-1 font-display text-4xl font-bold tabular', welcome.ink)}>{cr(ledger.creditsWelcome)}</div>
+              <div className={cx('mt-1 font-display text-4xl font-bold tabular', welcome.ink)}>{cr(ledger.creditsWelcome, 'welcome')}</div>
             ) : (
               <Bone className="mt-2 h-10 w-36" />
             )}
-            {ledger.rewardsWelcome > 0 && <div className="mt-0.5 text-sm text-slate">{cr(ledger.rewardsWelcome)} won with them so far</div>}
+            {ledger.rewardsWelcome > 0 && <div className="mt-0.5 text-sm text-slate">{cr(ledger.rewardsWelcome, 'welcome')} won with them so far</div>}
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
@@ -594,12 +594,12 @@ function StakeCard({ c, p }: { c: Challenge; p: Participation }) {
       <div className="mt-3 flex items-end justify-between gap-3">
         <div>
           <div className="text-xs text-slate">Staked</div>
-          <div className="font-display text-2xl font-bold tabular">{p.stake > 0 ? cr(p.stake) : '—'}</div>
+          <div className="font-display text-2xl font-bold tabular">{p.stake > 0 ? cr(p.stake, pool) : '—'}</div>
         </div>
         {p.stake > 0 && (
           <div className="text-right">
             <div className="text-xs text-slate">{p.leftAt ? 'Forfeited' : lost > 0 ? 'Safe so far' : 'All safe so far'}</div>
-            <div className={cx('font-display text-lg font-semibold tabular', p.leftAt || lost > 0 ? 'text-miss' : 'text-calm')}>{p.leftAt ? cr(p.stake) : cr(safe)}</div>
+            <div className={cx('font-display text-lg font-semibold tabular', p.leftAt || lost > 0 ? 'text-miss' : 'text-calm')}>{p.leftAt ? cr(p.stake, pool) : cr(safe, pool)}</div>
           </div>
         )}
       </div>

@@ -20,28 +20,35 @@ export function usdShort(n: number) {
  * and turn typed credit amounts back into dollars with creditsToUsd before sending them.
  */
 export const CREDITS_PER_USD = 10;
-export const usdToCredits = (usdAmount: number) => usdAmount * CREDITS_PER_USD;
-export const creditsToUsd = (credits: number) => credits / CREDITS_PER_USD;
 
-/** The number part of a credit amount, from dollars: "20", "12.50", "1,240". */
-export function crNum(usdAmount: number) {
-  const credits = Math.round(usdToCredits(usdAmount) * 100) / 100
-  const whole = Number.isInteger(credits)
-  return credits.toLocaleString('en-US', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 })
+/**
+ * Credits per dollar. Bought credits are worth $0.10 each (10 per $1). Welcome credits are play money
+ * and stay 1 per unit, exactly as they were, so pass the pool wherever a welcome amount is shown or typed.
+ */
+export const creditsPerUsd = (pool?: string | null) => (pool === 'welcome' ? 1 : CREDITS_PER_USD);
+export const usdToCredits = (usdAmount: number, pool?: string | null) => usdAmount * creditsPerUsd(pool);
+export const creditsToUsd = (credits: number, pool?: string | null) => credits / creditsPerUsd(pool);
+
+/** The number part of a credit amount, from its stored value: "20", "12.50", "1,240". */
+export function crNum(usdAmount: number, pool?: string | null) {
+  const credits = Math.round(usdToCredits(usdAmount, pool) * 100) / 100;
+  const whole = Number.isInteger(credits);
+  return credits.toLocaleString('en-US', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 });
 }
 
 /**
- * Stakes, balances, pools and rewards, shown in credits from their dollar value:
+ * Stakes, balances, pools and rewards, shown in credits from their stored value:
  * "20 credits", "1 credit", "12.50 credits".
  */
-export function cr(usdAmount: number) {
-  return `${crNum(usdAmount)} ${Math.abs(usdToCredits(usdAmount)) === 1 ? 'credit' : 'credits'}`
+export function cr(usdAmount: number, pool?: string | null) {
+  return `${crNum(usdAmount, pool)} ${Math.abs(usdToCredits(usdAmount, pool)) === 1 ? 'credit' : 'credits'}`;
 }
 
 /** Credits for tight spaces: exact up to 100,000 credits, then "1.2M credits". */
-export function crShort(usdAmount: number) {
-  if (Math.abs(usdToCredits(usdAmount)) < 100_000) return cr(usdAmount)
-  return `${new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 }).format(usdToCredits(usdAmount))} credits`
+export function crShort(usdAmount: number, pool?: string | null) {
+  const credits = usdToCredits(usdAmount, pool);
+  if (Math.abs(credits) < 100_000) return cr(usdAmount, pool);
+  return `${new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 }).format(credits)} credits`;
 }
 
 export function compact(n: number) {

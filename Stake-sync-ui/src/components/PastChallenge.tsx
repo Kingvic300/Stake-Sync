@@ -69,7 +69,7 @@ export function PastChallenge({ c }: { c: Challenge }) {
       )}
       {open && (
         <div className="px-4 pb-5 sm:px-5">
-          <Outcomes id={c.id} unit={unit} money={(n) => (c.currency === 'credits' ? cr(n) : usd(n))} />
+          <Outcomes id={c.id} unit={unit} money={(n) => (c.currency === 'credits' ? cr(n, c.creditPool ?? 'welcome') : usd(n))} />
           <Link to={`/c/${c.id}`} className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-cobalt hover:underline">
             View challenge <ArrowRight size={15} aria-hidden />
           </Link>

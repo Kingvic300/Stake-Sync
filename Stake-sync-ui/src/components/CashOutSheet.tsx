@@ -1,4 +1,4 @@
-import { Landmark, Plus, Trash2, Wallet as WalletIcon } from 'lucide-react'
+import { Plus, Trash2, Wallet as WalletIcon } from 'lucide-react'
 import { useState } from 'react'
 import { api, ApiError } from '../lib/api'
 import { cx, cr, creditsToUsd, CREDITS_PER_USD, plural } from '../lib/format'
@@ -7,8 +7,6 @@ import { useApiData } from '../lib/useApiData'
 import { useLedger } from '../state/ledger-context'
 import { useToast } from '../toast/context'
 import { veilClient, veilErrorText } from '../wallet/veil/veilClient'
-import { ComingSoonTag } from './ComingSoonTag'
-import { Select } from './Select'
 import { Sheet } from './Sheet'
 import { Bone } from './Skeleton'
 import { Button } from './ui'
@@ -100,12 +98,13 @@ export function CashOutSheet({ onClose }: { onClose: () => void }) {
     )
   }
 
-  if (adding || !d.accounts.length) {
+  const accounts = d.accounts.filter((a) => a.currency === 'USDC')
+  if (adding || !accounts.length) {
     return (
       <AddAccount
         cooldownHours={d.limits.cooldownHours}
         usdc={(d.currencies ?? ['NGN']).includes('USDC')}
-        onClose={d.accounts.length ? () => setAdding(false) : onClose}
+        onClose={accounts.length ? () => setAdding(false) : onClose}
         onAdded={(id) => {
           setAdding(false)
           setAccountId(id)
@@ -115,7 +114,7 @@ export function CashOutSheet({ onClose }: { onClose: () => void }) {
     )
   }
 
-  const account = d.accounts.find((a) => a.id === accountId) ?? d.accounts[0]
+  const account = accounts.find((a) => a.id === accountId) ?? accounts[0]
   // The box is in credits; everything below works in dollars, which is what the server keeps.
   const value = creditsToUsd(Number(amount))
   const rate = account.currency === 'NGN' ? d.rates.NGN : 1
@@ -217,7 +216,7 @@ export function CashOutSheet({ onClose }: { onClose: () => void }) {
       <fieldset className="mt-5">
         <legend className="text-sm font-semibold">Send to</legend>
         <ul className="mt-2 space-y-2">
-          {d.accounts.map((a) => (
+          {accounts.map((a) => (
             <li key={a.id} className="flex items-center gap-2">
               <button
                 type="button"
@@ -225,11 +224,11 @@ export function CashOutSheet({ onClose }: { onClose: () => void }) {
                 onClick={() => setAccountId(a.id)}
                 className={cx('flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-3 text-left ring-1 ring-inset', account.id === a.id ? 'bg-cobalt-soft ring-2 ring-cobalt' : 'ring-line hover:ring-slate')}
               >
-                {a.currency === 'NGN' ? <Landmark size={18} className="shrink-0 text-slate" /> : <WalletIcon size={18} className="shrink-0 text-slate" />}
+                <WalletIcon size={18} className="shrink-0 text-slate" />
                 <span className="min-w-0">
                   <span className="block truncate font-semibold">{a.label}</span>
                   <span className="block truncate text-sm text-slate">
-                    {a.currency === 'NGN' ? `${a.accountName ?? ''}${a.nameVerified ? ', checked with the bank' : ''}` : 'USDC on Stellar'}
+                    Veil wallet
                     {a.opensAt ? `. Opens ${opensText(a.opensAt)}` : ''}
                   </span>
                 </span>
@@ -240,7 +239,7 @@ export function CashOutSheet({ onClose }: { onClose: () => void }) {
             </li>
           ))}
         </ul>
-        {d.accounts.length < 3 && (
+        {accounts.length < 3 && (
           <button type="button" onClick={() => setAdding(true)} className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-cobalt">
             <Plus size={16} /> Add a bank account or USDC address
           </button>
@@ -309,27 +308,20 @@ export function CashOutSheet({ onClose }: { onClose: () => void }) {
 
 function AddAccount({ cooldownHours, usdc, onClose, onAdded }: { cooldownHours: number; usdc: boolean; onClose: () => void; onAdded: (id: string) => void }) {
   const toast = useToast()
-  const banks = useApiData<{ code: string; name: string }[]>('/credits/banks')
-  const [currency, setCurrency] = useState<Currency>('NGN')
-  const [bankCode, setBankCode] = useState('')
-  const [accountNumber, setAccountNumber] = useState('')
-  const [accountName, setAccountName] = useState('')
   const [address, setAddress] = useState('')
-  const [memo, setMemo] = useState('')
   const [busy, setBusy] = useState(false)
-  const bank = banks.data?.find((b) => b.code === bankCode)
-  const ok = currency === 'NGN' ? Boolean(bank) && /^\d{10}$/.test(accountNumber) && accountName.trim().length >= 3 : /^[GC][A-Z2-7]{55}$/.test(address.trim())
+  // A Veil wallet is a contract, so its address starts with C. Withdrawals go only to the Veil wallet you paid with.
+  const ok = /^C[A-Z2-7]{55}$/.test(address.trim())
 
   async function save() {
     if (!ok) return
     setBusy(true)
     try {
-      const body = currency === 'NGN' ? { currency, bankCode, bankName: bank!.name, accountNumber, accountName: accountName.trim() } : { currency, address: address.trim(), ...(memo.trim() ? { memo: memo.trim() } : {}) }
-      const a = await api<PayoutAccount>('/withdrawals/accounts', { method: 'POST', body })
-      toast({ title: 'Payout details saved', body: `You can withdraw to them in ${plural(cooldownHours, 'hour')}. That wait keeps your money safe if someone gets into your account.` })
+      const a = await api<PayoutAccount>('/withdrawals/accounts', { method: 'POST', body: { currency: 'USDC', address: address.trim() } })
+      toast({ title: 'Veil wallet saved', body: `You can withdraw to it in ${plural(cooldownHours, 'hour')}. That wait keeps your money safe if someone gets into your account.` })
       onAdded(a.id)
     } catch (e) {
-      toast({ tone: 'error', title: 'Couldn’t save those details', body: e instanceof ApiError ? e.message : 'Please try again.' })
+      toast({ tone: 'error', title: 'Couldn’t save that wallet', body: e instanceof ApiError ? e.message : 'Please try again.' })
       setBusy(false)
     }
   }
@@ -339,74 +331,20 @@ function AddAccount({ cooldownHours, usdc, onClose, onAdded }: { cooldownHours: 
       title="Where should we send it?"
       onClose={onClose}
       footer={
-        <Button className="w-full" busy={busy} disabled={!ok} onClick={() => void save()}>
+        <Button className="w-full" busy={busy} disabled={!ok || !usdc} onClick={() => void save()}>
           Save
         </Button>
       }
     >
-      <div className="grid grid-cols-2 gap-1 rounded-xl bg-ground p-1" role="tablist" aria-label="Payout type">
-        {(
-          [
-            ['NGN', 'Bank account (naira)'],
-            ['USDC', 'USDC (Stellar)'],
-          ] as const
-        ).map(([k, l]) => {
-          const soon = k === 'USDC' && !usdc
-          return (
-            <button
-              key={k}
-              role="tab"
-              type="button"
-              aria-selected={currency === k}
-              aria-disabled={soon}
-              disabled={soon}
-              onClick={() => setCurrency(k)}
-              className={cx('inline-flex h-10 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold transition-colors', currency === k ? 'bg-surface shadow-sm' : soon ? 'text-slate/70' : 'text-slate hover:text-ink')}
-            >
-              {l}
-              {soon && <ComingSoonTag />}
-            </button>
-          )
-        })}
+      <div className="space-y-3">
+        <label className="block">
+          <span className="text-sm font-semibold">Your Veil wallet</span>
+          <span className="mt-0.5 block text-sm text-slate">Withdrawals go only to the Veil wallet you paid with. Its address starts with C. Pay with Veil first if you don’t have one linked yet.</span>
+          <input value={address} onChange={(e) => setAddress(e.target.value.trim().toUpperCase())} maxLength={56} className={cx(inputClass, 'mt-2 font-mono')} autoComplete="off" spellCheck={false} />
+        </label>
+        <p className="text-sm text-slate">Keep a backup of your passkey in Veil. If you lose it without one, Veil can’t move this money.</p>
+        {!usdc && <p className="text-sm text-miss">Withdrawals to Veil aren’t open yet.</p>}
       </div>
-
-      {currency === 'NGN' || !usdc ? (
-        <div className="mt-5 space-y-4">
-          <label className="block">
-            <span className="text-sm font-semibold">Bank</span>
-            <div className="mt-2">
-              {banks.data ? <Select value={bankCode} onChange={setBankCode} options={banks.data.map((b) => ({ value: b.code, label: b.name }))} label="Bank" placeholder="Choose your bank" /> : <Bone className="h-12 w-full" />}
-            </div>
-          </label>
-          <label className="block">
-            <span className="text-sm font-semibold">Account number</span>
-            <input inputMode="numeric" maxLength={10} value={accountNumber} onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, ''))} className={cx(inputClass, 'mt-2 tabular')} autoComplete="off" />
-          </label>
-          <label className="block">
-            <span className="text-sm font-semibold">Name on the account</span>
-            <span className="mt-0.5 block text-sm text-slate">Withdrawals go only to accounts in your own name.</span>
-            <input value={accountName} onChange={(e) => setAccountName(e.target.value)} maxLength={120} className={cx(inputClass, 'mt-2')} autoComplete="name" />
-          </label>
-        </div>
-      ) : (
-        <div className="mt-5 space-y-3">
-          <label className="block">
-            <span className="text-sm font-semibold">USDC address on Stellar</span>
-            <span className="mt-0.5 block text-sm text-slate">From your exchange (choose USDC, Stellar network) or a wallet like LOBSTR, starting with G. Or your Veil wallet, starting with C.</span>
-            <input value={address} onChange={(e) => setAddress(e.target.value.trim().toUpperCase())} maxLength={56} className={cx(inputClass, 'mt-2 font-mono')} autoComplete="off" spellCheck={false} />
-            {address.trim().startsWith('C') && (
-              <span className="mt-2 block text-sm text-slate">Sending to a Veil wallet. Keep a backup of your passkey in Veil: if you lose it without one, Veil can’t move this money.</span>
-            )}
-          </label>
-          <label className="block">
-            <span className="text-sm font-semibold">Memo (if your exchange shows one)</span>
-            <span className="mt-0.5 block text-sm text-slate">Exchanges may call it Memo or Tag. Without it, an exchange can’t tell the money is yours.</span>
-            <input value={memo} onChange={(e) => setMemo(e.target.value)} maxLength={28} className={cx(inputClass, 'mt-2 font-mono')} autoComplete="off" spellCheck={false} />
-          </label>
-          <p className="text-sm text-slate">Only Stellar USDC addresses work, and your wallet needs USDC added (a trustline). Sending to another network loses the money.</p>
-        </div>
-      )}
-      <p className="mt-5 text-sm text-slate">New details wait {plural(cooldownHours, 'hour')} before money can go to them, and we’ll let you know they were added. Withdrawals are requests: the team checks and sends each one within 2–3 working days.</p>
     </Sheet>
   )
 }

@@ -20,9 +20,13 @@ const looks = {
   title: 'max-w-full rounded-xl px-1 py-1 font-display text-2xl font-bold hover:bg-tile sm:text-4xl',
 }
 
+/** Lists longer than this get a search box, so a long list (such as banks) can be filtered by typing. */
+const SEARCH_AFTER = 12
+
 /**
  * Custom dropdown that looks the same on every device. The list renders in a portal with fixed
  * positioning, so tables and cards with overflow never clip it, and it flips up near the screen bottom.
+ * Long lists show a search box that filters by label or hint.
  */
 export function Select<T extends string>({
   value,
@@ -33,6 +37,7 @@ export function Select<T extends string>({
   look = 'field',
   className,
   invalid,
+  searchable,
 }: {
   value: T | ''
   onChange: (v: T) => void
@@ -43,15 +48,22 @@ export function Select<T extends string>({
   look?: keyof typeof looks
   className?: string
   invalid?: boolean
+  /** Show a search box. Defaults to on for lists longer than 12 options. */
+  searchable?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
+  const [query, setQuery] = useState('')
   const [pos, setPos] = useState<{ left: number; top: number; width: number; up: boolean } | null>(null)
   const trigger = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLUListElement>(null)
   const typed = useRef({ text: '', at: 0 })
   const id = useId()
   const selected = options.find((o) => o.value === value)
+  const canSearch = searchable ?? options.length > SEARCH_AFTER
+  const q = query.trim().toLowerCase()
+  const shown = canSearch && q ? options.filter((o) => `${o.label} ${o.hint ?? ''}`.toLowerCase().includes(q)) : options
 
   function place() {
     const r = trigger.current?.getBoundingClientRect()
@@ -63,15 +75,21 @@ export function Select<T extends string>({
 
   function show() {
     place()
+    setQuery('')
     setActive(Math.max(0, options.findIndex((o) => o.value === value)))
     setOpen(true)
   }
 
+  function close() {
+    setOpen(false)
+    setQuery('')
+  }
+
   function choose(i: number) {
-    const o = options[i]
+    const o = shown[i]
     if (!o) return
     onChange(o.value)
-    setOpen(false)
+    close()
     trigger.current?.focus()
   }
 
@@ -89,7 +107,10 @@ export function Select<T extends string>({
     if (!open) return
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node
-      if (!trigger.current?.contains(t) && !list.current?.contains(t)) setOpen(false)
+      if (!trigger.current?.contains(t) && !panel.current?.contains(t)) {
+        setOpen(false)
+        setQuery('')
+      }
     }
     const onMove = () => place()
     document.addEventListener('mousedown', onDown)
@@ -112,19 +133,20 @@ export function Select<T extends string>({
     }
     if (e.key === 'Escape' || e.key === 'Tab') {
       if (e.key === 'Escape') e.preventDefault()
-      setOpen(false)
+      close()
       return
     }
-    if (e.key === 'ArrowDown') return (e.preventDefault(), setActive((a) => Math.min(a + 1, options.length - 1)))
+    if (e.key === 'ArrowDown') return (e.preventDefault(), setActive((a) => Math.min(a + 1, shown.length - 1)))
     if (e.key === 'ArrowUp') return (e.preventDefault(), setActive((a) => Math.max(a - 1, 0)))
-    if (e.key === 'Home') return (e.preventDefault(), setActive(0))
-    if (e.key === 'End') return (e.preventDefault(), setActive(options.length - 1))
-    if (e.key === 'Enter' || e.key === ' ') return (e.preventDefault(), choose(active))
-    // Type-ahead: jump to the first option starting with what was typed
-    if (e.key.length === 1) {
+    if (e.key === 'Home' && !canSearch) return (e.preventDefault(), setActive(0))
+    if (e.key === 'End' && !canSearch) return (e.preventDefault(), setActive(shown.length - 1))
+    if (e.key === 'Enter') return (e.preventDefault(), choose(active))
+    // With a search box, typing goes into it; otherwise jump to the first option starting with what was typed
+    if (!canSearch && e.key === ' ') return (e.preventDefault(), choose(active))
+    if (!canSearch && e.key.length === 1) {
       const now = Date.now()
       typed.current = { text: (now - typed.current.at < 600 ? typed.current.text : '') + e.key.toLowerCase(), at: now }
-      const hit = options.findIndex((o) => o.label.toLowerCase().startsWith(typed.current.text))
+      const hit = shown.findIndex((o) => o.label.toLowerCase().startsWith(typed.current.text))
       if (hit >= 0) setActive(hit)
     }
   }
@@ -140,7 +162,7 @@ export function Select<T extends string>({
         aria-controls={`${id}-list`}
         aria-label={label}
         aria-invalid={invalid || undefined}
-        onClick={() => (open ? setOpen(false) : show())}
+        onClick={() => (open ? close() : show())}
         onKeyDown={onKey}
         className={cx(
           'inline-flex items-center justify-between gap-2 text-left transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-cobalt',
@@ -160,39 +182,60 @@ export function Select<T extends string>({
       {open &&
         pos &&
         createPortal(
-          <ul
-            ref={list}
-            id={`${id}-list`}
-            role="listbox"
-            aria-label={label}
-            tabIndex={-1}
-            onKeyDown={onKey}
+          <div
+            ref={panel}
             style={{ left: pos.left, width: pos.width, ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }) }}
-            className="fixed z-[90] max-h-72 overflow-y-auto rounded-2xl bg-surface p-1.5 shadow-(--shadow-sheet) ring-1 ring-line"
+            className="fixed z-[90] rounded-2xl bg-surface p-1.5 shadow-(--shadow-sheet) ring-1 ring-line"
           >
-            {options.map((o, i) => {
-              const on = o.value === value
-              return (
-                <li
-                  key={o.value}
-                  data-i={i}
-                  role="option"
-                  aria-selected={on}
-                  onMouseEnter={() => setActive(i)}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => choose(i)}
-                  className={cx('flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-[15px]', i === active && 'bg-ground')}
-                >
-                  {o.icon}
-                  <span className="min-w-0 flex-1">
-                    <span className={cx('block truncate', on && 'font-semibold')}>{o.label}</span>
-                    {o.hint && <span className="block truncate text-sm text-slate">{o.hint}</span>}
-                  </span>
-                  {on && <Check size={16} strokeWidth={3} className="shrink-0 text-cobalt" />}
-                </li>
-              )
-            })}
-          </ul>,
+            {canSearch && (
+              <input
+                autoFocus
+                type="search"
+                value={query}
+                placeholder="Search"
+                aria-label={`Search ${label}`}
+                onChange={(e) => {
+                  setQuery(e.target.value)
+                  setActive(0)
+                }}
+                onKeyDown={onKey}
+                className="mb-1.5 h-10 w-full rounded-xl bg-ground px-3 text-[15px] ring-1 ring-inset ring-line focus:outline-none focus-visible:ring-2 focus-visible:ring-cobalt"
+              />
+            )}
+            <ul
+              ref={list}
+              id={`${id}-list`}
+              role="listbox"
+              aria-label={label}
+              tabIndex={-1}
+              onKeyDown={onKey}
+              className="max-h-72 overflow-y-auto"
+            >
+              {shown.length === 0 && <li className="px-3 py-2.5 text-[15px] text-slate">No matches</li>}
+              {shown.map((o, i) => {
+                const on = o.value === value
+                return (
+                  <li
+                    key={o.value}
+                    data-i={i}
+                    role="option"
+                    aria-selected={on}
+                    onMouseEnter={() => setActive(i)}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => choose(i)}
+                    className={cx('flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-[15px]', i === active && 'bg-ground')}
+                  >
+                    {o.icon}
+                    <span className="min-w-0 flex-1">
+                      <span className={cx('block truncate', on && 'font-semibold')}>{o.label}</span>
+                      {o.hint && <span className="block truncate text-sm text-slate">{o.hint}</span>}
+                    </span>
+                    {on && <Check size={16} strokeWidth={3} className="shrink-0 text-cobalt" />}
+                  </li>
+                )
+              })}
+            </ul>
+          </div>,
           document.body,
         )}
     </>
