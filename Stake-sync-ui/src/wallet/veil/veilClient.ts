@@ -13,6 +13,8 @@ export interface VeilPayment {
 interface VeilClient {
   connect(): Promise<{ address: string; network: string }>
   pay(p: { to: string; amount: string; asset: 'USDC'; reference: string }): Promise<VeilPayment>
+  /** Veil's own cash-out: the person picks the amount and bank inside Veil. */
+  cashOut(): Promise<unknown>
 }
 
 declare global {

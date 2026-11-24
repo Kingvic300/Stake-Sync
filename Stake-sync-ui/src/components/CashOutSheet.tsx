@@ -6,6 +6,7 @@ import { inputClass } from '../lib/styles'
 import { useApiData } from '../lib/useApiData'
 import { useLedger } from '../state/ledger-context'
 import { useToast } from '../toast/context'
+import { veilClient, veilErrorText } from '../wallet/veil/veilClient'
 import { ComingSoonTag } from './ComingSoonTag'
 import { Select } from './Select'
 import { Sheet } from './Sheet'
@@ -173,6 +174,19 @@ export function CashOutSheet({ onClose }: { onClose: () => void }) {
     }
   }
 
+  async function cashOutWithVeil() {
+    const veil = veilClient()
+    if (!veil) {
+      toast({ tone: 'error', title: 'Veil didn’t load', body: 'Check your connection, then try again.' })
+      return
+    }
+    try {
+      await veil.cashOut()
+    } catch (e) {
+      toast({ tone: 'error', title: 'Cash out didn’t finish', body: veilErrorText(e), inbox: false })
+    }
+  }
+
   return (
     <Sheet
       title="Withdraw"
@@ -186,6 +200,9 @@ export function CashOutSheet({ onClose }: { onClose: () => void }) {
       <div className="rounded-2xl bg-ground p-4">
         <div className="text-sm text-slate">You can withdraw</div>
         <div className="font-display text-3xl font-bold tabular">{cr(d.cashable)}</div>
+        <Button variant="secondary" className="mt-3 w-full" onClick={() => void cashOutWithVeil()}>
+          Cash out with Veil
+        </Button>
         <div className="text-sm text-slate">Bought credits and what you won with them. Welcome credits stay in the app.</div>
         {held > 0 && d.heldUntil && (
           <p className="mt-2 text-sm">
