@@ -313,6 +313,26 @@ function AddAccount({ cooldownHours, usdc, onClose, onAdded }: { cooldownHours: 
   // A Veil wallet is a contract, so its address starts with C. Withdrawals go only to the Veil wallet you paid with.
   const ok = /^C[A-Z2-7]{55}$/.test(address.trim())
 
+  /** Asks Veil for this person's wallet and links it to the account, so it can take withdrawals. */
+  async function connectVeil() {
+    const veil = veilClient()
+    if (!veil) {
+      toast({ tone: 'error', title: 'Veil didn’t load', body: 'Check your connection, then try again.' })
+      return
+    }
+    setBusy(true)
+    try {
+      const { address: wallet } = await veil.connect()
+      await api('/credits/deposit/veil/wallet', { method: 'POST', body: { address: wallet } })
+      setAddress(wallet)
+      toast({ title: 'Veil wallet connected', body: 'Tap Save to use it for withdrawals.' })
+    } catch (e) {
+      toast({ tone: 'error', title: 'Couldn’t connect Veil', body: e instanceof ApiError ? e.message : veilErrorText(e) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function save() {
     if (!ok) return
     setBusy(true)
@@ -342,6 +362,9 @@ function AddAccount({ cooldownHours, usdc, onClose, onAdded }: { cooldownHours: 
           <span className="mt-0.5 block text-sm text-slate">Withdrawals go only to the Veil wallet you paid with. Its address starts with C. Pay with Veil first if you don’t have one linked yet.</span>
           <input value={address} onChange={(e) => setAddress(e.target.value.trim().toUpperCase())} maxLength={56} className={cx(inputClass, 'mt-2 font-mono')} autoComplete="off" spellCheck={false} />
         </label>
+        <Button variant="secondary" className="w-full" busy={busy} disabled={!usdc} onClick={() => void connectVeil()}>
+          Connect my Veil wallet
+        </Button>
         <p className="text-sm text-slate">Keep a backup of your passkey in Veil. If you lose it without one, Veil can’t move this money.</p>
         {!usdc && <p className="text-sm text-miss">Withdrawals to Veil aren’t open yet.</p>}
       </div>
