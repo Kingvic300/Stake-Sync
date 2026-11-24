@@ -67,11 +67,11 @@ export function HowItWorks() {
               },
               {
                 q: 'Do I need to understand crypto?',
-                a: 'No. You pay in USDC from your Veil wallet, a passkey wallet that needs no seed phrase or extension. Veil handles the crypto part, and one credit is one US dollar.',
+                a: 'No. You pay in USDC from your Veil wallet, a passkey wallet that needs no seed phrase or extension. Veil handles the crypto part, and one US dollar is ten credits.',
               },
               {
                 q: 'What are credits?',
-                a: 'Credits are what you stake with. One credit is one US dollar. Bought credits, and anything you win with them, can be withdrawn to your bank account or as USDC. Welcome credits are a free gift for trying challenges: they’re play money and can’t be withdrawn. Credits aren’t a bank deposit.',
+                a: 'Credits are what you stake with. One US dollar is ten credits. Bought credits, and anything you win with them, can be withdrawn to your bank account or as USDC. Welcome credits are a free gift for trying challenges: they’re play money and can’t be withdrawn. Credits aren’t a bank deposit.',
               },
               {
                 q: 'Are there challenges without a stake?',
@@ -416,7 +416,7 @@ function AddMoneySection() {
   return (
     <section className="border-y border-line bg-surface">
       <div className="mx-auto max-w-[120rem] px-4 py-20 sm:px-6 lg:px-12 2xl:px-16">
-        <SectionHead title="Buy credits with Veil" intro="One credit is one US dollar. Veil is the only way to add money, and it takes USDC." />
+        <SectionHead title="Buy credits with Veil" intro="One US dollar is ten credits. Veil is the only way to add money, and it takes USDC." />
         <div className="mt-10 grid gap-6 rounded-3xl bg-[#0F0F0F] p-6 text-white sm:p-8 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
           <div>
             <div className="flex items-center gap-3">

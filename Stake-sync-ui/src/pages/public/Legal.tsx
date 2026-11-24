@@ -84,7 +84,7 @@ const terms: LegalSection[] = [
     body: (
       <>
         <p>
-          Stake-Sync runs on credits. One credit is worth one US dollar. There are two kinds, and they never mix in a
+          Stake-Sync runs on credits. One US dollar is ten credits. There are two kinds, and they never mix in a
           challenge:
         </p>
         <ul>
@@ -197,7 +197,7 @@ const terms: LegalSection[] = [
         <ul>
           <li>
             <strong>Veil,</strong> a passkey wallet for the Stellar network, provided by its own company. You pay in USDC
-            from your Veil wallet, and you approve each payment with your passkey in Veil. One USDC buys one credit. Veil’s
+            from your Veil wallet, and you approve each payment with your passkey in Veil. One USDC buys ten credits. Veil’s
             own terms and privacy policy apply to your wallet and to Veil’s part of each payment. We don’t hold your keys,
             and Veil doesn’t hold our money.
           </li>

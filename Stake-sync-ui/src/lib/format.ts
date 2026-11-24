@@ -14,24 +14,34 @@ export function usdShort(n: number) {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 2 }).format(n)
 }
 
-/** The number part of a credit amount: "20", "12.50", "1,240". */
-export function crNum(n: number) {
-  const whole = Number.isInteger(Math.round(n * 100) / 100)
-  return n.toLocaleString('en-US', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 })
+/**
+ * Credits and dollars. The server keeps every amount in dollars. One credit is worth $0.10, so
+ * 1 USDC (= $1) buys 10 credits. Convert only at the edges: show credits with the cr helpers below,
+ * and turn typed credit amounts back into dollars with creditsToUsd before sending them.
+ */
+export const CREDITS_PER_USD = 10;
+export const usdToCredits = (usdAmount: number) => usdAmount * CREDITS_PER_USD;
+export const creditsToUsd = (credits: number) => credits / CREDITS_PER_USD;
+
+/** The number part of a credit amount, from dollars: "20", "12.50", "1,240". */
+export function crNum(usdAmount: number) {
+  const credits = Math.round(usdToCredits(usdAmount) * 100) / 100
+  const whole = Number.isInteger(credits)
+  return credits.toLocaleString('en-US', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 })
 }
 
 /**
- * Stakes, balances, pools and rewards are in credits (1 credit = 1 USDC), never dollars:
+ * Stakes, balances, pools and rewards, shown in credits from their dollar value:
  * "20 credits", "1 credit", "12.50 credits".
  */
-export function cr(n: number) {
-  return `${crNum(n)} ${Math.abs(n) === 1 ? 'credit' : 'credits'}`
+export function cr(usdAmount: number) {
+  return `${crNum(usdAmount)} ${Math.abs(usdToCredits(usdAmount)) === 1 ? 'credit' : 'credits'}`
 }
 
-/** Credits for tight spaces: exact up to 100,000, then "1.2M credits". */
-export function crShort(n: number) {
-  if (Math.abs(n) < 100_000) return cr(n)
-  return `${new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 }).format(n)} credits`
+/** Credits for tight spaces: exact up to 100,000 credits, then "1.2M credits". */
+export function crShort(usdAmount: number) {
+  if (Math.abs(usdToCredits(usdAmount)) < 100_000) return cr(usdAmount)
+  return `${new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 }).format(usdToCredits(usdAmount))} credits`
 }
 
 export function compact(n: number) {

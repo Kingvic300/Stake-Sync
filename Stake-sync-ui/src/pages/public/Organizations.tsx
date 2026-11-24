@@ -211,7 +211,7 @@ export function Organizations() {
               },
               {
                 q: 'How do we pay sponsorship?',
-                a: 'With bought credits. Buy them with naira (card or bank transfer) or USDC; one credit is one US dollar.',
+                a: 'With bought credits. Buy them with naira (card or bank transfer) or USDC; one US dollar is ten credits.',
               },
               {
                 q: 'Can we restrict a challenge to our members?',

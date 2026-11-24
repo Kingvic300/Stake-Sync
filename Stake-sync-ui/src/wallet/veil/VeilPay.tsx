@@ -108,7 +108,8 @@ export function VeilPay({ info, onDone }: { info: Required<Pick<VeilInfo, 'addre
         <VeilMark size={36} />
         <span className="font-semibold">Veil</span>
       </div>
-      <p className="text-[15px]">Pay in USDC from your Veil wallet. You approve each payment with your passkey in Veil. 1 USDC buys 1 credit.</p>
+      <p className="text-[15px]">Pay in USDC from your Veil wallet. You approve each payment with your passkey in Veil. 1 USDC buys 10 credits.</p>
+      <p className="mt-2 text-sm text-slate">Keep a backup of your passkey in Veil. If you lose it without a backup, Veil can’t move your money, and Stake-Sync can’t either.</p>
       <div className="mt-5 space-y-3">
         <label className="block">
           <span className="text-sm text-slate">Amount (USDC)</span>

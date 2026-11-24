@@ -189,7 +189,7 @@ export function Wallet() {
       <section className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <div>
           <h2 className="text-2xl font-bold">Add money</h2>
-          <p className="mt-1 text-slate">Each way shows what it becomes. One credit is one US dollar.</p>
+          <p className="mt-1 text-slate">Each way shows what it becomes. One US dollar is ten credits.</p>
           <ul className="mt-4 space-y-2">
             <AddWay
               icon={<Landmark size={18} />}

@@ -2,7 +2,7 @@ import { Gift } from 'lucide-react'
 import { useState } from 'react'
 import type { Challenge } from '../data/types'
 import { api, ApiError } from '../lib/api'
-import { cx, plural, cr } from '../lib/format'
+import { creditsToUsd, cr, cx, plural, usdToCredits } from '../lib/format'
 import { FEES } from '../lib/fees'
 import { inputClass } from '../lib/styles'
 import { canManage, useMyOrgs } from '../lib/useMyOrgs'
@@ -62,14 +62,17 @@ function SponsorSheet({ c, onClose, onDone }: { c: Challenge; onClose: () => voi
   const [as, setAs] = useState('me')
   const [busy, setBusy] = useState(false)
   const [buying, setBuying] = useState(false)
-  const fee = as === 'me' ? 0 : Math.floor(amount * FEES.orgSponsorPct) / 100
-  const total = amount + fee
+  // The box is in credits. The server takes whole dollars (10 credits each), so the money is in dollars.
+  const usd = creditsToUsd(amount)
+  const wholeDollars = amount % 10 === 0
+  const fee = as === 'me' ? 0 : Math.floor(usd * FEES.orgSponsorPct) / 100
+  const total = usd + fee
   const short = total > ledger.creditsBought
 
   async function send() {
     setBusy(true)
     try {
-      await api(`/payments/sponsor/${encodeURIComponent(c.id)}`, { method: 'POST', body: { amount, ...(as === 'me' ? {} : { org: as }) } })
+      await api(`/payments/sponsor/${encodeURIComponent(c.id)}`, { method: 'POST', body: { amount: usd, ...(as === 'me' ? {} : { org: as }) } })
       ledger.spendCredits(total, 'bought')
       ledger.refresh()
       toast({ title: 'Thank you for sponsoring', body: `${plural(amount, 'credit')} added to the pool for ${c.title}.` })
@@ -86,8 +89,8 @@ function SponsorSheet({ c, onClose, onDone }: { c: Challenge; onClose: () => voi
       title="Add to the sponsor pool"
       onClose={onClose}
       footer={
-        <Button className="w-full" busy={busy} disabled={amount < 1 || short} onClick={() => void send()}>
-          {amount < 1 ? 'Enter an amount' : `Sponsor ${plural(total, 'bought credit')}`}
+        <Button className="w-full" busy={busy} disabled={amount < 10 || !wholeDollars || short} onClick={() => void send()}>
+          {amount < 10 ? 'Enter an amount' : !wholeDollars ? 'Sponsor in multiples of 10 credits' : `Sponsor ${plural(usdToCredits(total), 'bought credit')}`}
         </Button>
       }
     >

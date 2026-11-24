@@ -9,7 +9,7 @@ import { categories } from '../../data/categories'
 import { POST_PLATFORMS, PROVIDERS, providerKey, type Place, type PostPlatform, type Category, type ChessSettings, type Challenge, type Criterion, type Exercise, type Privacy, type Provider, type VerificationSettings } from '../../data/types'
 import { AtStake, RulesMatrix } from '../../components/RulesMatrix'
 import { LANGUAGES, matrixRows, outcomes, type MatrixInput } from '../../lib/matrix'
-import { cx, cr, crNum, plural } from '../../lib/format'
+import { cx, cr, crNum, creditsToUsd, plural, usdToCredits } from '../../lib/format'
 import { FEES, feesText } from '../../lib/fees'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
 import { inputClass } from '../../lib/styles'
@@ -1661,9 +1661,9 @@ function StakeStep({ d, set }: { d: Draft; set: SetFn }) {
                                 <input
                   inputMode="numeric"
                   autoFocus
-                  placeholder={String(MIN_STAKE)}
-                  value={d.stake || ''}
-                  onChange={(e) => set('stake', Number(e.target.value.replace(/\D/g, '').slice(0, 6)) || 0)}
+                  placeholder={String(usdToCredits(MIN_STAKE))}
+                  value={d.stake ? usdToCredits(d.stake) : ''}
+                  onChange={(e) => set('stake', creditsToUsd(Number(e.target.value.replace(/\D/g, '').slice(0, 6)) || 0))}
                   aria-invalid={d.stake < MIN_STAKE}
                   className={cx(inputClass, 'pr-20 font-display text-lg font-semibold tabular')}
                 />
@@ -1676,10 +1676,10 @@ function StakeStep({ d, set }: { d: Draft; set: SetFn }) {
       {d.stakeMode === 'range' && (
         <div className="grid max-w-md grid-cols-2 gap-4">
           <Field label="Minimum">
-            <input inputMode="numeric" value={d.range[0]} onChange={(e) => set('range', [Number(e.target.value.replace(/\D/g, '')) || 0, d.range[1]])} className={inputClass} />
+            <input inputMode="numeric" value={usdToCredits(d.range[0])} onChange={(e) => set('range', [creditsToUsd(Number(e.target.value.replace(/\D/g, '')) || 0), d.range[1]])} className={inputClass} />
           </Field>
           <Field label="Maximum">
-            <input inputMode="numeric" value={d.range[1]} onChange={(e) => set('range', [d.range[0], Number(e.target.value.replace(/\D/g, '')) || 0])} className={inputClass} />
+            <input inputMode="numeric" value={usdToCredits(d.range[1])} onChange={(e) => set('range', [d.range[0], creditsToUsd(Number(e.target.value.replace(/\D/g, '')) || 0)])} className={inputClass} />
           </Field>
           {d.range[0] >= d.range[1] && <p className="col-span-2 text-sm text-miss">The maximum has to be more than the minimum.</p>}
         </div>

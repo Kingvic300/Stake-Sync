@@ -1,7 +1,7 @@
 import { Landmark, Plus, Trash2, Wallet as WalletIcon } from 'lucide-react'
 import { useState } from 'react'
 import { api, ApiError } from '../lib/api'
-import { cx, cr, plural } from '../lib/format'
+import { cx, cr, creditsToUsd, CREDITS_PER_USD, plural } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import { useApiData } from '../lib/useApiData'
 import { useLedger } from '../state/ledger-context'
@@ -115,7 +115,8 @@ export function CashOutSheet({ onClose }: { onClose: () => void }) {
   }
 
   const account = d.accounts.find((a) => a.id === accountId) ?? d.accounts[0]
-  const value = Number(amount)
+  // The box is in credits; everything below works in dollars, which is what the server keeps.
+  const value = creditsToUsd(Number(amount))
   const rate = account.currency === 'NGN' ? d.rates.NGN : 1
   const fee = feeFor(value, d.fee)
   const net = value - fee
@@ -232,7 +233,7 @@ export function CashOutSheet({ onClose }: { onClose: () => void }) {
       <label className="mt-5 block">
         <span className="text-sm font-semibold">Credits to withdraw</span>
         <span className="mt-0.5 block text-sm text-slate">
-          {account.currency === 'NGN' ? (d.rates.NGN ? `1 credit = ₦${d.rates.NGN.toLocaleString('en')}.` : '') : '1 credit = 1 USDC.'} Up to {cr(d.limits.dailyMaxUsd)} a day.{feeNote ? ` ${feeNote}.` : ''}
+          {account.currency === 'NGN' ? (d.rates.NGN ? `1 credit = ₦${(d.rates.NGN / CREDITS_PER_USD).toLocaleString('en', { maximumFractionDigits: 2 })}.` : '') : `${CREDITS_PER_USD} credits = 1 USDC.`} Up to {cr(d.limits.dailyMaxUsd)} a day.{feeNote ? ` ${feeNote}.` : ''}
         </span>
         <div className="relative mt-2">
           <input
@@ -376,6 +377,9 @@ function AddAccount({ cooldownHours, usdc, onClose, onAdded }: { cooldownHours: 
             <span className="text-sm font-semibold">USDC address on Stellar</span>
             <span className="mt-0.5 block text-sm text-slate">From your exchange (choose USDC, Stellar network) or a wallet like LOBSTR, starting with G. Or your Veil wallet, starting with C.</span>
             <input value={address} onChange={(e) => setAddress(e.target.value.trim().toUpperCase())} maxLength={56} className={cx(inputClass, 'mt-2 font-mono')} autoComplete="off" spellCheck={false} />
+            {address.trim().startsWith('C') && (
+              <span className="mt-2 block text-sm text-slate">Sending to a Veil wallet. Keep a backup of your passkey in Veil: if you lose it without one, Veil can’t move this money.</span>
+            )}
           </label>
           <label className="block">
             <span className="text-sm font-semibold">Memo (if your exchange shows one)</span>

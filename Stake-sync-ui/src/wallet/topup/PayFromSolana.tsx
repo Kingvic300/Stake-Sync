@@ -6,7 +6,8 @@ import { ApiError } from '../../lib/api'
 import { cx } from '../../lib/format'
 import { inputClass } from '../../lib/styles'
 import { useToast } from '../../toast/context'
-import { fmt, MAX_CREDITS, MIN_CREDITS, type TopupChain } from './chains'
+import { CREDITS_PER_USD, cr, crNum, creditsToUsd } from '../../lib/format'
+import { fmt, MAX_CREDITS, MAX_USD, MIN_CREDITS, MIN_USD, type TopupChain } from './chains'
 import { useConfirmTopup } from './useConfirmTopup'
 
 /**
@@ -88,7 +89,7 @@ export default function PayFromSolana({ chain, tag }: { chain: TopupChain; tag: 
     if (!ok || coin !== 'sol') return
     let alive = true
     const load = () =>
-      quoteSol(chain.usdc, BigInt(credits) * 1_000_000n)
+      quoteSol(chain.usdc, BigInt(Math.round(creditsToUsd(credits) * 1_000_000)))
         .then((q) => alive && (setQuote({ credits, sol: q.sol }), setQuoteError(null)))
         .catch((e) => alive && setQuoteError(e instanceof ApiError ? e.message : 'Couldn’t get the SOL price. Check your connection.'))
     const t = setTimeout(load, 400)
@@ -113,7 +114,7 @@ export default function PayFromSolana({ chain, tag }: { chain: TopupChain; tag: 
     if (!wallet || !ok) return
     const conn = new Connection(RPC, 'confirmed')
     const mint = new PublicKey(chain.usdc)
-    const need = BigInt(credits) * 1_000_000n
+    const need = BigInt(Math.round(creditsToUsd(credits) * 1_000_000))
     setBusy(true)
     try {
       let have = await usdcBalance(conn, wallet.owner, mint)
@@ -134,7 +135,7 @@ export default function PayFromSolana({ chain, tag }: { chain: TopupChain; tag: 
         await landed(conn, signature)
         have = await usdcBalance(conn, wallet.owner, mint)
       }
-      if (have < need) throw new ApiError(`Your wallet has ${fmt(Number(have) / 1e6, 2)} USDC on Solana; this needs ${credits}.`, 'short', 0)
+      if (have < need) throw new ApiError(`Your wallet has ${fmt(Number(have) / 1e6, 2)} USDC on Solana; this needs ${creditsToUsd(credits)}.`, 'short', 0)
 
       // TransferChecked (USDC, 6 decimals) to the company wallet's USDC account, plus the tag as a memo.
       const amount = Buffer.alloc(8)
@@ -152,10 +153,10 @@ export default function PayFromSolana({ chain, tag }: { chain: TopupChain; tag: 
       const memo = new TransactionInstruction({ programId: MEMO_PROGRAM, keys: [], data: Buffer.from(`stakesync:${tag}`, 'utf8') })
       const { blockhash } = await conn.getLatestBlockhash('confirmed')
       const tx = new Transaction({ feePayer: wallet.owner, recentBlockhash: blockhash }).add(transfer, memo)
-      setStatus(`Approve sending ${credits} USDC in your wallet…`)
+      setStatus(`Approve sending ${creditsToUsd(credits)} USDC in your wallet…`)
       const { signature } = await wallet.w.signAndSendTransaction(tx)
       setStatus('Sent. Confirming…')
-      await confirm(chain, signature, credits, setStatus)
+      await confirm(chain, signature, creditsToUsd(credits), setStatus)
       setStatus(null)
     } catch (e) {
       const declined = /reject|declin|cancel/i.test(String((e as { message?: string })?.message ?? e))
@@ -172,7 +173,7 @@ export default function PayFromSolana({ chain, tag }: { chain: TopupChain; tag: 
     <div>
       <label className="block">
         <span className="text-sm font-semibold">Credits to buy</span>
-        <span className="mt-0.5 block text-sm text-slate">1 credit = 1 USDC. The least you can buy is 1 credit; the most is {MAX_CREDITS.toLocaleString('en-US')}.</span>
+        <span className="mt-0.5 block text-sm text-slate">{CREDITS_PER_USD} credits = 1 USDC. The least you can buy is {cr(MIN_USD)}; the most is {crNum(MAX_USD)}.</span>
         <span className="relative mt-2 block">
           <input
             inputMode="numeric"
@@ -207,7 +208,7 @@ export default function PayFromSolana({ chain, tag }: { chain: TopupChain; tag: 
         </div>
         <p className="mt-2 text-sm text-slate">
           {coin === 'usdc'
-            ? `${ok ? credits : '–'} USDC from your wallet on Solana.`
+            ? `${ok ? creditsToUsd(credits) : '–'} USDC from your wallet on Solana.`
             : quoteError
               ? quoteError
               : current

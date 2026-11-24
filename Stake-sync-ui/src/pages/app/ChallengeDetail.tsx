@@ -24,7 +24,7 @@ import { DetailPageSkeleton, PanelSkeleton } from '../../components/Skeleton'
 import { Avatar, Button, Providers, ProviderMark } from '../../components/ui'
 import type { Challenge, FeedItem, LeaderRow, Participation, Person, Provider } from '../../data/types'
 import { api, ApiError } from '../../lib/api'
-import { cx, daysUntil, shortDate, cr, crNum, plural } from '../../lib/format'
+import { cx, daysUntil, shortDate, cr, crNum, creditsToUsd, plural, usdToCredits } from '../../lib/format'
 import { FEES, feesText, joinFee } from '../../lib/fees'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
 import { creditKind, howChecked, stakeLabel } from '../../lib/styles'
@@ -967,11 +967,11 @@ function JoinSheet({ c, accessCode, onJoined, onClose }: { c: Challenge; accessC
                 <div className="mt-3 flex items-center gap-4">
                   <input
                     type="range"
-                    min={c.stakeRange[0]}
-                    max={c.stakeRange[1]}
+                    min={usdToCredits(c.stakeRange[0])}
+                    max={usdToCredits(c.stakeRange[1])}
                     step={1}
-                    value={amount}
-                    onChange={(e) => setAmount(Number(e.target.value))}
+                    value={usdToCredits(amount)}
+                    onChange={(e) => setAmount(creditsToUsd(Number(e.target.value)))}
                     className="flex-1 accent-[var(--color-cobalt)]"
                   />
                   <span className="shrink-0 text-right font-display text-xl font-semibold whitespace-nowrap tabular">{cr(amount)}</span>

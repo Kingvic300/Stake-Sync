@@ -9,7 +9,7 @@ import { useReveal } from '../../lib/useReveal'
 const payWithVeil = [
   ['Open Buy credits', 'In Wallet, tap Buy credits. The Veil tab is the way to add money.'],
   ['Connect Veil once', 'Tap Connect Veil. Veil opens: create your wallet or unlock it with your passkey. On a computer without a fingerprint reader, use a security key such as a YubiKey.'],
-  ['Choose an amount and pay', 'Enter how many USDC, from 1 up to 1,000 at a time. One USDC is one credit. Tap Pay with Veil, then approve the payment with your passkey.'],
+  ['Choose an amount and pay', 'Enter how many USDC, from 1 up to 1,000 at a time. One USDC is ten credits. Tap Pay with Veil, then approve the payment with your passkey.'],
   ['We confirm it on Stellar', 'Stake-Sync checks the payment on the Stellar network before adding credits. This usually takes a few seconds. Credits are added once, so a payment is never counted twice.'],
 ]
 
@@ -28,7 +28,7 @@ export function AddMoneyGuide() {
     <div ref={root}>
       <PageIntro
         title="Buy credits in a few minutes"
-        intro="Everything on Stake-Sync runs on credits. One credit is one US dollar. Pay with Veil, from your passkey wallet, in USDC."
+        intro="Everything on Stake-Sync runs on credits. One US dollar is ten credits. Pay with Veil, from your passkey wallet, in USDC."
       >
         <Button to="/wallet" size="lg">
           Open my wallet

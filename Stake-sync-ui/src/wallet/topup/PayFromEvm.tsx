@@ -4,7 +4,8 @@ import { ApiError } from '../../lib/api'
 import { cx } from '../../lib/format'
 import { inputClass } from '../../lib/styles'
 import { useToast } from '../../toast/context'
-import { EVM_PARAMS, EVM_USDT, fmt, fromBase, MAX_CREDITS, MIN_CREDITS, toBase, type TopupChain } from './chains'
+import { CREDITS_PER_USD, cr, crNum, creditsToUsd } from '../../lib/format'
+import { EVM_PARAMS, EVM_USDT, fmt, fromBase, MAX_CREDITS, MAX_USD, MIN_CREDITS, MIN_USD, toBase, type TopupChain } from './chains'
 import { useConfirmTopup } from './useConfirmTopup'
 
 /**
@@ -141,6 +142,7 @@ export default function PayFromEvm({ chain, tag }: { chain: TopupChain; tag: str
   const coins: [Coin, string][] = [['usdc', 'USDC'], ['native', chain.native], ...(usdt ? ([['usdt', 'USDT']] as [Coin, string][]) : [])]
   const fromToken = coin === 'native' ? NATIVE : coin === 'usdt' ? usdt!.address : chain.usdc
   const fromDecimals = coin === 'native' ? 18 : coin === 'usdt' ? usdt!.decimals : chain.decimals
+  const usd = creditsToUsd(credits)
   const key = `${chain.id}:${coin}:${credits}`
 
   // What it costs in the chosen coin, refreshed while the sheet is open.
@@ -149,7 +151,7 @@ export default function PayFromEvm({ chain, tag }: { chain: TopupChain; tag: str
     let alive = true
     const owner = wallet?.address ?? '0x1111111111111111111111111111111111111111'
     const load = () =>
-      swapQuote(chain, fromToken, toBase(credits, chain.decimals), owner)
+      swapQuote(chain, fromToken, toBase(usd, chain.decimals), owner)
         .then((q) => alive && (setQuote({ key, amount: fromBase(q.fromAmount, fromDecimals) }), setQuoteError(null)))
         .catch((e) => alive && setQuoteError(e instanceof ApiError ? e.message : 'Couldn’t get a price. Check your connection.'))
     const t = setTimeout(load, 400)
@@ -174,7 +176,7 @@ export default function PayFromEvm({ chain, tag }: { chain: TopupChain; tag: str
     if (!wallet || !ok) return
     const p = wallet.w.provider
     const owner = wallet.address
-    const need = toBase(credits, chain.decimals)
+    const need = toBase(usd, chain.decimals)
     setBusy(true)
     try {
       setStatus(`Switching your wallet to ${chain.name}…`)
@@ -202,13 +204,13 @@ export default function PayFromEvm({ chain, tag }: { chain: TopupChain; tag: str
         await mined(p, swapHash)
         have = await balanceOf(p, chain.usdc, owner)
       }
-      if (have < need) throw new ApiError(`Your wallet has ${fmt(fromBase(have, chain.decimals), 2)} USDC on ${chain.name}; this needs ${credits}.`, 'short', 0)
-      setStatus(`Approve sending ${credits} USDC in your wallet…`)
+      if (have < need) throw new ApiError(`Your wallet has ${fmt(fromBase(have, chain.decimals), 2)} USDC on ${chain.name}; this needs ${usd}.`, 'short', 0)
+      setStatus(`Approve sending ${usd} USDC in your wallet…`)
       // transfer(treasury, amount) with the person's tag as 8 extra bytes.
       const data = `0xa9059cbb${word(chain.treasury)}${word(need.toString(16))}${BigInt(tag).toString(16).padStart(16, '0')}`
       const hash = await send(p, { from: owner, to: chain.usdc, data })
       setStatus('Sent. Confirming…')
-      await confirm(chain, hash, credits, setStatus)
+      await confirm(chain, hash, usd, setStatus)
       setStatus(null)
     } catch (e) {
       const declined = (e as { code?: number }).code === 4001
@@ -225,7 +227,7 @@ export default function PayFromEvm({ chain, tag }: { chain: TopupChain; tag: str
     <div>
       <label className="block">
         <span className="text-sm font-semibold">Credits to buy</span>
-        <span className="mt-0.5 block text-sm text-slate">1 credit = 1 USDC. The least you can buy is 1 credit; the most is {MAX_CREDITS.toLocaleString('en-US')}.</span>
+        <span className="mt-0.5 block text-sm text-slate">{CREDITS_PER_USD} credits = 1 USDC. The least you can buy is {cr(MIN_USD)}; the most is {crNum(MAX_USD)}.</span>
         <span className="relative mt-2 block">
           <input
             inputMode="numeric"
@@ -255,7 +257,7 @@ export default function PayFromEvm({ chain, tag }: { chain: TopupChain; tag: str
         </div>
         <p className="mt-2 text-sm text-slate">
           {coin === 'usdc'
-            ? `${ok ? credits : '–'} USDC from your wallet on ${chain.name}.`
+            ? `${ok ? usd : '–'} USDC from your wallet on ${chain.name}.`
             : quoteError
               ? quoteError
               : current

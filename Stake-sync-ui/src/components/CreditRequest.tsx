@@ -1,7 +1,7 @@
 import { Check, Clock } from 'lucide-react'
 import { useState } from 'react'
 import { api, ApiError } from '../lib/api'
-import { cr, cx } from '../lib/format'
+import { cr, crNum, cx } from '../lib/format'
 import { inputClass } from '../lib/styles'
 import type { CreditRequestsMine as Mine } from '../lib/creditRequests'
 import { useToast } from '../toast/context'
@@ -99,7 +99,7 @@ export function CreditRequestSheet({ mine, onClose, onSent }: { mine: Mine | nul
                   onClick={() => setAmount(a)}
                   className={cx('h-12 rounded-xl font-display text-lg font-bold tabular ring-1 ring-inset', amount === a ? 'bg-cobalt-soft ring-2 ring-cobalt' : 'ring-line hover:ring-slate')}
                 >
-                  {a}
+                  {crNum(a)}
                 </button>
               ))}
             </div>

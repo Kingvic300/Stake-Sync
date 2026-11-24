@@ -1,3 +1,4 @@
+import { usdToCredits } from '../../lib/format'
 /**
  * Top-ups from wallets on other chains. The server lists the chains that are on (each has a
  * company USDC wallet) and the person's tag; the app swaps to USDC in their wallet if needed, then
@@ -18,9 +19,11 @@ export interface TopupChain {
   explorer: string
 }
 
-/** The least anyone can top up: 1 credit, which is 1 USDC. */
-export const MIN_CREDITS = 1
-export const MAX_CREDITS = 5000
+/** Top-up limits in USDC (dollars). The box takes credits: 10 credits = 1 USDC. */
+export const MIN_USD = 1
+export const MAX_USD = 5000
+export const MIN_CREDITS = usdToCredits(MIN_USD)
+export const MAX_CREDITS = usdToCredits(MAX_USD)
 
 /** USDT on each EVM chain, as a second coin people can pay with (it's swapped to USDC first). */
 export const EVM_USDT: Partial<Record<TopupChainId, { address: string; decimals: number }>> = {

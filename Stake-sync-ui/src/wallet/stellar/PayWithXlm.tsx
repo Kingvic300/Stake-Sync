@@ -2,7 +2,7 @@ import { Asset, Memo, Operation, TransactionBuilder, Account } from '@stellar/st
 import { useEffect, useState } from 'react'
 import { Button } from '../../components/ui'
 import { api, ApiError } from '../../lib/api'
-import { cr, cx } from '../../lib/format'
+import { CREDITS_PER_USD, cr, crNum, creditsToUsd, cx, usdToCredits } from '../../lib/format'
 import { inputClass } from '../../lib/styles'
 import { useLedger } from '../../state/ledger-context'
 import { useToast } from '../../toast/context'
@@ -13,7 +13,7 @@ import { StellarPickerHost } from './WalletPicker'
 /**
  * Buy credits with XLM. The person's wallet sends a path payment: XLM goes in, the Stellar DEX
  * converts it, and USDC lands in the treasury with their memo. So the treasury only ever receives
- * USDC (no price risk), and the usual Stellar deposit scan credits it, 1 USDC = 1 credit.
+ * USDC (no price risk), and the usual Stellar deposit scan credits it, 1 USDC = 10 credits.
  */
 
 const HORIZON = 'https://horizon.stellar.org'
@@ -21,11 +21,15 @@ const USDC_ISSUER = 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN'
 const USDC = new Asset('USDC', USDC_ISSUER)
 /** Room for the price to move between the quote and the wallet approving it. Unused XLM stays in the wallet. */
 const SLIPPAGE = 1.02
+/** Limits in USDC (dollars). The box takes credits: 10 credits = 1 USDC. */
 const MIN = 1
 const MAX = 5000
+const MIN_CREDITS = usdToCredits(MIN)
+const MAX_CREDITS = usdToCredits(MAX)
 
 interface Quote {
-  credits: number
+  /** USDC bought, in dollars */
+  usd: number
   /** XLM the conversion costs right now */
   xlm: number
   path: Asset[]
@@ -39,20 +43,20 @@ interface HorizonAsset {
 
 const toAsset = (a: HorizonAsset) => (a.asset_type === 'native' ? Asset.native() : new Asset(a.asset_code!, a.asset_issuer!))
 
-/** The cheapest XLM → USDC route on the DEX for exactly `credits` USDC. */
-async function quote(credits: number): Promise<Quote | null> {
+/** The cheapest XLM → USDC route on the DEX for exactly `usd` USDC. */
+async function quote(usd: number): Promise<Quote | null> {
   const q = new URLSearchParams({
     source_assets: 'native',
     destination_asset_type: 'credit_alphanum4',
     destination_asset_code: 'USDC',
     destination_asset_issuer: USDC_ISSUER,
-    destination_amount: String(credits),
+    destination_amount: String(usd),
   })
   const r = await fetch(`${HORIZON}/paths/strict-receive?${q}`)
   if (!r.ok) throw new Error(String(r.status))
   const j = (await r.json()) as { _embedded: { records: { source_amount: string; path: HorizonAsset[] }[] } }
   const best = j._embedded.records.sort((a, b) => Number(a.source_amount) - Number(b.source_amount))[0]
-  return best ? { credits, xlm: Number(best.source_amount), path: best.path.map(toAsset) } : null
+  return best ? { usd, xlm: Number(best.source_amount), path: best.path.map(toAsset) } : null
 }
 
 /** XLM the account can spend: balance less its locked minimum and a little for the network fee. */
@@ -89,14 +93,15 @@ function PayWithXlmInner({ address: treasury, memo }: { address: string; memo: s
   const [quoteError, setQuoteError] = useState<string | null>(null)
   const [wallet, setWallet] = useState<{ for: string; spendable: number } | null>(null)
   const [busy, setBusy] = useState(false)
-  const ok = Number.isInteger(credits) && credits >= MIN && credits <= MAX
+  const usd = creditsToUsd(credits)
+  const ok = Number.isInteger(credits) && credits >= MIN_CREDITS && credits <= MAX_CREDITS
 
   // A fresh quote whenever the amount settles, and every 20 seconds while the sheet is open.
   useEffect(() => {
     if (!ok) return
     let alive = true
     const load = () =>
-      quote(credits)
+      quote(usd)
         .then((v) => alive && (setQ(v), setQuoteError(v ? null : 'There’s no XLM to USDC route for that amount right now. Try a smaller amount.')))
         .catch(() => alive && setQuoteError('Couldn’t get the XLM price. Check your connection.'))
     const t = setTimeout(load, 300)
@@ -106,7 +111,7 @@ function PayWithXlmInner({ address: treasury, memo }: { address: string; memo: s
       clearTimeout(t)
       clearInterval(every)
     }
-  }, [credits, ok])
+  }, [usd, ok])
 
   useEffect(() => {
     if (!stellar.address) return
@@ -120,9 +125,9 @@ function PayWithXlmInner({ address: treasury, memo }: { address: string; memo: s
     }
   }, [stellar.address])
 
-  const current = q && q.credits === credits ? q : null
-  // XLM per credit from the latest quote, to show what the 1-credit minimum costs.
-  const rate = q ? q.xlm / q.credits : null
+  const current = q && q.usd === usd ? q : null
+  // XLM per credit from the latest quote, to show what the minimum costs.
+  const rate = q ? q.xlm / usdToCredits(q.usd) : null
   const maxXlm = current ? Math.ceil(current.xlm * SLIPPAGE * 1e7) / 1e7 : null
   const spendable = wallet && wallet.for === stellar.address ? wallet.spendable : null
   const short = maxXlm != null && spendable != null && spendable < maxXlm
@@ -140,7 +145,7 @@ function PayWithXlmInner({ address: treasury, memo }: { address: string; memo: s
             sendMax: maxXlm.toFixed(7),
             destination: treasury,
             destAsset: USDC,
-            destAmount: String(current.credits),
+            destAmount: String(current.usd),
             path: current.path,
           }),
         )
@@ -163,7 +168,7 @@ function PayWithXlmInner({ address: treasury, memo }: { address: string; memo: s
       toast(
         c.credited > 0
           ? { title: `${cr(c.credited)} added` }
-          : { title: 'Payment sent', body: `${cr(current.credits)} will show in your balance within a minute.` },
+          : { title: 'Payment sent', body: `${cr(current.usd)} will show in your balance within a minute.` },
       )
       setWallet(null)
     } catch (e) {
@@ -178,7 +183,7 @@ function PayWithXlmInner({ address: treasury, memo }: { address: string; memo: s
       <label className="block">
         <span className="text-sm font-semibold">Credits to buy</span>
         <span className="mt-0.5 block text-sm text-slate">
-          1 credit = 1 USDC. The least you can buy is 1 credit{rate ? `, about ${xlmText(rate)} XLM right now` : ''}; the most is {MAX.toLocaleString('en-US')}. Your XLM is converted to USDC on the way.
+          {CREDITS_PER_USD} credits = 1 USDC. The least you can buy is {cr(MIN)}{rate ? `, about ${xlmText(rate)} XLM right now` : ''}; the most is {crNum(MAX)}. Your XLM is converted to USDC on the way.
         </span>
         <span className="relative mt-2 block">
           <input
@@ -194,7 +199,7 @@ function PayWithXlmInner({ address: treasury, memo }: { address: string; memo: s
 
       <div className="mt-4 rounded-2xl p-4 text-[15px] ring-1 ring-line ring-inset">
         {!ok ? (
-          <p className="text-slate">{credits < MIN ? `The least you can buy is 1 credit${rate ? ` (about ${xlmText(rate)} XLM)` : ''}.` : `The most at once is ${MAX.toLocaleString('en-US')} credits.`}</p>
+          <p className="text-slate">{credits < MIN_CREDITS ? `The least you can buy is ${cr(MIN)}${rate ? ` (about ${xlmText(rate)} XLM)` : ''}.` : `The most at once is ${crNum(MAX)} credits.`}</p>
         ) : quoteError ? (
           <p className="text-miss">{quoteError}</p>
         ) : !current ? (

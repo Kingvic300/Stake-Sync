@@ -12,7 +12,7 @@ import { ChallengeRowsSkeleton } from '../../components/Skeleton'
 import { Button, ProviderMark } from '../../components/ui'
 import { categories } from '../../data/categories'
 import { PROVIDERS, type Category, type Challenge, type Difficulty, type Privacy, type Provider } from '../../data/types'
-import { cx } from '../../lib/format'
+import { cx, usdToCredits } from '../../lib/format'
 import { gsap, prefersMotion, useGSAP } from '../../lib/gsap'
 import { inputBase } from '../../lib/styles'
 import { useApiData } from '../../lib/useApiData'
@@ -53,7 +53,8 @@ function matches(c: Challenge, q: string, cat: Category | null, f: Filters) {
   const text = `${c.title} ${c.summary} ${c.org?.name ?? ''} ${c.creator.name}`.toLowerCase()
   if (q && !text.includes(q.toLowerCase())) return false
   if (cat && c.category !== cat) return false
-  const s = c.stakeMode === 'none' ? 0 : c.stakeMode === 'range' ? (c.stakeRange?.[0] ?? 0) : c.stake
+  // The filters are in credits; the stake is held in dollars.
+  const s = usdToCredits(c.stakeMode === 'none' ? 0 : c.stakeMode === 'range' ? (c.stakeRange?.[0] ?? 0) : c.stake)
   if (f.stake === 'none' && c.stakeMode !== 'none') return false
   if (f.stake === 'under10' && !(s > 0 && s < 10)) return false
   if (f.stake === '10to25' && !(s >= 10 && s <= 25)) return false
