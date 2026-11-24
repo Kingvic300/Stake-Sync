@@ -34,7 +34,7 @@ export function BuyCreditsSheet(props: { onClose: () => void; start?: 'naira' | 
         </div>
       ) : live ? (
         <div className="mt-1">
-          <VeilPay info={{ address: live.address!, minUsdc: live.minUsdc!, maxUsdc: live.maxUsdc! }} />
+          <VeilPay info={{ address: live.address!, minUsdc: live.minUsdc!, maxUsdc: live.maxUsdc! }} onDone={props.onClose} />
         </div>
       ) : (
         <Soon />

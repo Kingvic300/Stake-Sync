@@ -33,7 +33,7 @@ const validAmount = (amount: string, min: number, max: number) => {
  * Pay from a Veil wallet. Entering an amount reserves the payment in the background; Veil opens only when
  * Pay is tapped, once. The server confirms the payment on Stellar before adding credits.
  */
-export function VeilPay({ info }: { info: Required<Pick<VeilInfo, 'address' | 'minUsdc' | 'maxUsdc'>> }) {
+export function VeilPay({ info, onDone }: { info: Required<Pick<VeilInfo, 'address' | 'minUsdc' | 'maxUsdc'>>; onDone?: () => void }) {
   const toast = useToast()
   const ledger = useLedger()
   const [amount, setAmount] = useState('')
@@ -92,6 +92,7 @@ export function VeilPay({ info }: { info: Required<Pick<VeilInfo, 'address' | 'm
         setAmount('')
         setIntent(null)
         toast({ title: `${cr(r.credits)} added`, body: 'Your Veil payment is confirmed on Stellar.' })
+        onDone?.()
         return
       }
       await new Promise((res) => setTimeout(res, 3000))

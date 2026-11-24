@@ -300,7 +300,7 @@ function AddAccount({ cooldownHours, usdc, onClose, onAdded }: { cooldownHours: 
   const [memo, setMemo] = useState('')
   const [busy, setBusy] = useState(false)
   const bank = banks.data?.find((b) => b.code === bankCode)
-  const ok = currency === 'NGN' ? Boolean(bank) && /^\d{10}$/.test(accountNumber) && accountName.trim().length >= 3 : /^G[A-Z2-7]{55}$/.test(address.trim())
+  const ok = currency === 'NGN' ? Boolean(bank) && /^\d{10}$/.test(accountNumber) && accountName.trim().length >= 3 : /^[GC][A-Z2-7]{55}$/.test(address.trim())
 
   async function save() {
     if (!ok) return
@@ -374,7 +374,7 @@ function AddAccount({ cooldownHours, usdc, onClose, onAdded }: { cooldownHours: 
         <div className="mt-5 space-y-3">
           <label className="block">
             <span className="text-sm font-semibold">USDC address on Stellar</span>
-            <span className="mt-0.5 block text-sm text-slate">From your exchange (choose USDC, Stellar network) or a wallet like LOBSTR. It starts with G.</span>
+            <span className="mt-0.5 block text-sm text-slate">From your exchange (choose USDC, Stellar network) or a wallet like LOBSTR, starting with G. Or your Veil wallet, starting with C.</span>
             <input value={address} onChange={(e) => setAddress(e.target.value.trim().toUpperCase())} maxLength={56} className={cx(inputClass, 'mt-2 font-mono')} autoComplete="off" spellCheck={false} />
           </label>
           <label className="block">
