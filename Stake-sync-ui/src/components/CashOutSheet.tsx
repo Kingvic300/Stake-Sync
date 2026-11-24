@@ -357,14 +357,15 @@ function AddAccount({ cooldownHours, usdc, onClose, onAdded }: { cooldownHours: 
       }
     >
       <div className="space-y-3">
+        <Button variant="secondary" className="w-full" busy={busy} disabled={!usdc} onClick={() => void connectVeil()}>
+          Connect my Veil wallet
+        </Button>
+        <p className="text-sm text-slate">Connect your Veil wallet first. Then it fills in below, or you can paste its address.</p>
         <label className="block">
           <span className="text-sm font-semibold">Your Veil wallet</span>
           <span className="mt-0.5 block text-sm text-slate">Withdrawals go only to the Veil wallet you paid with. Its address starts with C. Pay with Veil first if you don’t have one linked yet.</span>
           <input value={address} onChange={(e) => setAddress(e.target.value.trim().toUpperCase())} maxLength={56} className={cx(inputClass, 'mt-2 font-mono')} autoComplete="off" spellCheck={false} />
         </label>
-        <Button variant="secondary" className="w-full" busy={busy} disabled={!usdc} onClick={() => void connectVeil()}>
-          Connect my Veil wallet
-        </Button>
         <p className="text-sm text-slate">Keep a backup of your passkey in Veil. If you lose it without one, Veil can’t move this money.</p>
         {!usdc && <p className="text-sm text-miss">Withdrawals to Veil aren’t open yet.</p>}
       </div>
