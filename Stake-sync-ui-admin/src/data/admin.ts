@@ -82,6 +82,8 @@ export interface AdminUser {
   accounts: Provider[]
   /** Each connected account with its username on that provider. */
   connections?: { provider: string; username: string }[]
+  /** Social handles saved on the profile (bare handle, no @). Null when not given. */
+  socials?: { x: string | null; linkedin: string | null; instagram: string | null }
 }
 
 export interface AdminParticipant {
@@ -116,6 +118,7 @@ export interface AdminParticipant {
   acceptedAt: string
   activatedAt: string | null
   connections: { provider: string; username: string }[]
+  socials?: { x: string | null; linkedin: string | null; instagram: string | null }
   days: { period: number; state: string; provider: string; detail: string; units: number; attempts: number; decidedAt: string | null; nextAttemptAt: string | null; evidence: Record<string, unknown> }[]
 }
 

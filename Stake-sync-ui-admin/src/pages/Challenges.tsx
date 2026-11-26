@@ -284,6 +284,11 @@ function ChallengeParticipants({ slug }: { slug: string }) {
               {p.connections.length > 0 && (
                 <div className="text-ink">{p.connections.map((c) => `${c.provider}: ${c.username}`).join(' · ')}</div>
               )}
+              {(p.socials?.x || p.socials?.linkedin || p.socials?.instagram) && (
+                <div className="text-ink">
+                  {[p.socials.x && `X: @${p.socials.x}`, p.socials.linkedin && `LinkedIn: ${p.socials.linkedin}`, p.socials.instagram && `Instagram: @${p.socials.instagram}`].filter(Boolean).join(' · ')}
+                </div>
+              )}
             </div>
             {p.days.length > 0 && (
               <ul className="mt-3 flex flex-col gap-1.5">

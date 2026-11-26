@@ -227,6 +227,8 @@ function UserSheet({ u, onClose, onAct }: { u: AdminUser; onClose: () => void; o
           </li>
         ))}
       </ul>
+      <h3 className="mt-6 font-sans text-sm font-semibold text-slate">Socials</h3>
+      <SocialList socials={u.socials} />
       <UserDetailExtras handle={u.person.handle} />
       <h3 className="mt-6 font-sans text-sm font-semibold text-slate">Actions</h3>
       <div className="mt-2 grid gap-2">
@@ -337,5 +339,32 @@ function UserDetailExtras({ handle }: { handle: string }) {
         </>
       )}
     </>
+  )
+}
+
+const SOCIAL_LINKS = [
+  { key: 'x', label: 'X', url: (h: string) => `https://x.com/${h}`, shown: (h: string) => `@${h}` },
+  { key: 'linkedin', label: 'LinkedIn', url: (h: string) => `https://www.linkedin.com/in/${h}`, shown: (h: string) => h },
+  { key: 'instagram', label: 'Instagram', url: (h: string) => `https://www.instagram.com/${h}`, shown: (h: string) => `@${h}` },
+] as const
+
+/** Social handles the person saved on their profile, each linking to the profile. */
+function SocialList({ socials }: { socials?: AdminUser['socials'] }) {
+  const given = SOCIAL_LINKS.flatMap((s) => {
+    const h = socials?.[s.key]
+    return h ? [{ ...s, handle: h }] : []
+  })
+  if (!given.length) return <p className="mt-2 text-sm text-slate">None saved.</p>
+  return (
+    <ul className="mt-2 flex flex-col gap-2">
+      {given.map((s) => (
+        <li key={s.key} className="flex items-center justify-between gap-3 rounded-2xl bg-ground px-4 py-2.5 text-[15px]">
+          <span className="font-semibold">{s.label}</span>
+          <a href={s.url(s.handle)} target="_blank" rel="noopener noreferrer" className="font-mono text-sm underline underline-offset-2">
+            {s.shown(s.handle)}
+          </a>
+        </li>
+      ))}
+    </ul>
   )
 }
