@@ -1,3 +1,4 @@
+import { Lock } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useAdminAuth } from '../auth/context'
 import { RISK_ROLES } from '../auth/roles'
@@ -20,6 +21,8 @@ interface BlockedIpRow {
   at: string
   expiresAt: string | null
   active: boolean
+  /** Blocked for good; only a super admin can take the lock off before it can be unblocked. */
+  locked: boolean
 }
 
 const durations = [
@@ -30,13 +33,14 @@ const durations = [
 ] as const
 
 const until = (r: BlockedIpRow) =>
-  !r.expiresAt ? 'For good' : r.active ? `Until ${new Date(r.expiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : 'Expired'
+  r.locked ? 'Locked for good' : !r.expiresAt ? 'For good' : r.active ? `Until ${new Date(r.expiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : 'Expired'
 
 /** Addresses refused before any route runs: scanners that probed for secrets, and ones blocked by hand. */
 export function BlockedIps() {
   const { session } = useAdminAuth()
   const toast = useToast()
   const canEdit = Boolean(session && RISK_ROLES.includes(session.role))
+  const canUnlock = session?.role === 'Super admin'
   const page = usePaged<BlockedIpRow>('/admin/blocked-ips', { limit: 50, notify: true })
   const { data: rows, loading, refresh } = page
   const [ip, setIp] = useState('')
@@ -44,6 +48,8 @@ export function BlockedIps() {
   const [days, setDays] = useState<(typeof durations)[number]['value']>('30')
   const [busy, setBusy] = useState(false)
   const [unblocking, setUnblocking] = useState<BlockedIpRow | null>(null)
+  const [locking, setLocking] = useState<BlockedIpRow | null>(null)
+  const [unlocking, setUnlocking] = useState<BlockedIpRow | null>(null)
 
   async function block(e: FormEvent) {
     e.preventDefault()
@@ -68,6 +74,16 @@ export function BlockedIps() {
       refresh()
     } catch (err) {
       toast({ tone: 'error', title: 'Not unblocked', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
+    }
+  }
+
+  async function setLock(row: BlockedIpRow, lock: boolean, why: string) {
+    try {
+      await api(`/admin/blocked-ips/${encodeURIComponent(row.ip)}/${lock ? 'lock' : 'unlock'}`, { method: 'POST', body: { reason: why } })
+      toast({ title: `${row.ip} ${lock ? 'locked' : 'unlocked'}`, inbox: false })
+      refresh()
+    } catch (err) {
+      toast({ tone: 'error', title: lock ? 'Not locked' : 'Not unlocked', body: err instanceof ApiError ? err.message : 'Please try again.', inbox: false })
     }
   }
 
@@ -115,7 +131,14 @@ export function BlockedIps() {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.ip} className={r.active ? '' : 'text-slate'}>
-                  <td className="px-5 py-3 font-mono whitespace-nowrap">{r.ip}</td>
+                  <td className="px-5 py-3 font-mono whitespace-nowrap">
+                    {r.ip}
+                    {r.locked && (
+                      <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-ink px-2 py-0.5 align-middle font-sans text-xs font-semibold text-surface">
+                        <Lock size={11} aria-hidden /> Locked
+                      </span>
+                    )}
+                  </td>
                   <td className="px-5 py-3">
                     {r.reason}
                     <span className="block text-sm text-slate">{r.source === 'auto' ? 'Automatic' : 'By an admin'}</span>
@@ -124,11 +147,24 @@ export function BlockedIps() {
                   <td className="px-5 py-3 whitespace-nowrap">{timeAgo(r.at)}</td>
                   <td className="px-5 py-3 whitespace-nowrap">{until(r)}</td>
                   <td className="px-5 py-3 text-right">
-                    {canEdit && (
-                      <Button variant="secondary" size="sm" onClick={() => setUnblocking(r)}>
-                        Unblock
-                      </Button>
-                    )}
+                    <div className="flex justify-end gap-2">
+                      {r.locked
+                        ? canUnlock && (
+                            <Button variant="secondary" size="sm" onClick={() => setUnlocking(r)}>
+                              Unlock
+                            </Button>
+                          )
+                        : canEdit && (
+                            <>
+                              <Button variant="secondary" size="sm" onClick={() => setLocking(r)}>
+                                Lock
+                              </Button>
+                              <Button variant="secondary" size="sm" onClick={() => setUnblocking(r)}>
+                                Unblock
+                              </Button>
+                            </>
+                          )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -146,6 +182,29 @@ export function BlockedIps() {
           presets={['Our own uptime or testing tool', 'Blocked by mistake']}
           onConfirm={(why) => void unblock(unblocking, why)}
           onClose={() => setUnblocking(null)}
+        />
+      )}
+
+      {locking && (
+        <ReasonSheet
+          title={`Lock ${locking.ip}?`}
+          effect="The address is blocked for good. Nobody can unblock it until a super admin unlocks it."
+          confirm="Lock"
+          tone="danger"
+          presets={['Repeat attacker', 'Credential stuffing', 'Fraud from this address']}
+          onConfirm={(why) => void setLock(locking, true, why)}
+          onClose={() => setLocking(null)}
+        />
+      )}
+
+      {unlocking && (
+        <ReasonSheet
+          title={`Unlock ${unlocking.ip}?`}
+          effect="The address stays blocked for good, but admins can unblock it again."
+          confirm="Unlock"
+          presets={['Reviewed, may be unblocked', 'Locked by mistake']}
+          onConfirm={(why) => void setLock(unlocking, false, why)}
+          onClose={() => setUnlocking(null)}
         />
       )}
     </div>
