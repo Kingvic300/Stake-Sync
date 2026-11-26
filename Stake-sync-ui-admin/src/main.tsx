@@ -8,10 +8,15 @@ import { LOG_ROLES, FINANCE_ROLES, RISK_ROLES } from './auth/roles'
 import { AppPageSkeleton, AuthSkeleton, ListPageSkeleton } from './components/Skeleton'
 import './index.css'
 import { AdminShell } from './layouts/AdminShell'
-import { lazyPage } from './lib/lazyPage'
+import { lazyPage, reloadForNewBuild } from './lib/lazyPage'
 import { NotFound, RouteError } from './pages/Status'
 import { AdminStoreProvider } from './state/AdminStoreProvider'
 import { ToastProvider } from './toast/ToastProvider'
+
+// A file Vite preloads for a page (not the page itself) went missing after a deploy: reload once.
+window.addEventListener('vite:preloadError', (e) => {
+  if (reloadForNewBuild()) e.preventDefault()
+})
 
 const router = createBrowserRouter([
   { path: '/login', element: lazyPage(() => import('./pages/Login'), 'Login', <AuthSkeleton />), errorElement: <RouteError /> },
