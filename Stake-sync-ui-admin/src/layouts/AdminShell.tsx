@@ -4,6 +4,7 @@ import {
   MessagesSquare,
   Undo2,
   BadgeCheck,
+  CheckCheck,
   Building2,
   Camera,
   ClipboardList,
@@ -145,14 +146,18 @@ function useNav(): { title: string; items: NavItem[] }[] {
 }
 
 /**
- * The bell: every page this role can open, grouped as in the sidebar, with what's waiting on each.
- * The badge is the total waiting across them.
+ * The bell: what's waiting on this role first, then every page it can open, grouped as in the
+ * sidebar. The badge is the total waiting across them.
  */
 function Inbox({ groups }: { groups: { title: string; items: NavItem[] }[] }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
-  const pages = groups.map((g) => ({ title: g.title, pages: g.items.flatMap((n) => n.pages ?? [n]) }))
-  const waiting = pages.reduce((sum, g) => sum + g.pages.reduce((n, p) => n + (p.count ?? 0), 0), 0)
+  const pages = groups.map((g) => ({
+    title: g.title || 'Overview',
+    pages: g.items.flatMap((n) => (n.pages ?? [n]).map((p) => ({ ...p, icon: n.icon }))),
+  }))
+  const pending = pages.flatMap((g) => g.pages.filter((p) => p.count).map((p) => ({ ...p, group: g.title }))).sort((a, b) => (b.count ?? 0) - (a.count ?? 0))
+  const waiting = pending.reduce((n, p) => n + (p.count ?? 0), 0)
 
   useEffect(() => {
     if (!open) return
@@ -170,6 +175,16 @@ function Inbox({ groups }: { groups: { title: string; items: NavItem[] }[] }) {
     }
   }, [open])
 
+  useGSAP(
+    () => {
+      if (!open || !prefersMotion()) return
+      gsap.from('[data-inbox]', { y: -8, scale: 0.98, opacity: 0, duration: 0.2, ease: 'power3.out', transformOrigin: 'top right' })
+    },
+    { scope: ref, dependencies: [open] },
+  )
+
+  const close = () => setOpen(false)
+
   return (
     <div className="relative" ref={ref}>
       <button
@@ -178,28 +193,82 @@ function Inbox({ groups }: { groups: { title: string; items: NavItem[] }[] }) {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="relative grid size-10 place-items-center rounded-full text-slate hover:bg-tile hover:text-ink"
+        className={cx('relative grid size-10 place-items-center rounded-full text-slate hover:bg-tile hover:text-ink', open && 'bg-tile text-ink')}
       >
         <Bell size={20} />
         {waiting > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-ink px-1 text-[11px] font-bold text-surface">
+          <span className="absolute -top-0.5 -right-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-ink px-1 text-[11px] font-bold text-surface ring-2 ring-surface">
             {waiting > 99 ? '99+' : waiting}
           </span>
         )}
       </button>
       {open && (
-        <div role="menu" className="absolute top-12 right-0 z-40 max-h-[70vh] w-80 overflow-y-auto rounded-2xl bg-surface p-1.5 shadow-(--shadow-sheet)">
-          {pages.map((g) => (
-            <div key={g.title || 'Overview'}>
-              <div className="px-3 pt-2 pb-1 text-xs font-semibold tracking-wide text-slate uppercase">{g.title || 'Overview'}</div>
-              {g.pages.map((p) => (
-                <NavLink key={p.to} to={p.to} role="menuitem" onClick={() => setOpen(false)} className="flex items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm hover:bg-tile">
-                  <span className="truncate">{p.label}</span>
-                  {p.count ? <span className="shrink-0 rounded-full bg-ink px-2 py-0.5 text-[11px] font-bold text-surface">{p.count}</span> : null}
-                </NavLink>
+        <div
+          data-inbox
+          role="menu"
+          aria-label="Notifications"
+          className="fixed inset-x-3 top-[4.25rem] z-40 flex max-h-[calc(100dvh-5.5rem)] flex-col overflow-hidden rounded-3xl bg-surface shadow-(--shadow-sheet) ring-1 ring-line sm:absolute sm:inset-x-auto sm:top-12 sm:right-0 sm:w-[23rem] sm:max-h-[min(36rem,75vh)]"
+        >
+          <div className="flex items-baseline justify-between gap-3 border-b border-line px-5 pt-4 pb-3">
+            <h2 className="font-display text-lg font-semibold">Inbox</h2>
+            <span className="text-sm text-slate">{waiting ? `${waiting.toLocaleString('en-US')} waiting` : 'All clear'}</span>
+          </div>
+
+          <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto p-2">
+            {pending.length ? (
+              <ul className="flex flex-col gap-1">
+                {pending.map((p) => (
+                  <li key={p.to}>
+                    <NavLink to={p.to} role="menuitem" onClick={close} className="group flex items-center gap-3 rounded-2xl px-3 py-2.5 hover:bg-ground focus-visible:bg-ground">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-gold-soft text-gold-ink">
+                        <p.icon size={17} aria-hidden />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] font-semibold">{p.label}</span>
+                        <span className="block truncate text-xs text-slate">{p.group}</span>
+                      </span>
+                      <span className="shrink-0 rounded-full bg-ink px-2.5 py-0.5 text-xs font-bold tabular text-surface">{p.count}</span>
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="flex flex-col items-center px-6 py-7 text-center">
+                <span className="grid size-11 place-items-center rounded-full bg-calm-soft text-calm">
+                  <CheckCheck size={20} aria-hidden />
+                </span>
+                <p className="mt-3 font-semibold">Nothing waiting on you</p>
+                <p className="mt-0.5 text-sm text-slate">New disputes, reviews and requests show up here.</p>
+              </div>
+            )}
+
+            <div className="mt-2 border-t border-line pt-2">
+              <div className="px-3 pt-1.5 pb-1 text-xs font-semibold text-slate">Jump to</div>
+              {pages.map((g) => (
+                <div key={g.title} className="mt-1">
+                  <div className="px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wider text-slate/80 uppercase">{g.title}</div>
+                  <ul className="grid grid-cols-2 gap-0.5">
+                    {g.pages.map((p) => (
+                      <li key={p.to} className="min-w-0">
+                        <NavLink
+                          to={p.to}
+                          end={p.to === '/'}
+                          role="menuitem"
+                          onClick={close}
+                          className={({ isActive }) =>
+                            cx('flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm', isActive ? 'bg-tile font-semibold text-ink' : 'text-ink/85 hover:bg-ground hover:text-ink')
+                          }
+                        >
+                          <p.icon size={14} className="shrink-0 text-slate" aria-hidden />
+                          <span className="truncate">{p.label}</span>
+                        </NavLink>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ))}
             </div>
-          ))}
+          </div>
         </div>
       )}
     </div>
