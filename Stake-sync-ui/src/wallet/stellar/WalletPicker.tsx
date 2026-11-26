@@ -57,6 +57,8 @@ function Picker({ onClose }: { onClose: () => void }) {
   const toast = useToast()
   const [wallets, setWallets] = useState<SupportedWallet[] | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  /** The wallet whose last connect failed: its row asks to try again (the error itself shows as a toast). */
+  const [failedId, setFailedId] = useState<string | null>(null)
   const [more, setMore] = useState(false)
   // Each connect attempt's number; a late answer from an attempt that was given up on is ignored.
   const attempt = useRef(0)
@@ -80,6 +82,7 @@ function Picker({ onClose }: { onClose: () => void }) {
     }
     const mine = ++attempt.current
     setBusy(w.id)
+    setFailedId(null)
     let stopWatching = () => {}
     try {
       if (wc) await walletConnectReady()
@@ -99,6 +102,7 @@ function Picker({ onClose }: { onClose: () => void }) {
     } catch (e) {
       if (attempt.current !== mine) return
       toast({ tone: 'error', title: 'Couldn’t connect', body: describeWalletError(e, w.name), inbox: false })
+      setFailedId(w.id)
       setBusy(null)
     } finally {
       stopWatching()
@@ -141,7 +145,7 @@ function Picker({ onClose }: { onClose: () => void }) {
               <ul className="space-y-2">
                 {ready.map((w) => (
                   <li key={w.id}>
-                    <WalletRow wallet={w} recent={recent[0] === w.id} busy={busy === w.id} disabled={!!busy && busy !== w.id} failed={error?.id === w.id} onClick={() => void choose(w)} />
+                    <WalletRow wallet={w} recent={recent[0] === w.id} busy={busy === w.id} disabled={!!busy && busy !== w.id} failed={failedId === w.id} onClick={() => void choose(w)} />
                   </li>
                 ))}
               </ul>

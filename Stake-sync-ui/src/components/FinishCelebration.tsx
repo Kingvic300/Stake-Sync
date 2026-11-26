@@ -2,7 +2,6 @@ import { PartyPopper, Share2, Trophy } from 'lucide-react'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { AuthContext } from '../auth/context'
 import { useInbox } from '../notifications/context'
-import { cx } from '../lib/format'
 import { themeOf } from '../lib/themes'
 
 const CONFETTI = ['#E8336D', '#FFC93C', '#FF8A1F', '#7B3FE4', '#1FB6A8', '#2F80ED', '#7ED321', '#FFD23F']
