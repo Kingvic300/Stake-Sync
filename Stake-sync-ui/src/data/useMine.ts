@@ -14,7 +14,7 @@ export interface MineItem {
 export interface PastItem {
   id: string
   title: string
-  result: 'Completed' | 'Not completed' | 'Out of strikes' | 'Cancelled'
+  result: 'Completed' | 'Not completed' | 'Out of strikes' | 'Cancelled' | 'Settling'
   when: string
   /** Gain (reward) or loss (forfeit) in dollars */
   earned: number
@@ -30,7 +30,11 @@ export function useMine() {
     const active: MineItem[] = []
     const finished: PastItem[] = []
     for (const { challenge: c, participation: p } of src.data) {
-      if (c.status === 'ended' || p.status === 'completed' || p.status === 'failed' || p.status === 'refunded') {
+      // Past its last day counts as ended, even while results settle (dispute window still open).
+      const pastEnd = c.status === 'settling' || (c.status === 'live' && !!c.endsAt && Date.now() >= Date.parse(c.endsAt))
+      if (pastEnd && p.status === 'active') {
+        finished.push({ id: c.id, title: c.title, result: 'Settling', when: month(c.endsAt ?? c.startsAt), earned: 0 })
+      } else if (c.status === 'ended' || p.status === 'completed' || p.status === 'failed' || p.status === 'refunded') {
         const completed = Boolean(p.completed)
         finished.push({
           id: c.id,

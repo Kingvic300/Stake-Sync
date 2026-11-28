@@ -48,15 +48,19 @@ export function InboxProvider({ children }: { children: ReactNode }) {
           // Celebrate a finish once. The first time on a device, existing notices are marked seen, not shown.
           const finishes = r.items.filter((n) => n.kind === 'completed' && n.rank)
           const seen = readSeen()
+          // Keyed by id and by link: the "you finished" notice at the end and the settlement notice two days
+          // later share a link, so one finish celebrates once.
+          const keys = (n: Notice) => [n.id, ...(n.href ? [n.href] : [])]
           if (!seen) {
-            writeSeen(new Set(finishes.map((n) => n.id)))
+            writeSeen(new Set(finishes.flatMap(keys)))
           } else {
-            const fresh = finishes.filter((n) => !seen.has(n.id))
+            const fresh = finishes.filter((n) => !keys(n).some((k) => seen.has(k)))
             if (fresh.length) {
               const next = newestFirst(fresh)[0]
               setFinish(next)
-              writeSeen(new Set([...seen, ...fresh.map((n) => n.id)]))
             }
+            const all = finishes.flatMap(keys)
+            if (all.some((k) => !seen.has(k))) writeSeen(new Set([...seen, ...all]))
           }
           // Keep local entries (toasts recorded this session) that the server doesn't know about.
           setItems((all) => newestFirst([...r.items, ...all.filter((n) => n.id.startsWith('local-'))]).slice(0, 50))

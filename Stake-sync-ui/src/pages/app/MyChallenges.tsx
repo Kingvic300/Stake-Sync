@@ -76,7 +76,7 @@ export function MyChallenges() {
       <Tabs
         label="Challenges"
         tabs={[
-          { id: 'active', label: 'Joined', count: mine ? active.length : undefined },
+          { id: 'active', label: 'Active', count: mine ? active.length : undefined },
           { id: 'hosting', label: 'Hosting', count: hosted.data ? hosted.data.length : undefined },
           { id: 'completed', label: 'Ended', count: mine ? finished.length : undefined },
         ]}
@@ -603,13 +603,17 @@ function Finished({ items }: { items: PastItem[] }) {
             <div className="min-w-0 flex-1">
               <div className="font-semibold">{h.title}</div>
               <div className="text-sm text-slate">
-                {h.result}, {h.when}
+                {h.result === 'Settling' ? 'Results settling, disputes still open' : h.result}, {h.when}
               </div>
             </div>
-            <div className={cx('font-display text-lg font-semibold tabular', h.earned > 0 ? 'text-calm' : h.earned < 0 ? 'text-miss' : 'text-slate')}>
-              {h.earned > 0 ? '+' : h.earned < 0 ? '−' : ''}
-              {cr(Math.abs(h.earned))}
-            </div>
+            {h.result === 'Settling' ? (
+              <div className="text-sm font-semibold text-slate">Pending</div>
+            ) : (
+              <div className={cx('font-display text-lg font-semibold tabular', h.earned > 0 ? 'text-calm' : h.earned < 0 ? 'text-miss' : 'text-slate')}>
+                {h.earned > 0 ? '+' : h.earned < 0 ? '−' : ''}
+                {cr(Math.abs(h.earned))}
+              </div>
+            )}
             </Link>
           </li>
         )
