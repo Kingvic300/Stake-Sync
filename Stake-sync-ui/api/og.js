@@ -10,6 +10,17 @@ const FALLBACK = {
 }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 
+// The app shell barely changes between deploys: keep it while this function instance stays warm.
+let shell = { at: 0, html: null }
+async function appShell(site) {
+  if (shell.html && Date.now() - shell.at < 10 * 60_000) return shell.html
+  const html = await fetch(`${site}/index.html`, { signal: AbortSignal.timeout(3000) })
+    .then((r) => (r.ok ? r.text() : null))
+    .catch(() => null)
+  if (html) shell = { at: Date.now(), html }
+  return html ?? shell.html
+}
+
 export default async function handler(req, res) {
   const raw = typeof req.query.path === 'string' ? req.query.path : '/'
   // vercel.json hands over the page as ?path=; the link's own query (e.g. ?finish= on a finish share)
@@ -23,9 +34,7 @@ export default async function handler(req, res) {
   const site = `${proto}://${host}`
 
   const [page, meta] = await Promise.all([
-    fetch(`${site}/index.html`)
-      .then((r) => (r.ok ? r.text() : null))
-      .catch(() => null),
+    appShell(site),
     API
       ? fetch(`${API}/previews?path=${encodeURIComponent(path)}`, { signal: AbortSignal.timeout(4000) })
           .then((r) => (r.ok ? r.json() : null))
