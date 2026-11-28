@@ -1,3 +1,4 @@
+import { FinishedConfetti } from '../../components/FinishCelebration'
 import { ArrowLeft, BookOpen, CalendarPlus, Check, ClipboardCheck, Lock, MessageCircle, MessageCircleOff, ScrollText, Settings2, TrendingUp, Trophy, UserPlus, Users } from 'lucide-react'
 import { TodayProblems } from '../../components/TodayProblems'
 import { ChallengeChat } from '../../components/ChallengeChat'
@@ -651,8 +652,12 @@ function InCard({ c }: { c: Challenge }) {
       </div>
     )
   }
+  // Over, and you made it: every visit gets confetti.
+  const over = c.status === 'settling' || c.status === 'ended'
+  const made = !!p && (c.mode === 'count' ? (p.count ?? 0) >= (c.targetCount ?? Infinity) : p.days.filter((d) => d.state === 'verified').length >= (c.requiredDays ?? c.durationDays))
   return (
     <div className="rounded-3xl bg-ink p-6 text-white">
+      {over && made && <FinishedConfetti rank={p?.position} />}
       <div className="flex items-center gap-2 text-sm font-semibold text-calm">
         <span className="size-2 rounded-full bg-calm" /> You’re in
       </div>

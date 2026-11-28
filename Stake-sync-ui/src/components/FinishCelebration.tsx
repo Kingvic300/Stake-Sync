@@ -18,7 +18,7 @@ type Piece = { x: number; y: number; vx: number; vy: number; w: number; h: numbe
 const CONFETTI_MS = 60_000
 
 /** Full-screen confetti. Pieces fall, land and pile up along the bottom; after a minute it ends. Top three get a bigger, longer burst. */
-function Confetti({ count, burst, accent }: { count: number; burst: boolean; accent: string }) {
+export function Confetti({ count, burst, accent, ms = CONFETTI_MS }: { count: number; burst: boolean; accent: string; ms?: number }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const palette = [accent, ...CONFETTI]
   useEffect(() => {
@@ -87,14 +87,28 @@ function Confetti({ count, burst, accent }: { count: number; burst: boolean; acc
     const end = window.setTimeout(() => {
       cancelAnimationFrame(raf)
       ctx.clearRect(0, 0, W, H)
-    }, CONFETTI_MS)
+    }, ms)
     return () => {
       cancelAnimationFrame(raf)
       window.clearTimeout(end)
       window.removeEventListener('resize', fit)
     }
-  }, [count, burst, accent])
-  return <canvas ref={ref} aria-hidden className="pointer-events-none fixed inset-0 h-full w-full" />
+  }, [count, burst, accent, ms])
+  return <canvas ref={ref} aria-hidden className="pointer-events-none fixed inset-0 z-[90] h-full w-full" />
+}
+
+/**
+ * Confetti on the page of a challenge you finished, every time you open it once it's over. Skipped
+ * while the finish pop-up is up (it has its own) and for reduced motion.
+ */
+export function FinishedConfetti({ rank }: { rank?: number | null }) {
+  const { finish } = useInbox()
+  const auth = useContext(AuthContext)
+  const theme = themeOf(auth?.session?.theme)
+  const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (finish || reduce) return null
+  const top = !!rank && rank <= 3
+  return <Confetti count={top ? 220 : 140} burst={top} accent={theme.accent} ms={12_000} />
 }
 
 /** The finish pop-up: rank, challenge, confetti. Coloured by the signed-in person's profile theme. */
