@@ -12,7 +12,12 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 export default async function handler(req, res) {
   const raw = typeof req.query.path === 'string' ? req.query.path : '/'
-  const path = raw.startsWith('/') ? raw.slice(0, 300) : '/'
+  // vercel.json hands over the page as ?path=; the link's own query (e.g. ?finish= on a finish share)
+  // arrives as separate params, so put it back on the path.
+  const rest = new URLSearchParams()
+  for (const [k, v] of Object.entries(req.query)) if (k !== 'path' && k !== 'kind' && k !== 'key' && typeof v === 'string') rest.set(k, v)
+  const qs = rest.toString()
+  const path = raw.startsWith('/') ? `${raw}${qs ? `?${qs}` : ''}`.slice(0, 300) : '/'
   const proto = req.headers['x-forwarded-proto'] || 'https'
   const host = req.headers['x-forwarded-host'] || req.headers.host
   const site = `${proto}://${host}`
