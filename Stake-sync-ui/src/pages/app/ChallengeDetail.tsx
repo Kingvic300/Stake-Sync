@@ -1,4 +1,4 @@
-import { FinishedConfetti } from '../../components/FinishCelebration'
+import { FinishedModal } from '../../components/FinishCelebration'
 import { ArrowLeft, BookOpen, CalendarPlus, Check, ClipboardCheck, Lock, MessageCircle, MessageCircleOff, ScrollText, Settings2, TrendingUp, Trophy, UserPlus, Users } from 'lucide-react'
 import { TodayProblems } from '../../components/TodayProblems'
 import { ChallengeChat } from '../../components/ChallengeChat'
@@ -652,12 +652,13 @@ function InCard({ c }: { c: Challenge }) {
       </div>
     )
   }
-  // Over, and you made it: every visit gets confetti.
+  // Over, and you made it: every visit gets the finish pop-up (rank, confetti, share).
+  const pid = (p as (Participation & { participantId?: string }) | null | undefined)?.participantId
   const over = c.status === 'settling' || c.status === 'ended'
   const made = !!p && (c.mode === 'count' ? (p.count ?? 0) >= (c.targetCount ?? Infinity) : p.days.filter((d) => d.state === 'verified').length >= (c.requiredDays ?? c.durationDays))
   return (
     <div className="rounded-3xl bg-ink p-6 text-white">
-      {over && made && <FinishedConfetti rank={p?.position} />}
+      {over && made && p?.position && pid ? <FinishedModal rank={p.position} title={c.title} href={`/c/${c.id}?finish=${pid}`} /> : null}
       <div className="flex items-center gap-2 text-sm font-semibold text-calm">
         <span className="size-2 rounded-full bg-calm" /> You’re in
       </div>
@@ -674,7 +675,6 @@ function InCard({ c }: { c: Challenge }) {
             <span className="text-sm text-white/70">Your stake</span>
             <span className="font-semibold tabular">
               {cr(p.stake, c.creditPool ?? 'welcome')}
-              {c.currency === 'credits' && ' credits'}
             </span>
           </div>
           <div className="mt-3 flex items-center justify-between">

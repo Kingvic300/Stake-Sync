@@ -98,33 +98,32 @@ export function Confetti({ count, burst, accent, ms = CONFETTI_MS }: { count: nu
 }
 
 /**
- * Confetti on the page of a challenge you finished, every time you open it once it's over. Skipped
- * while the finish pop-up is up (it has its own) and for reduced motion.
+ * The finish pop-up on the page of a challenge you finished, every time you open it once it's over.
+ * Skipped while the inbox's own finish pop-up is up, so there's never two.
  */
-export function FinishedConfetti({ rank }: { rank?: number | null }) {
+export function FinishedModal({ rank, title, href }: { rank: number; title: string; href: string }) {
   const { finish } = useInbox()
-  const auth = useContext(AuthContext)
-  const theme = themeOf(auth?.session?.theme)
-  const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (finish || reduce) return null
-  const top = !!rank && rank <= 3
-  return <Confetti count={top ? 220 : 140} burst={top} accent={theme.accent} ms={12_000} />
+  const [open, setOpen] = useState(true)
+  if (finish || !open) return null
+  return <FinishModal rank={rank} challenge={title} href={href} onClose={() => setOpen(false)} />
 }
 
 /** The finish pop-up: rank, challenge, confetti. Coloured by the signed-in person's profile theme. */
 export function FinishCelebration() {
   const { finish, dismissFinish } = useInbox()
+  if (!finish || !finish.rank) return null
+  return <FinishModal rank={finish.rank} challenge={finish.title.replace(/^You completed /, '')} href={finish.href ?? '/'} onClose={dismissFinish} />
+}
+
+function FinishModal({ rank, challenge, href, onClose }: { rank: number; challenge: string; href: string; onClose: () => void }) {
   const auth = useContext(AuthContext)
   const theme = themeOf(auth?.session?.theme)
   const [copied, setCopied] = useState(false)
-  if (!finish || !finish.rank) return null
-  const rank = finish.rank
   const top = rank <= 3
-  const challenge = finish.title.replace(/^You completed /, '')
   const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   // The finish link: the challenge page with this placing, so its preview shows the rank and name.
-  const link = `${window.location.origin}${finish.href}`
+  const link = `${window.location.origin}${href}`
   const text = `I finished ${ordinal(rank)} in ${challenge} on Stake-Sync`
 
   const share = async () => {
@@ -157,7 +156,7 @@ export function FinishCelebration() {
         <p className="relative mt-1 text-white/75">in {challenge}</p>
 
         <div className="relative mt-7 grid grid-cols-2 gap-3">
-          <a href={finish.href} onClick={dismissFinish} className="rounded-full border border-white/35 px-4 py-3 text-center font-semibold hover:bg-white/10">
+          <a href={href} onClick={onClose} className="rounded-full border border-white/35 px-4 py-3 text-center font-semibold hover:bg-white/10">
             Details
           </a>
           <button type="button" onClick={() => void share()} className="flex items-center justify-center gap-2 rounded-full bg-white px-4 py-3 font-semibold text-ink hover:brightness-95">
@@ -167,7 +166,7 @@ export function FinishCelebration() {
         <p className="relative mt-4 truncate rounded-full bg-white/10 px-4 py-2 text-xs text-white/80" title={link}>
           {copied ? 'Link copied. Paste it anywhere.' : link}
         </p>
-        <button type="button" onClick={dismissFinish} className="relative mt-3 text-sm text-white/70 hover:text-white">
+        <button type="button" onClick={onClose} className="relative mt-3 text-sm text-white/70 hover:text-white">
           Close
         </button>
       </div>
