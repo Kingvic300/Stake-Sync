@@ -658,7 +658,17 @@ function InCard({ c }: { c: Challenge }) {
   const made = !!p && (c.mode === 'count' ? (p.count ?? 0) >= (c.targetCount ?? Infinity) : p.days.filter((d) => d.state === 'verified').length >= (c.requiredDays ?? c.durationDays))
   return (
     <div className="rounded-3xl bg-ink p-6 text-white">
-      {over && made && p?.position && pid ? <FinishedModal rank={p.position} title={c.title} href={`/c/${c.id}?finish=${pid}`} /> : null}
+      {over && made && p?.position && pid ? <FinishedModal
+          rank={p.position}
+          title={c.title}
+          href={`/c/${c.id}?finish=${pid}`}
+          details={{
+            bannerUrl: (c as Challenge & { bannerUrl?: string | null }).bannerUrl,
+            days: c.mode === 'count' ? undefined : p.days,
+            people: c.participants,
+            note: c.currency === 'credits' && p.stake > 0 ? (c.status === 'ended' ? 'Results are final' : `Your ${cr(p.stake, c.creditPool ?? 'welcome')} stake is back; winnings follow once disputes close`) : undefined,
+          }}
+        /> : null}
       <div className="flex items-center gap-2 text-sm font-semibold text-calm">
         <span className="size-2 rounded-full bg-calm" /> You’re in
       </div>

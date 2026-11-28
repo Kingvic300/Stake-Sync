@@ -1,4 +1,7 @@
-import { PartyPopper, Share2, Trophy } from 'lucide-react'
+import { Check, Copy, Share2, Trophy, X } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { DayGrid } from './DayGrid'
+import type { DayRecord } from '../data/types'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { AuthContext } from '../auth/context'
 import { useInbox } from '../notifications/context'
@@ -101,11 +104,11 @@ export function Confetti({ count, burst, accent, ms = CONFETTI_MS }: { count: nu
  * The finish pop-up on the page of a challenge you finished, every time you open it once it's over.
  * Skipped while the inbox's own finish pop-up is up, so there's never two.
  */
-export function FinishedModal({ rank, title, href }: { rank: number; title: string; href: string }) {
+export function FinishedModal({ rank, title, href, details }: { rank: number; title: string; href: string; details?: FinishDetails }) {
   const { finish } = useInbox()
   const [open, setOpen] = useState(true)
   if (finish || !open) return null
-  return <FinishModal rank={rank} challenge={title} href={href} onClose={() => setOpen(false)} />
+  return <FinishModal rank={rank} challenge={title} href={href} details={details} onClose={() => setOpen(false)} />
 }
 
 /** The finish pop-up: rank, challenge, confetti. Coloured by the signed-in person's profile theme. */
@@ -115,17 +118,49 @@ export function FinishCelebration() {
   return <FinishModal rank={finish.rank} challenge={finish.title.replace(/^You completed /, '')} href={finish.href ?? '/'} onClose={dismissFinish} />
 }
 
-function FinishModal({ rank, challenge, href, onClose }: { rank: number; challenge: string; href: string; onClose: () => void }) {
+export interface FinishDetails {
+  /** The challenge banner, shown across the top */
+  bannerUrl?: string | null
+  /** Your days, drawn as the app's own tiles */
+  days?: DayRecord[]
+  /** Everyone who took part */
+  people?: number
+  /** e.g. "10 credits back in your balance" */
+  note?: string
+}
+
+function FinishModal({ rank, challenge, href, onClose, details }: { rank: number; challenge: string; href: string; onClose: () => void; details?: FinishDetails }) {
   const auth = useContext(AuthContext)
   const theme = themeOf(auth?.session?.theme)
   const [copied, setCopied] = useState(false)
+  const closeRef = useRef<HTMLButtonElement>(null)
   const top = rank <= 3
   const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const onPage = typeof window !== 'undefined' && window.location.pathname === href.split('?')[0]
+  const verified = details?.days?.filter((d) => d.state === 'verified').length ?? 0
+  const suffix = ordinal(rank).slice(String(rank).length)
 
   // The finish link: the challenge page with this placing, so its preview shows the rank and name.
   const link = `${window.location.origin}${href}`
   const text = `I finished ${ordinal(rank)} in ${challenge} on Stake-Sync`
 
+  // Focus lands on Close once; Escape closes. The latest onClose is read from a ref, so re-renders don't refocus.
+  const onCloseRef = useRef(onClose)
+  useEffect(() => {
+    onCloseRef.current = onClose
+  })
+  useEffect(() => {
+    closeRef.current?.focus()
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onCloseRef.current()
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [])
+
+  const copy = async () => {
+    await navigator.clipboard?.writeText(link).catch(() => undefined)
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 2000)
+  }
   const share = async () => {
     if (navigator.share) {
       await navigator.share({ text, url: link }).catch(() => undefined)
@@ -135,41 +170,62 @@ function FinishModal({ rank, challenge, href, onClose }: { rank: number; challen
     setCopied(true)
   }
 
-  return (
-    <div role="dialog" aria-modal="true" aria-label="Challenge finished" className="fixed inset-0 z-[100] grid place-items-center bg-ink/70 p-4 backdrop-blur-sm">
-      {!reduce && <Confetti count={top ? 260 : 140} burst={top} accent={theme.accent} />}
-      <div className="relative w-full max-w-sm rounded-3xl p-7 text-center text-white shadow-(--shadow-sheet)" style={{ background: theme.bg }}>
-        {top && (
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 -top-24 mx-auto h-64 w-64 rounded-full"
-            style={{ background: `radial-gradient(circle, ${theme.accent} 0%, transparent 70%)`, opacity: 0.55 }}
-          />
-        )}
-        <div className="relative mx-auto grid size-28 place-items-center rounded-full bg-white/15 ring-2 ring-white/25">
-          {top ? <Trophy size={64} aria-hidden style={{ color: theme.accent }} /> : <PartyPopper size={56} aria-hidden style={{ color: theme.accent }} />}
-        </div>
-        <p className="relative mt-5 font-display text-4xl font-bold" style={{ color: theme.accent }}>
-          {rank === 1 ? 'YOU WON' : top ? `YOU PLACED ${ordinal(rank).toUpperCase()}` : 'YOU FINISHED'}
-        </p>
-        <p className="relative mt-2 text-lg font-semibold">{top ? `${ordinal(rank)} place` : `Finished ${ordinal(rank)}`}</p>
-        <p className="relative mt-1 text-white/75">in {challenge}</p>
-
-        <div className="relative mt-7 grid grid-cols-2 gap-3">
-          <a href={href} onClick={onClose} className="rounded-full border border-white/35 px-4 py-3 text-center font-semibold hover:bg-white/10">
-            Details
-          </a>
-          <button type="button" onClick={() => void share()} className="flex items-center justify-center gap-2 rounded-full bg-white px-4 py-3 font-semibold text-ink hover:brightness-95">
-            <Share2 size={16} aria-hidden /> Show off
+  // Portalled to <body>: inside the page's sticky sidebar the overlay would sit under the header.
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-labelledby="finish-title" className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto bg-ink/60 p-4 backdrop-blur-[2px]" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      {!reduce && <Confetti count={top ? 260 : 160} burst accent={theme.accent} />}
+      <div className="finish-card relative w-full max-w-[26rem] overflow-hidden rounded-[1.75rem] bg-surface text-ink shadow-(--shadow-sheet) ring-1 ring-line">
+        <div className="relative h-28 bg-ink sm:h-32">
+          {details?.bannerUrl ? <img src={details.bannerUrl} alt="" className="h-full w-full object-cover" /> : <div className="h-full w-full" style={{ background: `linear-gradient(120deg, ${theme.bg}, ${theme.accent})` }} />}
+          <button ref={closeRef} type="button" onClick={onClose} aria-label="Close" className="absolute top-3 right-3 grid size-9 place-items-center rounded-full bg-black/45 text-white backdrop-blur hover:bg-black/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+            <X size={18} aria-hidden />
           </button>
+          <span className={`absolute -bottom-7 left-6 grid size-14 place-items-center rounded-2xl ring-4 ring-surface ${top ? 'bg-gold text-ink' : 'bg-cobalt text-white'}`}>
+            {top ? <Trophy size={26} aria-hidden /> : <Check size={28} strokeWidth={3} aria-hidden />}
+          </span>
         </div>
-        <p className="relative mt-4 truncate rounded-full bg-white/10 px-4 py-2 text-xs text-white/80" title={link}>
-          {copied ? 'Link copied. Paste it anywhere.' : link}
-        </p>
-        <button type="button" onClick={onClose} className="relative mt-3 text-sm text-white/70 hover:text-white">
-          Close
-        </button>
+
+        <div className="px-6 pt-10 pb-6">
+          <p className="flex items-start font-display leading-none font-bold tracking-tight tabular">
+            <span className="text-[5.5rem]">{rank}</span>
+            <span className="mt-2 ml-1 text-3xl text-slate">{suffix}</span>
+            {details?.people ? <span className="mt-auto mb-3 ml-3 text-base font-semibold tracking-normal text-slate">of {details.people.toLocaleString('en-US')}</span> : null}
+          </p>
+          <h2 id="finish-title" className="mt-3 text-xl leading-snug font-bold text-balance">
+            {rank === 1 ? 'You won ' : 'You finished '}
+            {challenge}
+          </h2>
+
+          {details?.days?.length ? (
+            <div className="mt-5">
+              <DayGrid days={details.days} today={details.days.length} size="sm" columns={Math.min(details.days.length, 15)} />
+              <p className="mt-2 text-sm text-slate">
+                {verified} of {details.days.length} days verified{details.note ? `. ${details.note}` : ''}
+              </p>
+            </div>
+          ) : details?.note ? (
+            <p className="mt-3 text-sm text-slate">{details.note}</p>
+          ) : null}
+
+          <button type="button" onClick={() => void share()} className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-cobalt font-semibold text-white hover:bg-cobalt-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt">
+            <Share2 size={17} aria-hidden /> Share your finish
+          </button>
+          <div className="mt-2.5 flex h-11 items-center gap-2 rounded-full bg-ground pr-1.5 pl-4 ring-1 ring-line">
+            <span className="min-w-0 flex-1 truncate text-sm text-slate" title={link}>
+              {link.replace(/^https?:\/\//, '')}
+            </span>
+            <button type="button" onClick={() => void copy()} className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-surface px-3 text-sm font-semibold ring-1 ring-line hover:ring-slate focus-visible:outline-2 focus-visible:outline-cobalt" aria-live="polite">
+              {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />} {copied ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+          {!onPage && (
+            <a href={href} onClick={onClose} className="mt-4 block text-center text-sm font-semibold text-slate hover:text-ink">
+              Open the challenge
+            </a>
+          )}
+        </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
