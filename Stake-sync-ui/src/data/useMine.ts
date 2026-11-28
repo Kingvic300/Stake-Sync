@@ -18,6 +18,9 @@ export interface PastItem {
   when: string
   /** Gain (reward) or loss (forfeit) in dollars */
   earned: number
+  /** Settling, and you'd already made it: a credit stake is back, winnings follow. */
+  madeIt?: boolean
+  credits?: boolean
 }
 
 const month = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
@@ -33,7 +36,8 @@ export function useMine() {
       // Past its last day counts as ended, even while results settle (dispute window still open).
       const pastEnd = c.status === 'settling' || (c.status === 'live' && !!c.endsAt && Date.now() >= Date.parse(c.endsAt))
       if (pastEnd && p.status === 'active') {
-        finished.push({ id: c.id, title: c.title, result: 'Settling', when: month(c.endsAt ?? c.startsAt), earned: 0 })
+        const madeIt = c.mode === 'count' ? (p.count ?? 0) >= (c.targetCount ?? Infinity) : p.days.filter((d) => d.state === 'verified').length >= (c.requiredDays ?? c.durationDays)
+        finished.push({ id: c.id, title: c.title, result: 'Settling', when: month(c.endsAt ?? c.startsAt), earned: 0, madeIt, credits: c.currency === 'credits' })
       } else if (c.status === 'ended' || p.status === 'completed' || p.status === 'failed' || p.status === 'refunded') {
         const completed = Boolean(p.completed)
         finished.push({

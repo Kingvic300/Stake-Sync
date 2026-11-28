@@ -593,7 +593,7 @@ function Finished({ items }: { items: PastItem[] }) {
   return (
     <ul className="mt-6 divide-y divide-line overflow-hidden rounded-3xl bg-surface">
       {items.map((h) => {
-        const ok = h.result === 'Completed'
+        const ok = h.result === 'Completed' || !!h.madeIt
         return (
           <li key={h.id}>
             <Link to={`/c/${h.id}`} className="flex items-center gap-4 px-5 py-4 transition-colors hover:bg-ground sm:px-7">
@@ -603,11 +603,11 @@ function Finished({ items }: { items: PastItem[] }) {
             <div className="min-w-0 flex-1">
               <div className="font-semibold">{h.title}</div>
               <div className="text-sm text-slate">
-                {h.result === 'Settling' ? 'Results settling, disputes still open' : h.result}, {h.when}
+                {h.result === 'Settling' ? (h.madeIt ? (h.credits ? 'Completed. Stake back; winnings once disputes close' : 'Completed. Results final once disputes close') : 'Results settling, disputes still open') : h.result}, {h.when}
               </div>
             </div>
             {h.result === 'Settling' ? (
-              <div className="text-sm font-semibold text-slate">Pending</div>
+              <div className={cx('text-sm font-semibold', h.madeIt ? 'text-calm' : 'text-slate')}>{h.madeIt ? (h.credits ? 'Stake back' : 'Completed') : 'Pending'}</div>
             ) : (
               <div className={cx('font-display text-lg font-semibold tabular', h.earned > 0 ? 'text-calm' : h.earned < 0 ? 'text-miss' : 'text-slate')}>
                 {h.earned > 0 ? '+' : h.earned < 0 ? '−' : ''}
