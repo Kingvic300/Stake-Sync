@@ -19,8 +19,8 @@
   --color-strike: #e5484d;
   --color-amber: #f5a524;
   --color-mint: #1f9d6b;
-  --color-sol-green: #14f195;
-  --color-sol-purple: #9945ff;
+  --color-chain-gold: #fdda24;
+  --color-chain-lilac: #b7ace8;
 }
 
 html,
@@ -150,10 +150,10 @@ body.scroll-mode {
   }
 }
 
-.sol-border {
+.chain-border {
   background:
     linear-gradient(var(--color-navy-2), var(--color-navy-2)) padding-box,
-    linear-gradient(135deg, var(--color-sol-purple), var(--color-brand), var(--color-sol-green)) border-box;
+    linear-gradient(135deg, var(--color-chain-lilac), var(--color-brand), var(--color-chain-gold)) border-box;
   border: 2px solid transparent;
 }
 

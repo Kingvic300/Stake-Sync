@@ -6,7 +6,7 @@ import S03Solution from './S03Solution'
 import S04Create from './S04Create'
 import S05HowItWorks from './S05HowItWorks'
 import S06Together from './S06Together'
-import S07Solana from './S07Solana'
+import S07Stellar from './S07Stellar'
 import S08Business from './S08Business'
 import S09Demo from './S09Demo'
 import S10Vision from './S10Vision'
@@ -59,9 +59,9 @@ export const SLIDES: SlideMeta[] = [
   {
     title: 'Verification off-chain. Settlement on-chain.',
     theme: 'dark',
-    Component: S07Solana,
+    Component: S07Stellar,
     notes:
-      'Be precise: Solana does not verify GitHub or LeetCode. Our backend verifies and records results; the escrow program holds USDC, enforces capped fees and settles. Funds move between users’ own wallets and the vault.',
+      'Be precise: Stellar does not verify GitHub or LeetCode. Our backend verifies and records results; the Soroban escrow contract holds USDC, enforces capped fees and settles. Funds move between users’ own wallets and the vault.',
   },
   {
     title: 'A sustainable platform for accountability.',
@@ -75,13 +75,13 @@ export const SLIDES: SlideMeta[] = [
     theme: 'dark',
     Component: S09Demo,
     notes:
-      'Open stake-sync-ui.vercel.app. If the network fails, click the six demo steps (or press Up/Down) to walk through the screenshots. Everything runs on Devnet with test funds.',
+      'Open stake-sync-ui.vercel.app. If the network fails, click the six demo steps (or press Up/Down) to walk through the screenshots. Everything runs on Stellar mainnet with real USDC.',
   },
   {
     title: 'Make consistency worth something.',
     theme: 'light',
     Component: S10Vision,
     notes:
-      'Target audiences, a realistic path to adoption, and an honest status: built and on Devnet, motivation from our own experience, validation still ahead. Invite everyone to scan the QR code and try it.',
+      'Target audiences, a realistic path to adoption, and an honest status: built and live on Stellar mainnet, motivation from our own experience, validation still ahead. Invite everyone to scan the QR code and try it.',
   },
 ]

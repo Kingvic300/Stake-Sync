@@ -92,7 +92,7 @@ export function DarkBackdrop({ glow = 'right' }: { glow?: 'right' | 'left' | 'ce
   return (
     <div className="pointer-events-none absolute inset-0" aria-hidden="true">
       <div className={`absolute ${pos} h-[900px] w-[1100px] rounded-full bg-brand/25 blur-[160px]`} />
-      <div className="absolute bottom-[-30%] left-[10%] h-[600px] w-[800px] rounded-full bg-sol-purple/10 blur-[160px]" />
+      <div className="absolute bottom-[-30%] left-[10%] h-[600px] w-[800px] rounded-full bg-chain-lilac/10 blur-[160px]" />
       <div className="bg-grid-dark absolute inset-0" />
       <div className="absolute left-0 right-0 top-[118px] h-px overflow-hidden">
         <div className="glow-sweep h-px w-1/2" />

@@ -74,7 +74,7 @@ export default function S10Vision() {
                 </ol>
               </div>
               <div className="rounded-[18px] border border-dashed border-[#c7cdd8] p-5 text-[18px] leading-[1.45] text-muted">
-                <b className="font-semibold text-ink">Where we are:</b> the product is built and running on Devnet. Our
+                <b className="font-semibold text-ink">Where we are:</b> the product is built and live on Stellar mainnet. Our
                 own experience explains why we started; it isn’t market proof. Next we validate with real cohorts.
               </div>
             </div>

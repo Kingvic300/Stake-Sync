@@ -32,7 +32,7 @@ export default function S05HowItWorks() {
         <div className="relative mt-16">
           <div className="absolute left-[8%] right-[8%] top-[37px] h-[2px] text-brand-glow/60" aria-hidden="true">
             <div className="flow-line h-full w-full" />
-            <div className="travel-dot absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sol-green shadow-[0_0_20px_6px_rgba(20,241,149,0.6)]" />
+            <div className="travel-dot absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-chain-gold shadow-[0_0_20px_6px_rgba(253,218,36,0.6)]" />
           </div>
           <ol className="relative grid grid-cols-5 gap-7">
             {STAGES.map(({ icon: Icon, title, line }, i) => (
@@ -71,7 +71,7 @@ export default function S05HowItWorks() {
             ))}
           </div>
           <div className="mt-5 flex items-center gap-3 text-[19px] text-white/60">
-            <CircleCheckBig size={20} className="shrink-0 text-sol-green" />
+            <CircleCheckBig size={20} className="shrink-0 text-chain-gold" />
             Payouts depend on results and are never guaranteed. A day only counts as missed when the source
             confirms it; provider outages protect the day, and every miss can be disputed.
           </div>

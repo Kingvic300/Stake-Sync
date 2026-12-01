@@ -16,12 +16,12 @@ const OFFCHAIN: Node[] = [
 
 const ESCROW: Node = {
   icon: LockKeyhole,
-  title: 'Solana escrow program',
+  title: 'Stellar escrow contract',
   items: ['One USDC vault per challenge', 'Fee rules with hard caps', 'Settlement after disputes close', 'Claims to finishers’ wallets'],
 }
 
 const BENEFITS: { icon: LucideIcon; title: string; line: string }[] = [
-  { icon: Landmark, title: 'Program-controlled vaults', line: 'Stakes sit in a vault the program owns. Nobody at Stake-Sync can withdraw from it.' },
+  { icon: Landmark, title: 'Contract-controlled vaults', line: 'Stakes sit in a vault the contract owns. Nobody at Stake-Sync can withdraw from it.' },
   { icon: FileCode2, title: 'Rules enforced in code', line: 'Fees are fixed per challenge and capped on-chain. No backend change can take more.' },
   { icon: Eye, title: 'Transparent settlement', line: 'Every payout is an on-chain transaction anyone can inspect.' },
   { icon: Zap, title: 'Practical for small stakes', line: 'Low transaction costs make everyday USDC commitments workable.' },
@@ -57,7 +57,7 @@ function Arrow({ label }: { label?: string }) {
       <div className="flow-line h-[2px] w-full" />
       <ArrowRight size={18} className="absolute -right-1.5" />
       {label && (
-        <span className="absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap text-[15px] font-semibold uppercase tracking-[0.12em] text-sol-green">
+        <span className="absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap text-[15px] font-semibold uppercase tracking-[0.12em] text-chain-gold">
           {label}
         </span>
       )}
@@ -65,24 +65,24 @@ function Arrow({ label }: { label?: string }) {
   )
 }
 
-export default function S07Solana() {
+export default function S07Stellar() {
   return (
-    <SlideShell theme="dark" number={7} label="Why Solana">
+    <SlideShell theme="dark" number={7} label="Why Stellar">
       <div className="flex h-full flex-col">
         <div className="flex items-end justify-between gap-16">
           <Reveal>
-            <Kicker dark>Why Solana?</Kicker>
+            <Kicker dark>Why Stellar?</Kicker>
             <h2 className="font-display text-[76px] font-bold leading-[1.02] tracking-[-0.028em]">
               Verification off-chain.
               <br />
-              <span className="bg-gradient-to-r from-[#b48cff] via-brand-glow to-sol-green bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-[#b48cff] via-brand-glow to-chain-gold bg-clip-text text-transparent">
                 Settlement on-chain.
               </span>
             </h2>
           </Reveal>
           <Reveal delay={0.1} className="w-[620px] pb-2">
             <p className="text-[23px] leading-[1.45] text-white/65">
-              Solana doesn’t check your GitHub. Stake-Sync’s backend verifies activity, and the escrow program
+              Stellar doesn’t check your GitHub. Stake-Sync’s backend verifies activity, and the Soroban escrow contract
               settles the money from the recorded results.
             </p>
           </Reveal>
@@ -112,9 +112,9 @@ export default function S07Solana() {
             <Arrow label="Results" />
           </div>
           <Reveal delay={0.6} className="w-[420px] shrink-0">
-            <div className="sol-border relative h-full rounded-[26px] px-6 pb-6 pt-12 shadow-[0_0_80px_-10px_rgba(153,69,255,0.45)]">
-              <span className="absolute left-6 top-4 text-[15px] font-semibold uppercase tracking-[0.16em] text-sol-green">
-                On-chain · Solana
+            <div className="chain-border relative h-full rounded-[26px] px-6 pb-6 pt-12 shadow-[0_0_80px_-10px_rgba(183,172,232,0.45)]">
+              <span className="absolute left-6 top-4 text-[15px] font-semibold uppercase tracking-[0.16em] text-chain-gold">
+                On-chain · Stellar
               </span>
               <NodeCard node={ESCROW} delay={0.65} />
             </div>
@@ -122,7 +122,7 @@ export default function S07Solana() {
         </div>
         <Reveal delay={0.75}>
           <div className="mt-3 flex items-center justify-end gap-3 pr-2 text-[17px] text-white/55">
-            <span className="h-px w-24 bg-gradient-to-r from-transparent to-sol-green/70" />
+            <span className="h-px w-24 bg-gradient-to-r from-transparent to-chain-gold/70" />
             USDC moves directly between each user’s own wallet and the challenge vault: stakes in, claims out.
           </div>
         </Reveal>
@@ -132,7 +132,7 @@ export default function S07Solana() {
             <Reveal key={title} delay={0.85 + i * 0.08}>
               <div className="h-full rounded-[20px] border border-white/10 bg-white/[0.04] p-6">
                 <div className="flex items-center gap-3 text-[21px] font-semibold">
-                  <Icon size={21} className="text-sol-green" /> {title}
+                  <Icon size={21} className="text-chain-gold" /> {title}
                 </div>
                 <p className="mt-2 text-[18px] leading-[1.4] text-white/60">{line}</p>
               </div>

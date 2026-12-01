@@ -15,7 +15,7 @@ const FEES = [
     color: 'text-[#9a6200]',
     bg: 'bg-[#fff1d6]',
     title: 'Platform share of forfeits',
-    line: 'Of forfeited stakes and penalties. The other 40% is split equally among finishers. Capped at 60% by the program.',
+    line: 'Of forfeited stakes and penalties. The other 40% is split equally among finishers. Capped at 60% by the contract.',
   },
   {
     big: '0%',
@@ -39,7 +39,7 @@ export default function S08Business() {
     <SlideShell theme="light" number={8} label="Business model">
       <div className="flex h-full flex-col">
         <Reveal>
-          <Kicker>Business model · live in the escrow program today</Kicker>
+          <Kicker>Business model · live in the escrow contract today</Kicker>
           <Headline className="text-[76px]">A sustainable platform for accountability.</Headline>
         </Reveal>
 

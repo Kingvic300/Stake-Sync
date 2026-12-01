@@ -57,7 +57,7 @@ export default function S09Demo() {
               <ArrowUpRight size={30} className="transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
             </a>
             <div className="mt-4 flex items-center gap-2 text-[18px] text-amber">
-              <FlaskConical size={19} /> Running on Solana Devnet with test funds, not mainnet.
+              <FlaskConical size={19} /> Live on Stellar mainnet with real USDC.
             </div>
           </Reveal>
 
@@ -107,7 +107,7 @@ export default function S09Demo() {
             </AnimatePresence>
             <div className="mt-5 flex items-center justify-between text-[19px]">
               <span className="text-white/75">{cur.caption}</span>
-              <span className="shrink-0 pl-6 text-[15px] uppercase tracking-[0.14em] text-white/40">Screenshot · Devnet</span>
+              <span className="shrink-0 pl-6 text-[15px] uppercase tracking-[0.14em] text-white/40">Screenshot</span>
             </div>
           </div>
         </Reveal>

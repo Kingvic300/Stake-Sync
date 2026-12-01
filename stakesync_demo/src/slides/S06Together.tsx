@@ -24,7 +24,7 @@ export default function S06Together() {
           </Reveal>
           <div className="relative mt-10 flex-1">
             <Reveal delay={0.15} y={40} className="w-[880px]">
-              <BrowserFrame src={SCREENS.dashboard} alt="Stake-Sync signed-in dashboard on Devnet" />
+              <BrowserFrame src={SCREENS.dashboard} alt="Stake-Sync signed-in dashboard" />
             </Reveal>
             <Reveal delay={0.4} y={40} className="absolute bottom-[-40px] right-0 w-[400px]">
               <div className="overflow-hidden rounded-[22px] shadow-[0_40px_90px_-20px_rgba(18,22,32,0.5)] ring-4 ring-white">

@@ -143,14 +143,14 @@ export default function S01Opening() {
             <LogoMark size={76} className="rounded-[19px] ring-1 ring-white/20" />
             <div>
               <div className="font-display text-[46px] font-bold leading-none tracking-[-0.02em]">Stake-Sync</div>
-              <div className="mt-2 text-[19px] text-white/55">Accountability challenges, settled on Solana</div>
+              <div className="mt-2 text-[19px] text-white/55">Accountability challenges, settled on Stellar</div>
             </div>
           </Reveal>
           <h1 className="font-display text-[120px] font-extrabold leading-[0.98] tracking-[-0.03em]">
             <Reveal delay={0.15}>Commit to it.</Reveal>
             <Reveal delay={0.3}>Prove it.</Reveal>
             <Reveal delay={0.45}>
-              <span className="bg-gradient-to-r from-brand-glow via-[#8fa6ff] to-sol-green bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-brand-glow via-[#8fa6ff] to-chain-gold bg-clip-text text-transparent">
                 Get paid for it.
               </span>
             </Reveal>
@@ -163,7 +163,7 @@ export default function S01Opening() {
           </Reveal>
           <Reveal delay={0.8} className="mt-10 flex items-center gap-6 text-[19px] text-white/55">
             <span className="flex items-center gap-2">
-              <ShieldCheck size={20} className="text-sol-green" /> Stakes held by a Solana escrow program
+              <ShieldCheck size={20} className="text-chain-gold" /> Stakes held by a Stellar escrow contract
             </span>
             <span className="h-5 w-px bg-white/20" />
             <span>{LIVE_HOST}</span>
