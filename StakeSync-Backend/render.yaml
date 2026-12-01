@@ -1,0 +1,111 @@
+# Render Blueprint: Dashboard > New > Blueprint > pick this repo. Render asks for every value marked
+# `sync: false` (secrets and keys); see the setup guide for where each one comes from.
+# Starter (always on) is required: the free plan sleeps after 15 minutes, which stops verification,
+# settlement and the other background jobs.
+services:
+  - type: web
+    name: stakesync-api
+    runtime: node
+    plan: starter
+    region: frankfurt # closest Render region to West Africa
+    branch: main
+    # Dev dependencies (Nest CLI, TypeScript) are needed to build even though NODE_ENV is production.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: node dist/main
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      # Render sits behind Cloudflare: the visitor's real IP is in this header (rate limits, logs, risk).
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
+      # Migrations run on boot; never sync the schema in production.
+      - key: DB_SYNC
+        value: "false"
+      - key: DATABASE_URL
+        sync: false
+
+      # Where the apps live
+      - key: APP_URL
+        value: https://usestakesync.xyz
+      - key: ADMIN_URL
+        value: https://admin.usestakesync.xyz
+      - key: CORS_ORIGINS
+        value: https://usestakesync.xyz,https://www.usestakesync.xyz,https://admin.usestakesync.xyz
+      - key: API_URL
+        sync: false # e.g. https://stakesync-api.onrender.com (no trailing slash, no /api)
+
+      # Secrets Render generates for you (random, 256-bit, base64)
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ENCRYPTION_KEY
+        generateValue: true
+      - key: WALLET_AUTH_PRIVATE_KEY
+        sync: false
+
+      # Admin safety
+      - key: ADMIN_REQUIRE_2FA
+        value: "true"
+      - key: ADMIN_IP_ALLOWLIST
+        sync: false
+
+      # Sign-in and connections
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
+      - key: WAKATIME_CLIENT_ID
+        sync: false
+      - key: WAKATIME_CLIENT_SECRET
+        sync: false
+
+      # Solana
+      - key: SOLANA_CLUSTER
+        value: mainnet-beta
+      - key: SOLANA_RPC_URL
+        sync: false
+      - key: SOLANA_WS_URL
+        sync: false
+      - key: TREASURY_WALLET
+        sync: false
+      # Buy credits with USDC on Stellar (treasury multisig + per-person memo). Read-only: no secret.
+      - key: STELLAR_DEPOSIT_ACCOUNT
+        value: GCBTZNFG23ZGMFRFQFAS3ZZD4C4767GFBHZG7XBAR3OE5PZOECED2YGX
+      # Stellar escrow (the chain is set in code). Platform pays network fees: keep ~30 XLM in it.
+      - key: STELLAR_PLATFORM_SECRET
+        sync: false
+      - key: STELLAR_VERIFIER_SECRET
+        sync: false
+      - key: PLATFORM_SECRET_KEY
+        sync: false
+      - key: VERIFIER_SECRET_KEY
+        sync: false
+      # Only one instance may run the chain jobs (see backend issue #2)
+      - key: CHAIN_WORKERS
+        value: "true"
+      # Never false on the deployed API: it stops challenge starts, day checks and settlement.
+      - key: SCHEDULED_JOBS
+        value: "true"
+
+      # Email and push
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false # e.g. Stake-Sync <hello@yourdomain.com>, a sender verified in Brevo
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+
+      # Uploads (Cloudinary free plan). Render's disk is wiped on every deploy, so production needs this.
+      - key: CLOUDINARY_URL
+        sync: false # cloudinary://API_KEY:API_SECRET@CLOUD_NAME
