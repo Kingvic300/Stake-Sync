@@ -1,0 +1,617 @@
+import { ArrowDownLeft, ArrowUpRight, Ban, Check, ChevronRight, Coins, HandCoins, Landmark, Lock, Plus, Repeat2, Trophy, Wallet as WalletIcon } from 'lucide-react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { useAuth } from '../../auth/context'
+import { AddMoneySheet } from '../../components/AddMoneySheet'
+import { BuyCreditsSheet } from '../../components/BuyCreditsSheet'
+import { CreditPill } from '../../components/CreditKind'
+import type { Challenge, Participation } from '../../data/types'
+import { CREDIT_KINDS } from '../../lib/creditKinds'
+import { CashOutSheet } from '../../components/CashOutSheet'
+import { CreditRequestSheet, CreditRequestStatus } from '../../components/CreditRequest'
+import { useCreditRequests } from '../../lib/creditRequests'
+import { Sheet } from '../../components/Sheet'
+import { Bone, WalletSkeleton } from '../../components/Skeleton'
+import { Button, Field, PageHeader } from '../../components/ui'
+import { useMine } from '../../data/useMine'
+import { useApiData } from '../../lib/useApiData'
+import { cx, cr, crNum, usd } from '../../lib/format'
+import { FEES } from '../../lib/fees'
+import { inputBase } from '../../lib/styles'
+import { useLedger } from '../../state/ledger-context'
+import { api, ApiError } from '../../lib/api'
+import { embeddedWalletsEnabled } from '../../lib/payments'
+import { useToast } from '../../toast/context'
+import { network } from '../../lib/network'
+import { keepWaiting } from '../../lib/lazyPage'
+
+const SendPanel = lazy(() => keepWaiting(import('../../wallet/SendPanel')))
+const EmbeddedSend = lazy(() => keepWaiting(import('../../wallet/embedded/EmbeddedSend')))
+const WalletPanel = lazy(() => keepWaiting(import('../../wallet/WalletPanel')))
+// Kept local so this page doesn't load the Solana library until someone sends money.
+const shortAddress = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`
+
+/** History by kind of credits. Everything runs on credits, so on-chain USDC lines aren't shown. */
+type Filter = 'all' | 'bought' | 'welcome'
+
+export function Wallet() {
+  const ledger = useLedger()
+  const toast = useToast()
+  const [sheet, setSheet] = useState<'add' | 'withdraw' | 'switch' | 'request' | 'buy' | 'buy-naira' | 'buy-usdc' | 'cashout' | null>(null)
+  const creditRequests = useCreditRequests()
+  const [filter, setFilter] = useState<Filter>('all')
+  const root = useRef<HTMLDivElement>(null)
+  const { refresh } = ledger
+
+
+  // Back from Paystack's checkout: confirm the payment once, then tidy the address bar.
+  const [params, setParams] = useSearchParams()
+  const reference = params.get('reference')
+  useEffect(() => {
+    if (!reference) return
+    setParams((p) => {
+      p.delete('reference')
+      p.delete('trxref')
+      return p
+    }, { replace: true })
+    api<{ status: string; credits: number }>(`/credits/purchase/${encodeURIComponent(reference)}/verify`, { method: 'POST' })
+      .then((r) => {
+        refresh()
+        toast(
+          r.status === 'success'
+            ? { title: `${cr(r.credits)} added` }
+            : r.status === 'pending'
+              ? { title: 'Payment still processing', body: 'Your credits are added as soon as Paystack confirms it, usually within a few minutes.' }
+              : { title: 'Payment not finished', body: 'Nothing was charged. You can try again from Buy credits.' },
+        )
+      })
+      .catch((e) => toast({ tone: 'error', title: 'Couldn’t confirm your payment yet', body: e instanceof ApiError ? e.message : 'If you were charged, your credits arrive within a few minutes.' }))
+  }, [reference, setParams, refresh, toast])
+
+  const { mine } = useMine()
+  const stakes = (mine?.active ?? []).map(({ c, p }) => ({ c, p }))
+  const history = useApiData<HistoryRow[]>('/payments/history')
+
+  const txns = (history.data ?? []).filter((t) => t.currency === 'credits' && (filter === 'all' || rowKind(t) === filter))
+
+  return (
+    <div ref={root} className="mx-auto max-w-[120rem] px-4 py-8 sm:px-6 lg:px-12 2xl:px-16 sm:py-10">
+      <PageHeader title="Wallet" intro={ledger.realMoney ? 'Every dollar, where it is, and when you can take it out.' : 'Your credits, what’s staked, and what came back.'} />
+
+      {!ledger.realMoney ? (
+        <section className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+          <div className="rounded-3xl bg-ink p-6 text-white sm:p-8">
+            <CreditPill kind="bought" dark />
+            {ledger.ready ? (
+              <div className="mt-2 font-display text-5xl font-bold tabular sm:text-6xl" data-credits>
+                {cr(ledger.creditsBought)}
+              </div>
+            ) : (
+              <Bone dark className="mt-2 h-14 w-56" />
+            )}
+            {ledger.ready ? (
+              <>
+                <div className="mt-1 text-sm text-white/70">
+                  Yours to stake or withdraw. Winnings from bought-credit challenges land here
+                  {ledger.rewardsBought > 0 && (
+                    <>
+                      {' '}
+                      (<span className="font-semibold text-white tabular">{cr(ledger.rewardsBought)}</span> won so far)
+                    </>
+                  )}
+                  .
+                </div>
+                {ledger.held > 0 && ledger.heldUntil && (
+                  <div className="mt-2 text-sm text-white/70">
+                    {cr(ledger.held)} bought recently can be withdrawn from {new Date(ledger.heldUntil).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}.
+                  </div>
+                )}
+                {ledger.creditsWelcome > 0 && <CreditPill kind="welcome" amount={ledger.creditsWelcome} dark className="mt-3" />}
+              </>
+            ) : (
+              <Bone dark className="mt-2 h-4 w-72" />
+            )}
+            <div className="mt-8 flex flex-wrap gap-2">
+              <Button variant="gold" to={`/explore?credits=${ledger.creditsBought > 0 ? 'bought' : 'welcome'}`}>
+                Find a challenge
+              </Button>
+              <Button variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10" onClick={() => setSheet('buy')}>
+                <Plus size={18} /> Buy credits
+              </Button>
+              <Button variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10" onClick={() => setSheet('request')}>
+                <HandCoins size={18} /> Ask for credits
+              </Button>
+              <Button variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10" onClick={() => setSheet('cashout')}>
+                <ArrowUpRight size={18} /> Withdraw
+              </Button>
+            </div>
+            <CreditRequestStatus mine={creditRequests.data} dark />
+          </div>
+          <dl className="grid grid-cols-[minmax(0,1fr)] gap-px overflow-hidden rounded-3xl bg-line">
+            <Tile icon={<Lock size={16} />} label="In challenges" value={ledger.creditsLocked} sub="Staked credits, back when you finish (less any penalties)" />
+            <div className="bg-surface p-5">
+              <dt className="flex items-center gap-2 text-sm text-slate">
+                <Coins size={16} /> How it works
+              </dt>
+              <dd className="mt-2 text-sm text-slate">
+                Joining costs your stake plus a {FEES.joinPct}% joining fee. Of the credits people forfeit, finishers split {100 - FEES.platformSharePct}%, so the more consistent you are, the more you take home. Each challenge takes welcome or bought credits, never both, and only bought credits (and what you win with them) can be withdrawn.
+              </dd>
+            </div>
+          </dl>
+        </section>
+      ) : (
+      <section className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <div className="rounded-3xl bg-ink p-6 text-white sm:p-8">
+          {/* Bought credits lead: it's what members top up in naira or USDC and can withdraw. */}
+          <CreditPill kind="bought" dark />
+          {ledger.ready ? (
+            <div className="mt-2 font-display text-5xl font-bold tabular sm:text-6xl" data-credits>
+              {cr(ledger.creditsBought)}
+            </div>
+          ) : (
+            <Bone dark className="mt-2 h-14 w-56" />
+          )}
+          <div className="mt-1 text-sm text-white/70">
+            Yours to stake in bought-credit challenges or withdraw to your bank.
+            {ledger.held > 0 && ledger.heldUntil && ` ${cr(ledger.held)} bought recently can be withdrawn from ${new Date(ledger.heldUntil).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}.`}
+          </div>
+          {ledger.creditsWelcome > 0 && <CreditPill kind="welcome" amount={ledger.creditsWelcome} dark className="mt-3" />}
+          <div className="mt-6 flex flex-wrap gap-2">
+            <Button variant="gold" onClick={() => setSheet('buy')}>
+              <Plus size={18} /> Buy credits
+            </Button>
+            <Button variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10" to="/explore?credits=bought">
+              Find a challenge
+            </Button>
+            {ledger.cashable > 0 && (
+              <Button variant="ghost" className="text-white ring-1 ring-white/10 hover:bg-white/10" onClick={() => setSheet('cashout')}>
+                <ArrowUpRight size={18} /> Withdraw credits
+              </Button>
+            )}
+          </div>
+
+        </div>
+
+        <dl className="grid grid-cols-[minmax(0,1fr)] gap-px overflow-hidden rounded-3xl bg-line">
+          <Tile icon={<Lock size={16} />} label="In challenges" value={ledger.creditsLocked} sub="Staked credits, back when you finish (less any penalties)" />
+          <Tile icon={<ArrowDownLeft size={16} />} label="Forfeited" value={ledger.forfeited} sub="Lost under rules you accepted" />
+          <Tile icon={<Trophy size={16} />} label="Rewards earned" value={ledger.lifetimeRewards} sub="Lifetime, on top of stakes" />
+        </dl>
+      </section>
+      )}
+
+      {ledger.realMoney && <Credits onAsk={() => setSheet('request')} status={<CreditRequestStatus mine={creditRequests.data} />} />}
+
+      <section className="mt-10">
+        <StakesByChallenge stakes={stakes} />
+      </section>
+
+      <section className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+        <div>
+          <h2 className="text-2xl font-bold">Add money</h2>
+          <p className="mt-1 text-slate">Each way shows what it becomes. One US dollar is ten credits.</p>
+          <ul className="mt-4 space-y-2">
+            <AddWay
+              icon={<Landmark size={18} />}
+              title="Pay in naira"
+              body="Card, bank transfer or USSD on Paystack"
+              kind="bought"
+              note="Withdrawable 7 days after a transfer, 14 after a card"
+              onClick={() => setSheet('buy-naira')}
+            />
+            <AddWay
+              icon={<Coins size={18} />}
+              title="Send USDC on Stellar"
+              body="From an exchange or a Stellar wallet, with your memo"
+              kind="bought"
+              note="Withdrawable straight away"
+              onClick={() => setSheet('buy-usdc')}
+            />
+            <AddWay icon={<HandCoins size={18} />} title="Ask for free credits" body="25, 50 or 100, reviewed by the team" kind="welcome" note="Play money for welcome-credit challenges" onClick={() => setSheet('request')} />
+          </ul>
+          <Link to="/add-money" target="_blank" className="mt-3 inline-block text-sm font-semibold text-cobalt hover:underline">
+            Step-by-step guide to buying and withdrawing credits
+          </Link>
+        </div>
+
+        <div>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <h2 className="text-2xl font-bold">History</h2>
+            <div className="inline-flex rounded-full bg-surface p-1 ring-1 ring-line" role="radiogroup" aria-label="Show">
+              {(
+                [
+                  ['all', 'All'],
+                  ['bought', 'Bought'],
+                  ['welcome', 'Welcome'],
+                ] as [Filter, string][]
+              ).map(([k, l]) => {
+                const on = filter === k
+                const kind = k === 'all' ? null : CREDIT_KINDS[k]
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => setFilter(k)}
+                    className={cx('inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-semibold', on ? (kind ? kind.pill : 'bg-ink text-white') : 'text-slate hover:text-ink')}
+                  >
+                    {kind && <kind.Icon size={14} className={on ? undefined : kind.ink} aria-hidden />}
+                    {l}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+          {!history.data ? (
+            <div className="mt-4 h-40 animate-pulse rounded-3xl bg-tile" />
+          ) : txns.length ? (
+            <ul className="mt-4 divide-y divide-line rounded-3xl bg-surface">
+              {txns.map((t) => (
+                <TxnRow key={t.id} t={t} />
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-4 rounded-3xl bg-surface px-5 py-10 text-center text-slate">Credits in and out show up here.</p>
+          )}
+        </div>
+      </section>
+
+      {sheet === 'add' && <AddMoneySheet onClose={() => setSheet(null)} />}
+      {sheet === 'buy' && <BuyCreditsSheet onClose={() => setSheet(null)} />}
+      {sheet === 'buy-naira' && <BuyCreditsSheet start="naira" onClose={() => setSheet(null)} />}
+      {sheet === 'buy-usdc' && <BuyCreditsSheet start="usdc" onClose={() => setSheet(null)} />}
+      {sheet === 'cashout' && <CashOutSheet onClose={() => setSheet(null)} />}
+      {sheet === 'request' && <CreditRequestSheet mine={creditRequests.data} onClose={() => setSheet(null)} onSent={creditRequests.refresh} />}
+      {sheet === 'withdraw' && <WithdrawSheet onClose={() => setSheet(null)} />}
+      {sheet === 'switch' && (
+        <Sheet title="Switch wallet" onClose={() => setSheet(null)} width={480}>
+          <p className="mb-4 text-[15px] text-slate">Tap Switch to pick another wallet (or Disconnect, then choose one). Confirm it’s yours and it becomes your main wallet.</p>
+          <Suspense fallback={<WalletSkeleton />}>
+            <WalletPanel compact />
+          </Suspense>
+        </Sheet>
+      )}
+    </div>
+  )
+}
+
+/** Welcome credits: play money for credit challenges, kept apart from USDC. */
+function Credits({ onAsk, status }: { onAsk: () => void; status: ReactNode }) {
+  const ledger = useLedger()
+  const welcome = CREDIT_KINDS.welcome
+  // The three things people get wrong about welcome credits, as plain rules.
+  const rules: [ReactNode, string][] = [
+    [<Check key="c" size={15} className="text-calm" />, 'Stake them in welcome-credit challenges'],
+    [<Repeat2 key="r" size={15} className="text-gold-ink" />, 'What you win with them stays welcome credits'],
+    [<Ban key="b" size={15} className="text-slate" />, 'Can’t be withdrawn, sent or used in bought-credit challenges'],
+  ]
+  return (
+    <section className="mt-5 overflow-hidden rounded-3xl bg-surface ring-1 ring-line">
+      <div className="h-1.5 bg-gold" aria-hidden />
+      <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-start sm:justify-between sm:p-7">
+        <div className="flex min-w-0 items-start gap-4">
+          <span className={cx('grid size-12 shrink-0 place-items-center rounded-2xl', welcome.tile, welcome.ink)}>
+            <welcome.Icon size={22} aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-lg font-bold">Welcome credits</h2>
+              <span className={cx('rounded-full px-2 py-0.5 text-xs font-semibold', welcome.tile, welcome.ink)}>Play money</span>
+            </div>
+            {ledger.ready ? (
+              <div className={cx('mt-1 font-display text-4xl font-bold tabular', welcome.ink)}>{cr(ledger.creditsWelcome, 'welcome')}</div>
+            ) : (
+              <Bone className="mt-2 h-10 w-36" />
+            )}
+            {ledger.rewardsWelcome > 0 && <div className="mt-0.5 text-sm text-slate">{cr(ledger.rewardsWelcome, 'welcome')} won with them so far</div>}
+          </div>
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <Button to="/explore?credits=welcome" variant="secondary">
+            Find a challenge
+          </Button>
+          <Button variant="secondary" onClick={onAsk}>
+            <HandCoins size={18} /> Ask for more
+          </Button>
+        </div>
+      </div>
+      <ul className="grid gap-px border-t border-line bg-line sm:grid-cols-3">
+        {rules.map(([icon, text]) => (
+          <li key={text} className="flex items-start gap-2.5 bg-surface px-6 py-3.5 text-sm sm:px-7">
+            <span className="mt-0.5 shrink-0" aria-hidden>
+              {icon}
+            </span>
+            {text}
+          </li>
+        ))}
+      </ul>
+      {status && <div className="border-t border-line px-6 pb-4 sm:px-7">{status}</div>}
+    </section>
+  )
+}
+
+function Tile({ icon, label, value, sub }: { icon: ReactNode; label: string; value: number; sub: string }) {
+  return (
+    <div className="bg-surface p-5">
+      <dt className="flex items-center gap-2 text-sm text-slate">
+        {icon} {label}
+      </dt>
+      <dd className="mt-2 font-display text-2xl font-semibold tabular">{cr(value)}</dd>
+      <dd className="mt-1 text-sm text-slate">{sub}</dd>
+    </div>
+  )
+}
+
+/** One way to add money, as a button that opens it, labelled with what it becomes. */
+function AddWay({ icon, title, body, kind, note, onClick }: { icon: ReactNode; title: string; body: string; kind: 'bought' | 'welcome' | 'usdc'; note: string; onClick: () => void }) {
+  const style = kind === 'usdc' ? null : CREDIT_KINDS[kind]
+  return (
+    <li>
+      <button type="button" onClick={onClick} className="group flex w-full items-center gap-3 rounded-2xl bg-surface p-4 text-left ring-1 ring-transparent transition-shadow hover:ring-line">
+        <span className={cx('grid size-10 shrink-0 place-items-center rounded-xl', style ? cx(style.tile, style.ink) : 'bg-ground text-ink')}>{icon}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">{title}</span>
+          <span className="block text-sm text-slate">{body}</span>
+          <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+            {style ? (
+              <CreditPill kind={kind as 'bought' | 'welcome'} note={false} className="px-2 py-0.5" />
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full bg-ground px-2 py-0.5 font-semibold text-ink">
+                <WalletIcon size={12} aria-hidden /> USDC
+              </span>
+            )}
+            <span className="text-slate">{note}</span>
+          </span>
+        </span>
+        <ChevronRight size={18} className="shrink-0 text-slate transition-transform group-hover:translate-x-0.5" aria-hidden />
+      </button>
+    </li>
+  )
+}
+
+/** A money-history line, from GET /payments/history. */
+interface HistoryRow {
+  id: string
+  at: string
+  kind: string
+  challenge: string | null
+  amount: number
+  signature: string | null
+  status?: 'pending' | 'confirmed' | 'failed'
+  fiatAmount?: number | null
+  fiatCurrency?: string | null
+  detail?: string | null
+  currency?: 'usd' | 'credits'
+  /** Credits only: which kind moved */
+  bucket?: 'bought' | 'welcome'
+}
+
+
+/** Which credits a history line moved. */
+function rowKind(t: HistoryRow): 'bought' | 'welcome' {
+  return t.bucket ?? 'welcome'
+}
+
+function TxnRow({ t }: { t: HistoryRow }) {
+  const incoming = t.amount > 0
+  const kind = rowKind(t)
+  const style = CREDIT_KINDS[kind]
+  const local = t.fiatAmount && t.fiatCurrency ? `${t.fiatAmount.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${t.fiatCurrency}` : null
+  const when = new Date(t.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  return (
+    <li className="flex items-center gap-3 px-5 py-4">
+      <span className={cx('grid size-10 shrink-0 place-items-center rounded-xl', incoming ? 'bg-calm-soft text-calm' : 'bg-ground text-slate')}>
+        {incoming ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="font-semibold">{t.kind}</span>
+          {t.status === 'pending' && <span className="text-sm text-gold-ink">Pending</span>}
+          {t.status === 'failed' && <span className="text-sm text-miss">Didn’t go through</span>}
+        </div>
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate">
+          <span className={cx('inline-flex items-center gap-1 font-semibold', style.ink)}>
+            <style.Icon size={13} aria-hidden /> {style.short}
+          </span>
+          <span aria-hidden>·</span>
+          <span className="truncate">{[t.challenge ?? local, when].filter(Boolean).join(', ')}</span>
+        </div>
+        {t.detail && <div className="mt-0.5 text-sm text-slate">{t.detail}</div>}
+      </div>
+      <div className="shrink-0 text-right">
+        <div className={cx('font-display text-lg font-semibold tabular', incoming ? 'text-calm' : 'text-ink')}>
+          {incoming ? '+' : '−'}
+          {crNum(Math.abs(t.amount))}
+        </div>
+        <div className="text-xs text-slate">
+          {Math.abs(t.amount) === 1 ? 'credit' : 'credits'}
+          {t.signature && (
+            <span className="ml-1 tabular" title="Transaction record">
+              · {t.signature.length > 16 ? `${t.signature.slice(0, 4)}…${t.signature.slice(-4)}` : t.signature}
+            </span>
+          )}
+        </div>
+      </div>
+    </li>
+  )
+}
+
+/**
+ * The money is in the person's own wallet, so withdrawing is sending USDC to another Solana address
+ * (an exchange deposit address or their own wallet). Their wallet signs it.
+ */
+function WithdrawSheet({ onClose }: { onClose: () => void }) {
+  const ledger = useLedger()
+  const toast = useToast()
+  const { session } = useAuth()
+  const [amount, setAmount] = useState(String(Math.floor(ledger.available)))
+  const [sentTo, setSentTo] = useState<string | null>(null)
+  const value = Number(amount) || 0
+  const amountOk = value >= 1 && value <= ledger.available
+  // The wallet holding the money signs: Privy for wallets we created, otherwise their wallet app.
+  const primary = session?.wallets?.[0]
+  const embedded = embeddedWalletsEnabled && !!primary && !!session?.embeddedWallets?.includes(primary)
+  const sendProps = {
+    amount: value,
+    amountOk,
+    onSent: (address: string) => {
+      setSentTo(address)
+      ledger.refresh()
+      toast({ title: 'Money sent', body: `${usd(value, { cents: true })} to ${shortAddress(address)}.` })
+    },
+  }
+
+  return (
+    <Sheet
+      title={sentTo ? 'Sent' : 'Withdraw'}
+      onClose={onClose}
+      footer={
+        sentTo ? (
+          <Button className="w-full" onClick={onClose}>
+            Done
+          </Button>
+        ) : undefined
+      }
+    >
+      {sentTo ? (
+        <p className="text-[15px] text-slate">
+          {usd(value, { cents: true })} went to {shortAddress(sentTo)}. It usually arrives in under a minute.
+        </p>
+      ) : (
+        <div className="space-y-5">
+          <Field label="Amount" hint={`Up to ${usd(ledger.available, { cents: true })}. Money in challenges can’t be withdrawn until they settle.`}>
+            <div className="relative">
+              <span className="absolute top-1/2 left-4 -translate-y-1/2 font-display text-xl font-semibold text-slate">$</span>
+              <input
+                inputMode="decimal"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))}
+                aria-invalid={!amountOk}
+                className={cx(inputBase, 'pl-9 font-display text-2xl font-semibold tabular', !amountOk && amount !== '' && 'ring-miss')}
+              />
+            </div>
+          </Field>
+          <p className="rounded-2xl bg-ground p-4 text-[15px] text-slate">
+            Sends USDC on the {network.chain === 'stellar' ? 'Stellar' : 'Solana'} network. To cash out, use your exchange’s USDC deposit address and pick {network.chain === 'stellar' ? 'Stellar' : 'Solana'} there too.
+          </p>
+          <Suspense fallback={<WalletSkeleton />}>{embedded ? <EmbeddedSend {...sendProps} /> : <SendPanel {...sendProps} />}</Suspense>
+        </div>
+      )}
+    </Sheet>
+  )
+}
+
+/**
+ * Credits on the line in each challenge you're in: which kind, what's safe, and when it comes back.
+ * Everything runs on credits, so old on-chain USDC stakes aren't shown.
+ */
+function StakesByChallenge({ stakes: all }: { stakes: { c: Challenge; p: Participation }[] }) {
+  const stakes = all.filter(({ c, p }) => c.currency === 'credits' || p.stake === 0)
+  const staked = stakes.filter(({ p }) => p.stake > 0)
+  const total = (k: 'bought' | 'welcome') => staked.filter(({ c }) => (c.creditPool ?? 'welcome') === k).reduce((n, { p }) => n + p.stake, 0)
+  const atRisk = staked.reduce((n, { p }) => n + (p.penaltySoFar ?? 0), 0)
+  const totals = (['bought', 'welcome'] as const).filter((k) => total(k) > 0)
+
+  return (
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-bold">Stakes by challenge</h2>
+          <p className="mt-1 text-slate">What you have on the line, and when it comes back.</p>
+        </div>
+        {totals.length > 0 && (
+          <dl className="flex flex-wrap gap-2">
+            {totals.map((k) => {
+              const style = CREDIT_KINDS[k]
+              return (
+                <div key={k} className={cx('rounded-2xl px-4 py-2', style.tile)}>
+                  <dt className={cx('inline-flex items-center gap-1 text-xs font-semibold', style.ink)}>
+                    <style.Icon size={12} aria-hidden /> {style.short} staked
+                  </dt>
+                  <dd className="font-display text-lg font-semibold tabular">{cr(total(k))}</dd>
+                </div>
+              )
+            })}
+            {atRisk > 0 && (
+              <div className="rounded-2xl bg-miss-soft px-4 py-2">
+                <dt className="text-xs font-semibold text-miss">Lost to penalties so far</dt>
+                <dd className="font-display text-lg font-semibold tabular">{cr(atRisk)}</dd>
+              </div>
+            )}
+          </dl>
+        )}
+      </div>
+
+      {stakes.length === 0 ? (
+        <div className="mt-4 rounded-3xl bg-surface px-6 py-10 text-center">
+          <p className="text-slate">Stakes for challenges you join show up here.</p>
+          <Button to="/explore" variant="secondary" className="mt-4">
+            Find a challenge
+          </Button>
+        </div>
+      ) : (
+        <ul className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {stakes.map(({ c, p }) => (
+            <StakeCard key={c.id} c={c} p={p} />
+          ))}
+        </ul>
+      )}
+    </>
+  )
+}
+
+function StakeCard({ c, p }: { c: Challenge; p: Participation }) {
+  const pool = c.creditPool ?? 'welcome'
+  const style = p.stake > 0 ? CREDIT_KINDS[pool] : null
+  const end = new Date(c.startsAt)
+  end.setDate(end.getDate() + c.durationDays)
+  const started = p.today >= 1
+  const done = p.today > c.durationDays || c.status === 'settling' || c.status === 'ended'
+  const dispute = p.days.some((d) => d.state === 'disputed')
+  const lost = p.penaltySoFar ?? 0
+  const safe = p.stakeRemaining ?? p.stake
+  const strikesLeft = Math.max(0, c.freeStrikes - p.strikesUsed)
+  const pct = Math.min(100, Math.max(0, Math.round((Math.min(p.today, c.durationDays) / Math.max(1, c.durationDays)) * 100)))
+  const when = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  const status = p.leftAt ? 'Left early' : dispute ? 'Dispute open' : done ? 'Settling' : started ? `Day ${p.today} of ${c.durationDays}` : `Starts ${when(new Date(c.startsAt))}`
+
+  return (
+    <li className={cx('flex flex-col rounded-3xl bg-surface p-5 ring-1 ring-transparent transition-shadow hover:ring-line', style && 'border-t-4', style && (pool === 'bought' ? 'border-cobalt' : 'border-gold'))}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {p.stake === 0 ? (
+          <span className="text-xs font-semibold text-slate">No stake</span>
+        ) : (
+          <CreditPill kind={pool} note={false} className="px-2 py-0.5" />
+        )}
+        <span className={cx('text-xs font-semibold', dispute ? 'text-gold-ink' : p.leftAt ? 'text-miss' : 'text-slate')}>{status}</span>
+      </div>
+
+      <Link to={`/c/${c.id}`} className="mt-3 line-clamp-2 text-lg font-bold hover:text-cobalt">
+        {c.title}
+      </Link>
+
+      <div className="mt-3 flex items-end justify-between gap-3">
+        <div>
+          <div className="text-xs text-slate">Staked</div>
+          <div className="font-display text-2xl font-bold tabular">{p.stake > 0 ? cr(p.stake, pool) : '—'}</div>
+        </div>
+        {p.stake > 0 && (
+          <div className="text-right">
+            <div className="text-xs text-slate">{p.leftAt ? 'Forfeited' : lost > 0 ? 'Safe so far' : 'All safe so far'}</div>
+            <div className={cx('font-display text-lg font-semibold tabular', p.leftAt || lost > 0 ? 'text-miss' : 'text-calm')}>{p.leftAt ? cr(p.stake, pool) : cr(safe, pool)}</div>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-tile" aria-hidden>
+        <div className={cx('h-full rounded-full', style ? (pool === 'bought' ? 'bg-cobalt' : 'bg-gold') : 'bg-ink')} style={{ width: `${pct}%` }} />
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-slate">
+        <span>{c.freeStrikes > 0 ? `${strikesLeft} of ${c.freeStrikes} free ${c.freeStrikes === 1 ? 'strike' : 'strikes'} left` : 'No free strikes'}</span>
+        <span>{p.stake > 0 && !p.leftAt ? `Back after ${when(end)}` : `Ends ${when(end)}`}</span>
+      </div>
+    </li>
+  )
+}

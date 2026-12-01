@@ -1,0 +1,46 @@
+{
+    "rewrites": [
+        {
+            "source": "/:kind(i|join|c|orgs)/:key",
+            "has": [
+                {
+                    "type": "header",
+                    "key": "user-agent",
+                    "value": "(?i).*(whatsapp|facebookexternalhit|facebot|meta-externalagent|twitterbot|slackbot|slack-imgproxy|discordbot|linkedinbot|telegrambot|skypeuripreview|teams|pinterest|redditbot|applebot|embedly|iframely|vkshare|quora link preview|snapchat|viber|signal|mastodon|cardyb|bluesky|googlebot|bingbot|duckduckbot|yandex|google-inspectiontool|outbrain|tumblr|nuzzel|w3c_validator).*"
+                }
+            ],
+            "destination": "/api/og?path=/:kind/:key"
+        },
+        {
+            "source": "/(.*)",
+            "destination": "/index.html"
+        }
+    ],
+    "headers": [
+        {
+            "source": "/(.*)",
+            "headers": [
+                {
+                    "key": "X-Frame-Options",
+                    "value": "DENY"
+                },
+                {
+                    "key": "Content-Security-Policy",
+                    "value": "frame-ancestors 'none'"
+                },
+                {
+                    "key": "X-Content-Type-Options",
+                    "value": "nosniff"
+                },
+                {
+                    "key": "Referrer-Policy",
+                    "value": "strict-origin-when-cross-origin"
+                },
+                {
+                    "key": "Permissions-Policy",
+                    "value": "camera=(self), geolocation=(self), microphone=(), payment=(), usb=()"
+                }
+            ]
+        }
+    ]
+}
