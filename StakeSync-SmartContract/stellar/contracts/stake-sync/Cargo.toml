@@ -1,0 +1,16 @@
+[package]
+name = "stake-sync"
+version = "0.1.0"
+description = "Stake-Sync commitment challenge escrow on Stellar (Soroban)"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

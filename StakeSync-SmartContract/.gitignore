@@ -1,0 +1,12 @@
+/target
+.anchor
+test-ledger
+node_modules
+.DS_Store
+# Program deploy keys must never be committed
+*-keypair.json
+
+# Stellar contract build output and test snapshots
+/stellar/target
+/stellar/**/test_snapshots
+/stellar/.stellar
